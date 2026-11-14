@@ -249,6 +249,152 @@ def load_candidates(conn: psycopg.Connection, source: str) -> dict[str, Candidat
     return result
 
 
+# --- bounded page query, for the read-only filing API ----------------------
+#
+# The Postgres twin of state_db/candidate_repository.query_candidates_page().
+# Independently written, not generated from the SQLite version: the
+# paramstyle is `%s`, and the source-name comparison is NOT a mechanical
+# translation of SQLite's `COLLATE NOCASE` — see below.
+#
+# Ordering is over (rcept_dt, id). `rcept_dt` is the authoritative filing
+# date on every source; `filing_events.filed_at` is set only for EDINET
+# and NULL elsewhere. Including `id` makes the order total, so a page
+# boundary inside a block of filings sharing one date is unambiguous.
+#
+# `state_history` is deliberately NOT populated here, exactly as in the
+# SQLite twin: the read-only API projection does not expose it, and
+# loading it would cost a query per row. A caller needing transition
+# history uses get_candidate().
+
+# --- Source-name matching: what is verified, and what is not ---------------
+#
+# VERIFIED: for every source name this project currently uses — all
+# pure ASCII ("SEC EDGAR", "OpenDART / DART", "EDINET") — `source`
+# matching is case-insensitive. Measured on a real Postgres server and
+# on SQLite, not inferred, and a test asserts the registry's values
+# really are ASCII.
+#
+# NOT SPECIFIED: a source name containing non-ASCII letters. Matching
+# is then BACKEND- AND COLLATION-DEPENDENT, and this code promises
+# nothing about it in either direction — not case-insensitive matching,
+# and not exact matching. The implementations fold different amounts of
+# Unicode:
+#
+#   * the API's in-memory repository uses Python `str.casefold()`, which
+#     folds the full Unicode range ('CAFÉ' == 'café');
+#   * SQLite's `COLLATE NOCASE` folds **ASCII A-Z only** ('CAFÉ' !=
+#     'café');
+#   * Postgres `lower()` follows the DATABASE'S COLLATION — a property
+#     of the server, so not portable even between Postgres instances.
+#
+# Tests record that divergence rather than hiding it or asserting a
+# parity that does not hold. It is unreachable with today's source
+# names; introducing a non-ASCII one means defining and testing the
+# behaviour at that point.
+_PAGE_SELECT = """
+    SELECT
+        c.id AS candidate_id,
+        c.matched_rules_json, c.confidence, c.status,
+        c.extraction_state, c.translation_state, c.excerpt_quality,
+        c.excerpt_original, c.title_translation_json, c.excerpt_translation_json,
+        f.*
+    FROM candidates AS c
+    JOIN filing_events AS f
+      ON f.source_name = c.source
+     AND f.corp_code   = c.filing_corp_code
+     AND f.rcept_no    = c.filing_rcept_no
+"""
+
+
+def query_candidates_page(
+    conn: psycopg.Connection,
+    *,
+    descending: bool = True,
+    limit: int = 25,
+    cursor_rcept_dt: str | None = None,
+    cursor_candidate_id: str | None = None,
+    source: str | None = None,
+    status: str | None = None,
+    extraction_state: str | None = None,
+    translation_state: str | None = None,
+    theme_slug: str | None = None,
+    stock_code: str | None = None,
+    filed_from: str | None = None,
+    filed_to: str | None = None,
+) -> list[CandidateSignal]:
+    """One bounded page of candidates, filtered and ordered in SQL.
+
+    Every caller-supplied value is bound as a `%s` parameter. The only
+    interpolated fragments are column names from a literal tuple and the
+    direction/comparator, each chosen from two fixed alternatives by a
+    boolean — never from input.
+
+    `limit` becomes a SQL LIMIT. Pass it already incremented when the
+    caller wants the extra row that distinguishes "there is another
+    page" from "this page is exactly full"; this function adds none of
+    its own.
+
+    The keyset comparison is written longhand rather than as a row-value
+    comparison, matching the SQLite twin so the two read the same."""
+    clauses: list[str] = []
+    params: list[object] = []
+
+    # `source` uses lower() per the semantics note above; the rest are
+    # case-sensitive in both backends.
+    if source:
+        clauses.append("lower(c.source) = lower(%s)")
+        params.append(source)
+    for column, value in (
+        ("c.status", status),
+        ("c.extraction_state", extraction_state),
+        ("c.translation_state", translation_state),
+        ("f.theme_slug", theme_slug),
+        ("f.stock_code", stock_code),
+    ):
+        if value:
+            clauses.append(f"{column} = %s")
+            params.append(value)
+    if filed_from:
+        clauses.append("f.rcept_dt >= %s")
+        params.append(filed_from)
+    if filed_to:
+        clauses.append("f.rcept_dt <= %s")
+        params.append(filed_to)
+
+    if cursor_rcept_dt is not None and cursor_candidate_id is not None:
+        comparator = "<" if descending else ">"
+        clauses.append(
+            f"(f.rcept_dt {comparator} %s OR (f.rcept_dt = %s AND c.id {comparator} %s))"
+        )
+        params.extend([cursor_rcept_dt, cursor_rcept_dt, cursor_candidate_id])
+
+    direction = "DESC" if descending else "ASC"
+    sql = _PAGE_SELECT
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    sql += f" ORDER BY f.rcept_dt {direction}, c.id {direction} LIMIT %s"
+    params.append(int(limit))
+
+    rows = conn.execute(sql, tuple(params)).fetchall()
+    return [
+        CandidateSignal(
+            id=row["candidate_id"],
+            filing=filing_event_repository._row_to_filing_event(row),
+            matched_rules=json.loads(row["matched_rules_json"]),
+            confidence=row["confidence"],
+            status=CandidateStatus(row["status"]),
+            extraction_state=ExtractionState(row["extraction_state"]),
+            translation_state=TranslationState(row["translation_state"]),
+            excerpt_quality=ExcerptQuality(row["excerpt_quality"]),
+            excerpt_original=row["excerpt_original"],
+            title_translation=_translation_from_json(row["title_translation_json"]),
+            excerpt_translation=_translation_from_json(row["excerpt_translation_json"]),
+            # state_history intentionally empty — see the note above.
+        )
+        for row in rows
+    ]
+
+
 def _insert_candidate(conn: psycopg.Connection, candidate: CandidateSignal, now: str) -> None:
     filing = candidate.filing
     conn.execute(

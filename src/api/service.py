@@ -174,7 +174,19 @@ class ProjectionPolicy:
 
     This is NOT an entitlement system and decides nothing about who may
     see what: there is no rule engine, no per-caller lookup, and the
-    default includes everything. Its purpose is that the three classes
+    default includes everything.
+
+    What `METADATA_ONLY` does and does not withhold, stated exactly,
+    because the gap matters for a pilot scope:
+
+      * WITHHELD — `excerpt`, `excerpt_translation`, `title_translation`.
+      * STILL SERVED — `title.text` and `issuer.name`, which are text
+        the SOURCE returned (`report_nm` is the disclosure title
+        verbatim), and `detection.matched_rules`, whose entries carry a
+        lexicon keyword that occurs in that title. These are a
+        provisional product scope decision, not a property of the
+        policy, and the records say so via
+        `LIMITATION_MATCHED_RULES_MAY_CARRY_SOURCE_KEYWORDS`. Its purpose is that the three classes
     an eventual access or source-use rule would need to separate —
     metadata, original source excerpts, and machine translations — are
     already independently projectable, so adding such a rule later is a

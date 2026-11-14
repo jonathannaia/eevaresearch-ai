@@ -32,7 +32,7 @@ from src.api.contracts import (
     parse_list_query,
 )
 from src.api.repository import FilingReadRepository
-from src.api.service import get_filing, list_filings
+from src.api.service import FULL_PROJECTION, ProjectionPolicy, get_filing, list_filings
 
 _COLLECTION_PATH = f"/{API_VERSION}/filings"
 _READ_METHODS = frozenset({"GET", "HEAD"})
@@ -102,8 +102,18 @@ def handle(
     authorization_header: str | None,
     repository: FilingReadRepository,
     verifier: TokenVerifier,
+    policy: ProjectionPolicy = FULL_PROJECTION,
 ) -> Response:
     """The whole request lifecycle.
+
+    `policy` decides which content classes the response may carry. It
+    defaults to `FULL_PROJECTION`, so every existing caller behaves
+    exactly as before; a deployment that must withhold original
+    excerpts or machine translations passes `METADATA_ONLY` (or its own
+    policy) to `build_app` and every response from that app is bound by
+    it. The policy is applied in the SERVICE, not by filtering a
+    rendered body — a withheld class is never projected, so it cannot
+    be forgotten on one code path.
 
     Order matters and is the point: method, then authentication, then
     routing, then parameter validation. Authentication precedes routing
@@ -117,7 +127,9 @@ def handle(
     could not be served, which is all they are owed and all that can be
     said without risking a leak."""
     try:
-        return _dispatch(method, path, query_string, authorization_header, repository, verifier)
+        return _dispatch(
+            method, path, query_string, authorization_header, repository, verifier, policy,
+        )
     except Exception:
         # Deliberately bare: a repository or verifier may raise anything,
         # and the response must not depend on which. Logging belongs to
@@ -133,6 +145,7 @@ def _dispatch(
     authorization_header: str | None,
     repository: FilingReadRepository,
     verifier: TokenVerifier,
+    policy: ProjectionPolicy,
 ) -> Response:
     if method.upper() not in _READ_METHODS:
         return _error_response(ApiError(
@@ -149,7 +162,7 @@ def _dispatch(
         query = parse_list_query(parse_qs(query_string, keep_blank_values=True))
         if isinstance(query, ApiError):
             return _error_response(query)
-        result = list_filings(query, repository, principal)
+        result = list_filings(query, repository, principal, policy)
         if isinstance(result, ApiError):
             return _error_response(result)
         return _json_response(200, result.to_dict())
@@ -163,7 +176,7 @@ def _dispatch(
                 ApiErrorCode.INVALID_REQUEST,
                 "this endpoint takes no query parameters",
             ))
-        found = get_filing(filing_id, repository, principal)
+        found = get_filing(filing_id, repository, principal, policy)
         if isinstance(found, ApiError):
             return _error_response(found)
         return _json_response(200, {
@@ -177,11 +190,18 @@ def _dispatch(
 def build_app(
     repository: FilingReadRepository,
     verifier: TokenVerifier | None = None,
+    policy: ProjectionPolicy = FULL_PROJECTION,
 ) -> Callable[[dict, Callable], Iterable[bytes]]:
-    """A WSGI callable bound to one repository and one verifier.
+    """A WSGI callable bound to one repository, one verifier and one
+    projection policy.
 
     `verifier` defaults to `DenyAllVerifier`, so an app built without
-    one answers 401 to everything rather than serving data."""
+    one answers 401 to everything rather than serving data. `policy`
+    defaults to `FULL_PROJECTION`, so an app built without one behaves
+    exactly as it did before the parameter existed — the default is
+    deliberately the permissive one, because a deployment that needs to
+    withhold content states that explicitly rather than relying on a
+    default nobody set."""
     resolved = verifier or DenyAllVerifier()
 
     def app(environ: dict, start_response: Callable) -> Iterable[bytes]:
@@ -192,6 +212,7 @@ def build_app(
             authorization_header=environ.get("HTTP_AUTHORIZATION"),
             repository=repository,
             verifier=resolved,
+            policy=policy,
         )
         # HEAD keeps the status line and every header the equivalent
         # GET would send — Content-Length included, per RFC 9110 §9.3.2

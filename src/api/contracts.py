@@ -105,6 +105,13 @@ class ApiError:
 # specific field whose plain reading overstates what the pipeline knows,
 # and each is attached only when the field it concerns is present.
 
+LIMITATION_MATCHED_RULES_MAY_CARRY_SOURCE_KEYWORDS = (
+    "`detection.matched_rules` entries are `category:rule:keyword` triples. The keyword is "
+    "this system's own lexicon term, not a span copied out of the filing — but a term only "
+    "appears because it OCCURS in the filing's title, so an entry discloses a fragment of "
+    "that title, in the title's own language, even when the title itself is withheld. A "
+    "projection that withholds source text does not withhold this."
+)
 LIMITATION_CONFIDENCE_IS_KEYWORD_COUNT = (
     "`detection.confidence` is derived from how many detection rules matched the "
     "filing title. It is not a probability, a materiality judgement, or a model score."
@@ -742,6 +749,8 @@ def record_limitations(
     ]
     if signal.matched_rules or signal.confidence:
         out.append(LIMITATION_CONFIDENCE_IS_KEYWORD_COUNT)
+    if signal.matched_rules:
+        out.append(LIMITATION_MATCHED_RULES_MAY_CARRY_SOURCE_KEYWORDS)
     if excerpt is not None:
         out.append(LIMITATION_EXCERPT_IS_BOUNDED)
         out.append(LIMITATION_EXCERPT_QUALITY_IS_HEURISTIC)

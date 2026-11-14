@@ -154,19 +154,27 @@ def _client(db: sqlite3.Connection):
 # ============================================================
 
 
-def test_only_sqlite_has_an_adapter(db):
-    assert SUPPORTED_BACKENDS == ("sqlite",)
+def test_sqlite_and_postgres_have_adapters_and_json_does_not(db):
+    """`postgres` joined the supported set when its adapter was added.
+
+    Supported here means "an adapter exists and is selected", which is
+    NOT a claim that the Postgres adapter has been exercised against a
+    real server — see test_filing_read_api_postgres_adapter.py, whose
+    real-database tests skip when no local Postgres is reachable."""
+    assert SUPPORTED_BACKENDS == ("sqlite", "postgres")
+    assert "json" not in SUPPORTED_BACKENDS
     assert isinstance(build_repository("sqlite", db), StateDbFilingRepository)
     assert isinstance(build_repository("SQLite", db), StateDbFilingRepository)
 
 
-@pytest.mark.parametrize("backend", ["json", "postgres", "", "mysql"])
+@pytest.mark.parametrize("backend", ["json", "", "mysql", "sqlite3", "postgresql"])
 def test_an_unsupported_backend_fails_closed_rather_than_falling_back(backend, db):
     with pytest.raises(UnsupportedBackendError) as caught:
         build_repository(backend, db)
 
     assert backend.strip().lower() in str(caught.value) or backend == ""
     assert "sqlite" in str(caught.value)
+    assert "postgres" in str(caught.value)
 
 
 def test_the_adapter_exposes_only_the_two_read_methods():
@@ -660,6 +668,51 @@ def test_the_source_filter_matches_the_in_memory_contract_case_insensitively(db)
 
     missing = C.FilingListQuery(limit=5, source_name="OpenDART / DART")
     assert persisted.list_filings(missing, 6) == []
+
+
+def test_every_real_source_name_is_ascii_so_the_verified_range_covers_them(db):
+    """Case-insensitive matching is verified for ASCII source names.
+
+    That only covers real traffic if real source names are ASCII, so
+    this asserts it of the registry's own values rather than of a list
+    retyped here. If a non-ASCII source name is ever introduced, this
+    fails — and the backend/collation-dependent behaviour recorded in
+    test_filing_read_api_postgres_adapter.py becomes reachable, at
+    which point it has to be defined rather than assumed."""
+    from src.config.tracked_companies import TRACKED_COMPANIES
+
+    names = sorted({company.source for company in TRACKED_COMPANIES})
+    assert names, "no tracked companies — the assertion below would be vacuous"
+    for name in names:
+        assert name.isascii(), name
+
+
+def test_sqlite_case_folding_is_ascii_only_which_bounds_what_is_verified(db):
+    """The measured reason nothing is claimed outside ASCII.
+
+    SQLite's `COLLATE NOCASE` folds A-Z and nothing else, while the
+    in-memory repository's `str.casefold()` folds the full Unicode
+    range. So for a non-ASCII source name the two repositories DISAGREE.
+    This test records that rather than asserting a parity that does not
+    hold; neither behaviour below is promised to a caller. It is
+    unreachable with real source names — see the test above."""
+    from src.api.repository import InMemoryFilingRepository
+
+    candidate = _candidate("cand-001", _filing("0000000001-26-000001", source_name="CAFÉ"))
+    _persist(db, candidate)
+    in_memory = InMemoryFilingRepository(signals=[candidate])
+    persisted = build_repository("sqlite", db)
+    lowered = C.FilingListQuery(limit=5, source_name="café")
+
+    # Python folds it; SQLite does not. Divergence, stated as fact.
+    assert len(in_memory.list_filings(lowered, 6)) == 1
+    assert persisted.list_filings(lowered, 6) == []
+    # Observed on this build: the identical spelling matches in both.
+    # Recorded, not promised — exact matching outside ASCII is not a
+    # guarantee this code makes.
+    exact = C.FilingListQuery(limit=5, source_name="CAFÉ")
+    assert len(in_memory.list_filings(exact, 6)) == 1
+    assert len(persisted.list_filings(exact, 6)) == 1
 
 
 def test_the_other_equality_filters_stay_case_sensitive_in_both(db):
