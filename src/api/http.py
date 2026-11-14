@@ -138,6 +138,32 @@ def handle(
         return _error_response(ApiError(ApiErrorCode.INTERNAL, INTERNAL_ERROR_DETAIL))
 
 
+def preflight(
+    method: str,
+    authorization_header: str | None,
+    verifier: TokenVerifier,
+) -> Response | Principal:
+    """The checks that precede routing: method, then authentication.
+
+    Neither needs a repository, which is the point of exposing it. A
+    host that opens a database connection per request can call this
+    first and open nothing at all for a rejected request — see
+    `src/api/pilot.py`. `_dispatch` calls the same function, so the two
+    paths cannot drift into answering a rejected request differently.
+
+    Returns the `Response` to send, or the `Principal` to proceed
+    with."""
+    if method.upper() not in _READ_METHODS:
+        return _error_response(ApiError(
+            ApiErrorCode.METHOD_NOT_ALLOWED,
+            f"{method.upper()} is not supported; this API is read-only",
+        ))
+    principal = authenticate(authorization_header, verifier)
+    if isinstance(principal, ApiError):
+        return _error_response(principal)
+    return principal
+
+
 def _dispatch(
     method: str,
     path: str,
@@ -147,15 +173,10 @@ def _dispatch(
     verifier: TokenVerifier,
     policy: ProjectionPolicy,
 ) -> Response:
-    if method.upper() not in _READ_METHODS:
-        return _error_response(ApiError(
-            ApiErrorCode.METHOD_NOT_ALLOWED,
-            f"{method.upper()} is not supported; this API is read-only",
-        ))
-
-    principal = authenticate(authorization_header, verifier)
-    if isinstance(principal, ApiError):
-        return _error_response(principal)
+    gated = preflight(method, authorization_header, verifier)
+    if isinstance(gated, Response):
+        return gated
+    principal = gated
 
     normalized = path.rstrip("/") or path
     if normalized == _COLLECTION_PATH:

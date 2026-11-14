@@ -132,6 +132,7 @@ def test_an_app_built_without_a_policy_serves_the_full_projection():
     assert filing["title_translation"] is not None
     assert filing["projection"] == {
         "includes_original_excerpt": True, "includes_translations": True,
+        "includes_matched_rules": True,
     }
 
 
@@ -161,6 +162,8 @@ def test_the_detail_endpoint_withholds_excerpts_and_translations(text):
         assert filing[field] is None, field
     assert filing["projection"] == {
         "includes_original_excerpt": False, "includes_translations": False,
+        # METADATA_ONLY still serves them; PILOT_PROJECTION does not.
+        "includes_matched_rules": True,
     }
 
 

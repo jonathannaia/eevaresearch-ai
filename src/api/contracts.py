@@ -619,7 +619,11 @@ class DetectionView:
     """Why the pipeline kept this filing, with the basis of the
     confidence label stated next to it."""
 
-    matched_rules: tuple[str, ...]
+    # None means WITHHELD by the projection, which is different from an
+    # empty tuple meaning "the pipeline matched no rule". The two are
+    # kept distinct because a client that cannot tell them apart would
+    # read a withheld field as evidence of no detection.
+    matched_rules: tuple[str, ...] | None
     confidence: str
     # None for a source whose rule module this API cannot trace. The
     # label is still served; it is simply not qualified by a basis
@@ -627,12 +631,19 @@ class DetectionView:
     confidence_basis: str | None = None
 
     def to_dict(self) -> dict:
-        return {
-            "matched_rules": list(self.matched_rules),
+        out: dict = {
             "confidence": self.confidence,
             "confidence_basis": self.confidence_basis,
             "matched_rules_count_is_not_the_basis": True,
         }
+        if self.matched_rules is None:
+            # The key is ABSENT rather than null or empty, and a sibling
+            # flag says why. `projection.includes_matched_rules` in the
+            # enclosing record says the same thing at the record level.
+            out["matched_rules_withheld"] = True
+        else:
+            out["matched_rules"] = list(self.matched_rules)
+        return out
 
 
 @dataclass(frozen=True)
@@ -696,6 +707,9 @@ class FilingView:
                 "includes_translations": bool(
                     getattr(self.projection, "include_translations", True)
                 ),
+                "includes_matched_rules": bool(
+                    getattr(self.projection, "include_matched_rules", True)
+                ),
             },
             "limitations": list(self.limitations),
         }
@@ -736,6 +750,7 @@ def record_limitations(
     excerpt: ExcerptView | None,
     *,
     policy_includes_translations: bool = True,
+    policy_includes_matched_rules: bool = True,
 ) -> tuple[str, ...]:
     """The limits that actually apply to THIS record.
 
@@ -749,7 +764,10 @@ def record_limitations(
     ]
     if signal.matched_rules or signal.confidence:
         out.append(LIMITATION_CONFIDENCE_IS_KEYWORD_COUNT)
-    if signal.matched_rules:
+    if signal.matched_rules and policy_includes_matched_rules:
+        # Only when they are actually served. A projection that withholds
+        # them must not carry a limitation about keyword text it did not
+        # disclose — that would be a warning with nothing behind it.
         out.append(LIMITATION_MATCHED_RULES_MAY_CARRY_SOURCE_KEYWORDS)
     if excerpt is not None:
         out.append(LIMITATION_EXCERPT_IS_BOUNDED)

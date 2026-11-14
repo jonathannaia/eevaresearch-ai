@@ -1446,9 +1446,15 @@ def test_the_projection_states_which_classes_it_included():
     full = project(signal).to_dict()
     metadata_only = project(signal, METADATA_ONLY).to_dict()
 
-    assert full["projection"] == {"includes_original_excerpt": True, "includes_translations": True}
+    assert full["projection"] == {
+        "includes_original_excerpt": True,
+        "includes_translations": True,
+        "includes_matched_rules": True,
+    }
     assert metadata_only["projection"] == {
-        "includes_original_excerpt": False, "includes_translations": False,
+        "includes_original_excerpt": False,
+        "includes_translations": False,
+        "includes_matched_rules": True,
     }
 
 
@@ -1501,7 +1507,7 @@ def test_no_entitlement_system_is_built_in_this_patch():
     from src.api.service import ProjectionPolicy
 
     assert set(ProjectionPolicy.__dataclass_fields__) == {
-        "include_original_excerpt", "include_translations",
+        "include_original_excerpt", "include_translations", "include_matched_rules",
     }
 
 

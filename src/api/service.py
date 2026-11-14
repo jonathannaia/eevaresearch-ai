@@ -176,31 +176,52 @@ class ProjectionPolicy:
     see what: there is no rule engine, no per-caller lookup, and the
     default includes everything.
 
-    What `METADATA_ONLY` does and does not withhold, stated exactly,
-    because the gap matters for a pilot scope:
-
-      * WITHHELD — `excerpt`, `excerpt_translation`, `title_translation`.
-      * STILL SERVED — `title.text` and `issuer.name`, which are text
-        the SOURCE returned (`report_nm` is the disclosure title
-        verbatim), and `detection.matched_rules`, whose entries carry a
-        lexicon keyword that occurs in that title. These are a
-        provisional product scope decision, not a property of the
-        policy, and the records say so via
-        `LIMITATION_MATCHED_RULES_MAY_CARRY_SOURCE_KEYWORDS`. Its purpose is that the three classes
-    an eventual access or source-use rule would need to separate —
-    metadata, original source excerpts, and machine translations — are
+    Its purpose is that the content classes an eventual access or
+    source-use rule would need to separate — metadata, original source
+    excerpts, machine translations, and detection keywords — are
     already independently projectable, so adding such a rule later is a
     decision about policy rather than a rewrite of the projection.
+
+    The three named policies, stated exactly, because the gaps matter:
+
+      * `FULL_PROJECTION` — everything. The default, so no existing
+        caller changes behaviour when a new flag is added here.
+      * `METADATA_ONLY` — withholds `excerpt`, `excerpt_translation`,
+        `title_translation`. STILL SERVES `detection.matched_rules`,
+        whose entries carry a lexicon keyword that occurs in the
+        filing's title, so the records carry
+        `LIMITATION_MATCHED_RULES_MAY_CARRY_SOURCE_KEYWORDS`.
+      * `PILOT_PROJECTION` — withholds all of the above AND
+        `detection.matched_rules`, so no fragment of source text
+        reaches a response through the detection block.
+
+    What even `PILOT_PROJECTION` still serves: `title.text` and
+    `issuer.name` — text the SOURCE returned, since `report_nm` is the
+    disclosure title verbatim — and the validated source link. That is
+    a PROVISIONAL PRODUCT SCOPE DECISION, not a property of this policy
+    and not a clearance for external use. Nothing here establishes a
+    right to redistribute a source's title.
 
     Metadata is always included; a filing with no metadata is not a
     resource."""
 
     include_original_excerpt: bool = True
     include_translations: bool = True
+    # Entries are `category:rule:keyword` triples. The keyword is this
+    # system's own lexicon term, but it appears only because it OCCURS
+    # in the filing's title, so an entry discloses a fragment of that
+    # title in the title's own language even when the title is
+    # withheld. Independently switchable for exactly that reason.
+    include_matched_rules: bool = True
 
 
 FULL_PROJECTION = ProjectionPolicy()
 METADATA_ONLY = ProjectionPolicy(include_original_excerpt=False, include_translations=False)
+PILOT_PROJECTION = ProjectionPolicy(
+    include_original_excerpt=False,
+    include_translations=False,
+    include_matched_rules=False,
+)
 
 
 def confidence_basis(source_name: str) -> str | None:
@@ -239,7 +260,9 @@ def project(signal: CandidateSignal, policy: ProjectionPolicy = FULL_PROJECTION)
         theme_slug=filing.theme_slug or None,
         source_link=link,
         detection=DetectionView(
-            matched_rules=tuple(signal.matched_rules or ()),
+            matched_rules=(
+                tuple(signal.matched_rules or ()) if policy.include_matched_rules else None
+            ),
             confidence=signal.confidence or "",
             confidence_basis=confidence_basis(filing.source_name or ""),
         ),
@@ -252,7 +275,11 @@ def project(signal: CandidateSignal, policy: ProjectionPolicy = FULL_PROJECTION)
         ),
         translation_state=signal.translation_state,
         projection=policy,
-        limitations=record_limitations(signal, link, excerpt, policy_includes_translations=policy.include_translations),
+        limitations=record_limitations(
+            signal, link, excerpt,
+            policy_includes_translations=policy.include_translations,
+            policy_includes_matched_rules=policy.include_matched_rules,
+        ),
     )
 
 

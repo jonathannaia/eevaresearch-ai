@@ -104,15 +104,22 @@ class _ReadRole:
             )
         self._setup.commit()
 
-    def connect(self) -> psycopg.Connection:
-        """Through the API's own connection path — `connect()`, which
-        runs no schema and performs no bootstrap write. Deliberately NOT
-        backend_factory, whose Postgres path calls migrate()."""
-        return postgres_connection.connect(
+    def dsn(self) -> str:
+        """This role's DSN, for a caller that opens its own connection.
+
+        Returned rather than printed: it carries the per-test password,
+        so no test logs it or asserts on its contents."""
+        return (
             f"host={PG_HOST} port={PG_PORT} dbname={PG_DBNAME} "
             f"user={self.name} password={self._password} "
             f"options='-c search_path={self.schema}'"
         )
+
+    def connect(self) -> psycopg.Connection:
+        """Through the API's own connection path — `connect()`, which
+        runs no schema and performs no bootstrap write. Deliberately NOT
+        backend_factory, whose Postgres path calls migrate()."""
+        return postgres_connection.connect(self.dsn())
 
     def drop(self) -> None:
         self._setup.rollback()
