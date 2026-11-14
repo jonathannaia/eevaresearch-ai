@@ -157,9 +157,13 @@ LIMITATION_COLLECTION_IS_NOT_A_CENSUS = (
     "from the results is not evidence that no such filing exists."
 )
 LIMITATION_LANGUAGE_UNRECORDED = (
-    "The language of the original text is not a stored field. Where a translation exists it "
-    "is reported from that translation's declared source language; otherwise it is null. "
-    "Neither is the result of language identification."
+    "`title.language` / `excerpt.language` are reported from the stored translation's declared "
+    "source language where one exists, and are null otherwise. A separate stored field, "
+    "`FilingEvent.original_language`, does exist and is set correctly by all three current "
+    "scanners — but both the model and the schema default it to \"Korean\", so a record "
+    "written without it silently asserts Korean whatever its source. This API therefore does "
+    "not derive language from that field. Neither source is the result of language "
+    "identification."
 )
 LIMITATION_CURSOR_IS_NOT_A_SNAPSHOT = (
     "Paging is keyset-based, not a snapshot. Records inserted, updated or deleted between "

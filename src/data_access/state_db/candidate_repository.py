@@ -160,6 +160,140 @@ def load_candidates(conn: sqlite3.Connection, source: str) -> dict[str, Candidat
     return {row["id"]: get_candidate(conn, row["id"]) for row in rows}
 
 
+# --- bounded page query, for the read-only filing API ----------------------
+#
+# `load_candidates()` above reads every candidate for a source and then
+# issues `get_candidate()` per row (two further queries each, for the
+# filing event and the state transitions). That is correct for the
+# callers that need whole-source dictionaries, and wrong for a paged
+# API: a 25-record page would cost one scan plus 75 queries, and the
+# filtering would happen in Python after loading everything.
+#
+# `query_candidates_page()` instead pushes the filters, the ordering and
+# the limit into ONE statement, joined to filing_events so a filter or
+# an ORDER BY can reference the filing's own columns.
+#
+# `state_history` is deliberately NOT populated by this path. The
+# read-only API projection does not expose it (see src/api/service.py's
+# `project`), and loading it would reintroduce a query per row. A caller
+# that needs transition history must use `get_candidate()`.
+
+# Ordering is over (rcept_dt, id). `rcept_dt` is the authoritative
+# filing date on every source; `filing_events.filed_at` is a full
+# timestamp set only for EDINET and NULL elsewhere, so ordering on it
+# would sort most of the corpus by NULL. Including `id` makes the order
+# total, so a page boundary inside a block of filings sharing one date
+# is unambiguous — which is the common case, since `rcept_dt` is a date.
+_PAGE_SELECT = """
+    SELECT
+        c.id AS candidate_id,
+        c.matched_rules_json, c.confidence, c.status,
+        c.extraction_state, c.translation_state, c.excerpt_quality,
+        c.excerpt_original, c.title_translation_json, c.excerpt_translation_json,
+        f.*
+    FROM candidates AS c
+    JOIN filing_events AS f
+      ON f.source_name = c.source
+     AND f.corp_code   = c.filing_corp_code
+     AND f.rcept_no    = c.filing_rcept_no
+"""
+
+
+def query_candidates_page(
+    conn: sqlite3.Connection,
+    *,
+    descending: bool = True,
+    limit: int = 25,
+    cursor_rcept_dt: str | None = None,
+    cursor_candidate_id: str | None = None,
+    source: str | None = None,
+    status: str | None = None,
+    extraction_state: str | None = None,
+    translation_state: str | None = None,
+    theme_slug: str | None = None,
+    stock_code: str | None = None,
+    filed_from: str | None = None,
+    filed_to: str | None = None,
+) -> list[CandidateSignal]:
+    """One bounded page of candidates, filtered and ordered in SQL.
+
+    Every filter is applied in the WHERE clause, the order is
+    `(rcept_dt, id)` in a single direction, and `limit` becomes a SQL
+    LIMIT — so the database returns at most `limit` rows and the caller
+    never loads a whole source to discard most of it.
+
+    Pass `limit` already incremented by the caller when it wants the
+    extra row that distinguishes "there is another page" from "this page
+    is exactly full"; this function does not add one of its own.
+
+    The keyset comparison is written out longhand rather than as a row
+    value, so it does not depend on a SQLite version that supports
+    `(a, b) < (?, ?)`."""
+    clauses: list[str] = []
+    params: list[object] = []
+
+    # `source` is matched case-INSENSITIVELY, because that is the
+    # contract the API's own in-memory repository already implements
+    # (`_matches` casefolds it). Without COLLATE NOCASE the same request
+    # returns a record from one repository and nothing from the other —
+    # verified before this was added. The other equality filters are
+    # case-sensitive in both, so they are left alone.
+    #
+    # Cost, recorded rather than hidden: a NOCASE comparison cannot use
+    # `idx_candidates_source`, which is a BINARY-collation index. See the
+    # branch report's index candidates.
+    for column, value, collate in (
+        ("c.source", source, " COLLATE NOCASE"),
+        ("c.status", status, ""),
+        ("c.extraction_state", extraction_state, ""),
+        ("c.translation_state", translation_state, ""),
+        ("f.theme_slug", theme_slug, ""),
+        ("f.stock_code", stock_code, ""),
+    ):
+        if value:
+            clauses.append(f"{column} = ?{collate}")
+            params.append(value)
+    if filed_from:
+        clauses.append("f.rcept_dt >= ?")
+        params.append(filed_from)
+    if filed_to:
+        clauses.append("f.rcept_dt <= ?")
+        params.append(filed_to)
+
+    if cursor_rcept_dt is not None and cursor_candidate_id is not None:
+        comparator = "<" if descending else ">"
+        clauses.append(
+            f"(f.rcept_dt {comparator} ? OR (f.rcept_dt = ? AND c.id {comparator} ?))"
+        )
+        params.extend([cursor_rcept_dt, cursor_rcept_dt, cursor_candidate_id])
+
+    direction = "DESC" if descending else "ASC"
+    sql = _PAGE_SELECT
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    sql += f" ORDER BY f.rcept_dt {direction}, c.id {direction} LIMIT ?"
+    params.append(int(limit))
+
+    rows = conn.execute(sql, tuple(params)).fetchall()
+    return [
+        CandidateSignal(
+            id=row["candidate_id"],
+            filing=filing_event_repository._row_to_filing_event(row),
+            matched_rules=json.loads(row["matched_rules_json"]),
+            confidence=row["confidence"],
+            status=CandidateStatus(row["status"]),
+            extraction_state=ExtractionState(row["extraction_state"]),
+            translation_state=TranslationState(row["translation_state"]),
+            excerpt_quality=ExcerptQuality(row["excerpt_quality"]),
+            excerpt_original=row["excerpt_original"],
+            title_translation=_translation_from_json(row["title_translation_json"]),
+            excerpt_translation=_translation_from_json(row["excerpt_translation_json"]),
+            # state_history intentionally empty — see the note above.
+        )
+        for row in rows
+    ]
+
+
 def _insert_candidate(conn: sqlite3.Connection, candidate: CandidateSignal, now: str) -> None:
     filing = candidate.filing
     conn.execute(
