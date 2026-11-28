@@ -223,9 +223,54 @@ def test_edinet_cohort_exchange_is_tse():
         assert c.exchange == "TSE"
 
 
-def test_native_name_defaults_to_empty_for_non_edinet_entries():
-    for c in get_tracked_companies_for_source("SEC EDGAR") + get_tracked_companies_for_source("OpenDART / DART"):
-        assert c.native_name == ""
+def test_edgar_entries_carry_no_native_name():
+    """EDGAR issuers file under the same Latin name this registry
+    already carries, so a native_name would be a duplicate, not a
+    second form."""
+    for c in get_tracked_companies_for_source("SEC EDGAR"):
+        assert c.native_name == "", c.name
+
+
+def test_every_scanned_dart_issuer_carries_its_korean_name_as_filed():
+    """Korean native names, taken verbatim from OpenDART's own
+    corpCode.xml and independently cross-checked against the corp_name
+    DART sends with each filing in the production store — the two
+    agreed exactly on all ten.
+
+    The two issuers without one have never been scanned, so neither
+    source holds a value for them. They stay empty: romanizing the
+    English name backwards would be inventing it, which is the whole
+    reason this field exists.
+    """
+    dart = get_tracked_companies_for_source("OpenDART / DART")
+    missing = [c.name for c in dart if not c.native_name]
+    assert missing == ["Hanmi Semiconductor Co., Ltd.", "HD Hyundai Electric Co., Ltd."], missing
+
+    named = {c.krx_code: c.native_name for c in dart if c.native_name}
+    assert named == {
+        "005930": "\uc0bc\uc131\uc804\uc790",
+        "000660": "SK\ud558\uc774\ub2c9\uc2a4",
+        "011070": "LG\uc774\ub178\ud14d",
+        "012450": "\ud55c\ud654\uc5d0\uc5b4\ub85c\uc2a4\ud398\uc774\uc2a4",
+        "047810": "\ud55c\uad6d\ud56d\uacf5\uc6b0\uc8fc",
+        "454910": "\ub450\uc0b0\ub85c\ubcf4\ud2f1\uc2a4",
+        "240810": "\uc6d0\uc775IPS",
+        "056190": "SFA",
+        "036540": "SFA\ubc18\ub3c4\uccb4",
+        "067310": "\ud558\ub098\ub9c8\uc774\ud06c\ub860",
+    }
+
+
+def test_no_native_name_is_a_romanization_of_its_english_name():
+    """The field holds the source's own string or nothing. A value that
+    is just the display name again (or an ASCII rendering of it) would
+    mean someone transliterated rather than copied — except where the
+    source itself files under a Latin string, which is why the check is
+    on equality with `name`, not on the absence of Latin characters.
+    """
+    for c in get_tracked_companies():
+        if c.native_name:
+            assert c.native_name != c.name, c.name
 
 
 # --- Radar expansion — INDI/AIP/CEVA batch (2026-08-20, bounded live gate) ---

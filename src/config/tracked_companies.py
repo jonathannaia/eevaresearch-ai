@@ -61,9 +61,15 @@ class TrackedCompany:
     # Source-native legal name, preserved verbatim — distinct from `name`
     # (a curated display label, which may or may not itself be sourced
     # from the same place; see each EDINET entry's own `notes` for which
-    # is which). Empty for DART/EDGAR, which have never needed this
-    # distinction. Additive, default-preserving field (Gate 7) — no
-    # existing entry or caller needed to change.
+    # is which). Additive, default-preserving field (Gate 7).
+    #
+    # Populated for the EDINET cohort (Japanese, from EDINET's own code
+    # list) and for the DART cohort (Korean, from OpenDART's own
+    # corpCode.xml). Empty for EDGAR, whose issuers file under the same
+    # Latin name this registry already carries, and empty for the two
+    # DART issuers below that have never been scanned — see their own
+    # notes. NOTHING HERE IS ROMANIZED, TRANSLITERATED OR TRANSLATED: a
+    # value is either the source's own string or absent.
     native_name: str = ""
 
 
@@ -73,6 +79,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
         exchange="KRX",
         krx_code="005930",
         source="OpenDART / DART",
+        native_name="삼성전자",
         themes=("memory", "ai-buildout"),
         subthemes=("dram", "hbm", "compute-accelerators"),
         notes="Korea Memory / AI Buildout radar pilot cohort.",
@@ -82,6 +89,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
         exchange="KRX",
         krx_code="000660",
         source="OpenDART / DART",
+        native_name="SK하이닉스",
         themes=("memory", "ai-buildout"),
         subthemes=("dram", "hbm"),
         notes="Korea Memory / AI Buildout radar pilot cohort.",
@@ -793,6 +801,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
     # resolve_and_cache() run against the real cache is still required.
     TrackedCompany(
         name="LG Innotek Co., Ltd.", exchange="KRX", krx_code="011070", source="OpenDART / DART",
+        native_name="LG이노텍",
         themes=("ai-buildout",),
         notes=(
             "Core Issuer Expansion batch (2026-09-04) — AI Buildout. "
@@ -812,6 +821,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
     ),
     TrackedCompany(
         name="Hanwha Aerospace Co., Ltd.", exchange="KRX", krx_code="012450", source="OpenDART / DART",
+        native_name="한화에어로스페이스",
         themes=("space",),
         notes=(
             "Core Issuer Expansion batch (2026-09-04) — Space. corp_code "
@@ -823,6 +833,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
     ),
     TrackedCompany(
         name="Korea Aerospace Industries, Ltd.", exchange="KRX", krx_code="047810", source="OpenDART / DART",
+        native_name="한국항공우주",
         themes=("space",),
         notes=(
             "Core Issuer Expansion batch (2026-09-04) — Space. corp_code "
@@ -838,6 +849,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
     ),
     TrackedCompany(
         name="Doosan Robotics Inc.", exchange="KRX", krx_code="454910", source="OpenDART / DART",
+        native_name="두산로보틱스",
         themes=("humanoids",), subthemes=("industrial-automation",),
         notes=(
             "Core Issuer Expansion batch (2026-09-04) — Humanoids. "
@@ -851,6 +863,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
     ),
     TrackedCompany(
         name="Wonik IPS Co., Ltd.", exchange="KRX", krx_code="240810", source="OpenDART / DART",
+        native_name="원익IPS",
         themes=("ai-buildout",),
         notes=(
             "Core Issuer Expansion batch (2026-09-04) — AI Buildout. "
@@ -863,6 +876,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
     ),
     TrackedCompany(
         name="SFA Engineering Corporation", exchange="KRX", krx_code="056190", source="OpenDART / DART",
+        native_name="SFA",
         themes=("ai-buildout",),
         notes=(
             "Core Issuer Expansion batch (2026-09-04) — AI Buildout. "
@@ -878,6 +892,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
     ),
     TrackedCompany(
         name="SFA Semicon Co., Ltd", exchange="KRX", krx_code="036540", source="OpenDART / DART",
+        native_name="SFA반도체",
         themes=("ai-buildout",),
         notes=(
             "Core Issuer Expansion batch (2026-09-04) — AI Buildout. "
@@ -894,6 +909,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
     ),
     TrackedCompany(
         name="Hana Micron Inc.", exchange="KRX", krx_code="067310", source="OpenDART / DART",
+        native_name="하나마이크론",
         themes=("ai-buildout",),
         notes=(
             "Core Issuer Expansion batch (2026-09-04) — AI Buildout. "
@@ -1541,6 +1557,9 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
         exchange="KRX",
         krx_code="042700",
         source="OpenDART / DART",
+        # No native_name: this issuer has never been scanned, so it is absent from both
+        # OpenDART's cached corpCode.xml resolution and the filing store. Nothing to copy, and
+        # romanizing the English name backwards would be inventing it.
         themes=("memory", "ai-buildout"),
         subthemes=(),
         notes=(
@@ -1567,6 +1586,8 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
         exchange="KRX",
         krx_code="267260",
         source="OpenDART / DART",
+        # No native_name: same as Hanmi Semiconductor above — never scanned, absent from both
+        # OpenDART's cached corpCode.xml resolution and the filing store.
         themes=("ai-buildout",),
         subthemes=("power-cooling",),
         notes=(

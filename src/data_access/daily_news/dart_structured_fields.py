@@ -381,11 +381,17 @@ def _tracked_english_name(native: str) -> str | None:
     name — resolved on TrackedCompany.native_name, never by
     transliterating anything.
 
-    Currently inert: native_name is empty for all twelve DART-tracked
-    companies, so this returns None for every input until that column
-    is populated from an authoritative source. Written anyway because
-    the alternative — matching on a romanisation this module invents —
-    is the thing that must never happen."""
+    Live since the Korean native_name backfill: ten of the twelve
+    DART-tracked companies now carry their name as OpenDART's own
+    corpCode.xml files it, so a filing naming one of them as a
+    counterparty shows the English name instead of Korean labelled "as
+    filed". The other two have never been scanned and carry no native
+    name, so they fall through to the later cases exactly as before.
+
+    Resolution is on native_name and nothing else. The alternative —
+    matching on a romanisation this module invents — is the thing that
+    must never happen, which is why this was written before there was
+    anything for it to match."""
     stripped = native.strip()
     if not stripped:
         return None

@@ -160,16 +160,45 @@ def test_a_korean_counterparty_is_shown_as_filed_and_never_romanised():
     )
 
 
-def test_registry_resolution_matches_nothing_until_native_name_is_populated():
-    """Written, and currently inert by design: TrackedCompany.
-    native_name is empty for all twelve DART-tracked companies. The
-    point of asserting it is that the alternative — matching on a
-    romanisation this module invents — must never quietly appear."""
+def test_a_tracked_korean_counterparty_now_resolves_to_its_english_name():
+    """This assertion used to say the opposite — that resolution matched
+    nothing, because native_name was empty for all twelve DART-tracked
+    companies. The Korean backfill populated ten of them from OpenDART's
+    own corpCode.xml, which is what turns this path on.
+
+    Each case below is a different rule, and the order matters."""
+    # 1. the registry knows the company, in English
+    assert D.counterparty_for_display("\uc0bc\uc131\uc804\uc790") == D.CounterpartyName("Samsung Electronics", as_filed=False)
+    assert D.counterparty_for_display("SK\ud558\uc774\ub2c9\uc2a4") == D.CounterpartyName("SK Hynix", as_filed=False)
+
+    # 2. a Korean body that is NOT a tracked company stays Korean and is
+    #    flagged, because nothing here may romanize it
+    procurement = D.counterparty_for_display("\ubc29\uc704\uc0ac\uc5c5\uccad")
+    assert procurement == D.CounterpartyName("\ubc29\uc704\uc0ac\uc5c5\uccad", as_filed=True)
+
+    # 3. the filing's own English parenthetical is the filing's, not ours
+    croatia = D.counterparty_for_display(
+        "\ud06c\ub85c\uc544\ud2f0\uc544 \uad6d\ubc29\ubd80 (The Ministry of Defence of the Republic of Croatia)"
+    )
+    assert croatia == D.CounterpartyName("The Ministry of Defence of the Republic of Croatia", as_filed=False)
+
+    # 4. an already-Latin counterparty is passed through untouched
+    assert D.counterparty_for_display("Indra Sistemas S.A.") == D.CounterpartyName("Indra Sistemas S.A.", as_filed=False)
+
+
+def test_the_two_unscanned_dart_issuers_cannot_resolve_a_counterparty():
+    """They carry no native_name, so a filing naming either of them
+    falls through to the as-filed case rather than being matched by a
+    guess at their Korean name."""
     from src.config.tracked_companies import get_tracked_companies
 
-    dart = [c for c in get_tracked_companies() if c.source == "OpenDART / DART"]
-    assert dart, "the cohort should not be empty"
-    assert not any(c.native_name for c in dart)
+    unnamed = [c for c in get_tracked_companies()
+               if c.source == "OpenDART / DART" and not c.native_name]
+    assert [c.name for c in unnamed] == [
+        "Hanmi Semiconductor Co., Ltd.", "HD Hyundai Electric Co., Ltd.",
+    ]
+    for company in unnamed:
+        assert D._tracked_english_name(company.name) is None
 
 
 # --- figures on the card ----------------------------------------------
