@@ -52,9 +52,13 @@ ProviderScanStatus.skipped_unresolved_count.
 Provider isolation: each of EDGAR/DART/EDINET is scanned inside its own
 try/except per tick — one provider's exception (a missing credential, a
 network failure, anything) is caught, recorded in that provider's own
-ProviderScanStatus.failure_code (only `type(exc).__name__` — never a raw
-exception message, DSN, or credential), and never prevents the other
-configured providers from scanning in the same tick.
+ProviderScanStatus.failure_code (the exception class name, or
+"source_auth_failure" when the source rejected our credential — never a
+raw exception message, DSN, or credential), and never prevents the other
+configured providers from scanning in the same tick. A credential
+failure additionally gets an ERROR log line and a distinct stderr
+message, because unlike every other failure it does not heal by itself —
+see src/data_access/source_auth_failure.py.
 
 PUBLISHED-safety: autonomous publication is confined to one cohort —
 SEC EDGAR, form 424B5, the existing deterministic SignalRoute.PUBLISH —
@@ -179,6 +183,7 @@ from src.data_access import backend_factory
 from src.data_access.dart import radar_service as dart_radar_service
 from src.data_access.edgar import edgar_service
 from src.data_access.edinet import edinet_service
+from src.data_access import source_auth_failure
 from src.data_access.state_db.scan_status_repository import (
     COVERAGE_VALIDATION_OBSERVED_NOT_SUBSET,
     ProviderScanStatus,
@@ -1412,7 +1417,20 @@ def _run_provider_tick(
             candidate_repository = backend_factory.get_candidate_repository(worker_settings, display_source)
             report = service_module.run_scan(worker_settings, candidate_repository=candidate_repository)
         except Exception as exc:  # noqa: BLE001 — one provider's failure must never stop the others
-            _record_failure(scan_status_repo, display_source, previous_status, started_at, type(exc).__name__)
+            # A rejected credential is not a transient failure: it does
+            # not heal on the next tick, it freezes this one source's
+            # coverage while the others keep moving, and it needs a
+            # person. It gets an ERROR line with a fixed event name and
+            # its own failure_code, so it is distinguishable from the
+            # network blips that used to look identical to it — both
+            # landed as "DartError" before. See
+            # src/data_access/source_auth_failure.py for the three days
+            # of silently frozen DART coverage that prompted this.
+            source_auth_failure.log_auth_failure(display_source, exc)
+            _record_failure(
+                scan_status_repo, display_source, previous_status, started_at,
+                source_auth_failure.failure_code_for(exc),
+            )
             # Every expected instrument on this lane becomes Failing, with
             # one lane-scoped event. Guarded separately so a coverage-write
             # problem can never change how a scan failure is reported.
@@ -1426,7 +1444,19 @@ def _run_provider_tick(
                         )
                 except Exception:  # noqa: BLE001 — coverage is observability, never the scan's outcome
                     print(f"{provider_key.upper()}: coverage write failed — scan outcome unaffected.")
-            print(f"{provider_key.upper()}: scan failed ({type(exc).__name__}) — skipped this tick.")
+            if source_auth_failure.is_auth_failure(exc):
+                # Deliberately not the same line as every other failure:
+                # this one means the source is frozen until a person
+                # replaces a credential, and it should not read as "we
+                # will try again shortly".
+                print(
+                    f"{provider_key.upper()}: CREDENTIAL REJECTED by the source "
+                    f"({type(exc).__name__}) — this source will stay frozen until the "
+                    f"credential is replaced. Retrying will not fix it.",
+                    file=sys.stderr,
+                )
+            else:
+                print(f"{provider_key.upper()}: scan failed ({type(exc).__name__}) — skipped this tick.")
             return _NO_CASES_GATHERED
 
         completed_at = datetime.now(timezone.utc).isoformat()
