@@ -64,12 +64,11 @@ class TrackedCompany:
     # is which). Additive, default-preserving field (Gate 7).
     #
     # Populated for the EDINET cohort (Japanese, from EDINET's own code
-    # list) and for the DART cohort (Korean, from OpenDART's own
-    # corpCode.xml). Empty for EDGAR, whose issuers file under the same
-    # Latin name this registry already carries, and empty for the two
-    # DART issuers below that have never been scanned — see their own
-    # notes. NOTHING HERE IS ROMANIZED, TRANSLITERATED OR TRANSLATED: a
-    # value is either the source's own string or absent.
+    # list) and for all twelve of the DART cohort (Korean, from
+    # OpenDART's own corpCode.xml). Empty for EDGAR, whose issuers file
+    # under the same Latin name this registry already carries. NOTHING
+    # HERE IS ROMANIZED, TRANSLITERATED OR TRANSLATED: a value is either
+    # the source's own string or absent.
     native_name: str = ""
 
 
@@ -1557,9 +1556,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
         exchange="KRX",
         krx_code="042700",
         source="OpenDART / DART",
-        # No native_name: this issuer has never been scanned, so it is absent from both
-        # OpenDART's cached corpCode.xml resolution and the filing store. Nothing to copy, and
-        # romanizing the English name backwards would be inventing it.
+        native_name="한미반도체",
         themes=("memory", "ai-buildout"),
         subthemes=(),
         notes=(
@@ -1586,8 +1583,7 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
         exchange="KRX",
         krx_code="267260",
         source="OpenDART / DART",
-        # No native_name: same as Hanmi Semiconductor above — never scanned, absent from both
-        # OpenDART's cached corpCode.xml resolution and the filing store.
+        native_name="HD현대일렉트릭",
         themes=("ai-buildout",),
         subthemes=("power-cooling",),
         notes=(
