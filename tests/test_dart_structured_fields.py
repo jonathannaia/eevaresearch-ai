@@ -186,19 +186,20 @@ def test_a_tracked_korean_counterparty_now_resolves_to_its_english_name():
     assert D.counterparty_for_display("Indra Sistemas S.A.") == D.CounterpartyName("Indra Sistemas S.A.", as_filed=False)
 
 
-def test_the_two_unscanned_dart_issuers_cannot_resolve_a_counterparty():
-    """They carry no native_name, so a filing naming either of them
-    falls through to the as-filed case rather than being matched by a
-    guess at their Korean name."""
-    from src.config.tracked_companies import get_tracked_companies
+def test_every_dart_issuer_can_now_resolve_as_a_counterparty():
+    """This replaces an assertion that two issuers could NOT resolve,
+    because they had no native_name: they had never been scanned when
+    the registry's Korean names were first filled in, so no source held
+    one. A live corpCode.xml resolve supplied both, and every DART-
+    tracked company now resolves from its Korean name to its English
+    one."""
+    from src.config.tracked_companies import get_tracked_companies_for_source
 
-    unnamed = [c for c in get_tracked_companies()
-               if c.source == "OpenDART / DART" and not c.native_name]
-    assert [c.name for c in unnamed] == [
-        "Hanmi Semiconductor Co., Ltd.", "HD Hyundai Electric Co., Ltd.",
-    ]
-    for company in unnamed:
-        assert D._tracked_english_name(company.name) is None
+    dart = get_tracked_companies_for_source("OpenDART / DART")
+    assert dart
+    for company in dart:
+        assert company.native_name, company.name
+        assert D._tracked_english_name(company.native_name) == company.name
 
 
 # --- figures on the card ----------------------------------------------
