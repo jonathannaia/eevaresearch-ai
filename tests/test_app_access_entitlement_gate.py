@@ -16,6 +16,7 @@ email is synthetic."""
 from __future__ import annotations
 
 import dataclasses
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,15 @@ _APP_PATH = Path(__file__).parent.parent / "app.py"
 _USER = "analyst@example.test"
 _ADMIN = "owner@example.test"
 _NOW = "2026-06-01T10:00:00+00:00"
+
+# The grant in the approval step has to still be live when the gate
+# evaluates it, and the gate reads the REAL clock while the fixtures use
+# frozen timestamps. A hardcoded "2026-12-01T00:00:00+00:00" sat there
+# until it quietly came true: on 2026-11-30 local (EST) the clock had
+# already passed it in UTC, so the approved account failed to reach the
+# app and the test went red on main for everyone, having passed in CI
+# two days earlier. Derived from now, so it cannot expire again.
+_WELL_AFTER_NOW = (datetime.now(timezone.utc) + timedelta(days=3650)).isoformat()
 
 
 def _configure(monkeypatch, tmp_path, *, enforcement: str | None, admin_emails: str | None = None):
@@ -260,7 +270,7 @@ def test_request_then_approve_then_revoke_changes_what_the_same_visitor_sees(mon
     # 4. Approval, conditional on the status the queue was rendered with.
     repository.set_status(
         email=_USER, status=AccessStatus.ACTIVE, tier=AccessTier.TRIAL, actor=_ADMIN,
-        now="2026-06-02T10:00:00+00:00", expires_at="2026-12-01T00:00:00+00:00",
+        now="2026-06-02T10:00:00+00:00", expires_at=_WELL_AFTER_NOW,
         detail="approved from admin users page", expected_status=AccessStatus.REQUESTED,
     )
     at = _run_app(monkeypatch, email=_USER)
