@@ -1,12 +1,11 @@
 """src/data_access/source_auth_failure.py — telling a rejected
 credential apart from every other provider failure.
 
-The bug this closes: scripts/radar_worker.py recorded
+The gap this closes: scripts/radar_worker.py recorded
 `failure_code=type(exc).__name__` for every provider exception, so a
 rejected API key and a network blip were both "DartError" and neither
-said anything louder than the other. On 2026-11-30 the OpenDART key had
-been rejected for three days (status 100) with no alarm — DART filings
-stopped while EDGAR carried on, and the only way to notice was to look.
+said anything louder than the other — leaving no way to tell a broken
+source from a quiet one without going and looking by hand.
 """
 from __future__ import annotations
 
@@ -26,7 +25,7 @@ from src.data_access.edinet.errors import (
 
 @pytest.mark.parametrize("exc", [
     DartConfigError("no key"),                       # never sent
-    DartApiError("100", "invalid key"),              # the live 2026-11-30 failure
+    DartApiError("100", "invalid key"),              # what a rejected OpenDART key returns
     DartApiError("101", "improper access"),
     EdgarConfigError("no user agent"),
     EdgarApiError(401, "unauthorized"),

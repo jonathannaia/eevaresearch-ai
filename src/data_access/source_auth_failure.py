@@ -5,10 +5,16 @@ WHY THIS EXISTS. scripts/radar_worker.py catches every provider
 exception in one place and records `failure_code=type(exc).__name__`.
 That makes a rejected API key and a network blip look identical in the
 scan status — both land as "DartError" — and nothing anywhere raises
-its voice. On 2026-11-30 the OpenDART key had been rejected for three
-days (DART status 100) with no alarm of any kind: DART filings simply
-stopped arriving while EDGAR carried on, and the only way to find out
-was to go and look.
+its voice.
+
+That gap is not theoretical, and the way it was found makes the point
+better than an outage would have. DART filings had gone quiet for a few
+days while EDGAR kept arriving, and nothing in the system could say
+whether the source was broken or simply had nothing material to report
+— so it was investigated by hand, and the investigation reached the
+wrong conclusion (a diagnostic script was mis-constructing the client,
+not a rejected key). A source going quiet and a source being broken
+look identical from outside. This is what makes them distinguishable.
 
 A credential failure is categorically different from a transient one.
 It does not heal on the next tick, it silently freezes one source's

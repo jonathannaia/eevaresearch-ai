@@ -1424,8 +1424,8 @@ def _run_provider_tick(
             # its own failure_code, so it is distinguishable from the
             # network blips that used to look identical to it — both
             # landed as "DartError" before. See
-            # src/data_access/source_auth_failure.py for the three days
-            # of silently frozen DART coverage that prompted this.
+            # src/data_access/source_auth_failure.py for why telling
+            # these apart matters.
             source_auth_failure.log_auth_failure(display_source, exc)
             _record_failure(
                 scan_status_repo, display_source, previous_status, started_at,
