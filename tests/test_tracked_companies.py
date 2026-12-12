@@ -237,16 +237,16 @@ def test_every_scanned_dart_issuer_carries_its_korean_name_as_filed():
     DART sends with each filing in the production store — the two
     agreed exactly on all ten.
 
-    The two issuers without one have never been scanned, so neither
-    source holds a value for them. They stay empty: romanizing the
-    English name backwards would be inventing it, which is the whole
-    reason this field exists.
+    All twelve are named. The last two arrived later than the rest:
+    they had never been scanned when the August cache was built, so
+    neither it nor the filing store held a value, and they stayed empty
+    rather than being romanized backwards from the English. A live
+    corpCode.xml resolve on 2026-12-02 supplied both.
     """
     dart = get_tracked_companies_for_source("OpenDART / DART")
-    missing = [c.name for c in dart if not c.native_name]
-    assert missing == ["Hanmi Semiconductor Co., Ltd.", "HD Hyundai Electric Co., Ltd."], missing
+    assert [c.name for c in dart if not c.native_name] == [], "every DART issuer should be named"
 
-    named = {c.krx_code: c.native_name for c in dart if c.native_name}
+    named = {c.krx_code: c.native_name for c in dart}
     assert named == {
         "005930": "\uc0bc\uc131\uc804\uc790",
         "000660": "SK\ud558\uc774\ub2c9\uc2a4",
@@ -258,6 +258,11 @@ def test_every_scanned_dart_issuer_carries_its_korean_name_as_filed():
         "056190": "SFA",
         "036540": "SFA\ubc18\ub3c4\uccb4",
         "067310": "\ud558\ub098\ub9c8\uc774\ud06c\ub860",
+        # Added once a live corpCode.xml resolve succeeded: these two had
+        # never been scanned in August, so neither the cache nor the
+        # filing store held a name for them.
+        "042700": "\ud55c\ubbf8\ubc18\ub3c4\uccb4",
+        "267260": "HD\ud604\ub300\uc77c\ub809\ud2b8\ub9ad",
     }
 
 
@@ -762,8 +767,16 @@ def test_tier1_cohort1_native_names_preserved_exactly():
     assert by_ticker["62680"].native_name == "ナブテスコ株式会社"
     assert by_ticker["63240"].native_name == "株式会社ハーモニック・ドライブ・システムズ"
     assert by_ticker["65060"].native_name == "株式会社安川電機"
-    for ticker in tuple(_TIER1_COHORT1_EDGAR_TICKERS_TO_NAMES) + tuple(_TIER1_COHORT1_DART_TICKERS_TO_NAMES):
-        assert by_ticker[ticker].native_name == ""
+    # EDGAR issuers file under the same Latin name the registry already
+    # carries, so they have no second form to preserve.
+    for ticker in _TIER1_COHORT1_EDGAR_TICKERS_TO_NAMES:
+        assert by_ticker[ticker].native_name == "", ticker
+    # The DART entries in this cohort WERE empty when this was written —
+    # they had never been scanned, so no source held a Korean name for
+    # them. A live corpCode.xml resolve supplied one for each, so the
+    # assertion is now that they carry it, not that they lack it.
+    for ticker in _TIER1_COHORT1_DART_TICKERS_TO_NAMES:
+        assert by_ticker[ticker].native_name, ticker
 
 
 def test_tier1_cohort1_hanmi_secondary_theme_mirrors_hbm_bridge_pattern():
