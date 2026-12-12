@@ -216,3 +216,119 @@ def test_edgar_postgres_success_persists_resolved_identifier_and_returns_zero(pg
     record = postgres_identifiers.get_resolved_identifier(conn, "SEC EDGAR", "NVDA")
     assert record is not None
     assert record.identifier == "0000045810"
+
+
+# --- --dry-run -----------------------------------------------------------------
+
+
+class _Rec:
+    def __init__(self, identifier): self.identifier = identifier
+
+
+def test_the_plan_separates_additions_from_silent_overwrites():
+    """The CHANGE group is the one worth seeing before a write: upsert
+    is insert-or-replace, so an identifier moving under a ticker we had
+    already resolved would be overwritten without a trace. It is either
+    a real re-listing or a resolution gone wrong, and the operator has
+    to be the one to tell which."""
+    from scripts.resolve_tracked_identifiers import _plan
+
+    existing = {"AAA": _Rec("0000000001"), "BBB": _Rec("0000000002")}
+    resolved = {
+        "AAA": ("0000000001", "Unchanged Co", "m", "t"),
+        "BBB": ("0000000099", "Moved Co", "m", "t"),
+        "CCC": ("0000000003", "New Co", "m", "t"),
+    }
+    added, changed, unchanged = _plan(existing, resolved)
+    assert added == [("CCC", "0000000003", "New Co")]
+    assert changed == [("BBB", "0000000002", "0000000099", "Moved Co")]
+    assert unchanged == [("AAA", "0000000001", "Unchanged Co")]
+
+
+def test_an_empty_repository_makes_everything_an_addition():
+    from scripts.resolve_tracked_identifiers import _plan
+
+    added, changed, unchanged = _plan({}, {"AAA": ("1", "A", "m", "t")})
+    assert len(added) == 1 and changed == [] and unchanged == []
+
+
+def test_the_plan_is_ordered_so_two_runs_are_comparable():
+    from scripts.resolve_tracked_identifiers import _plan
+
+    resolved = {t: (t, t, "m", "t") for t in ("ZZZ", "AAA", "MMM")}
+    added, _, _ = _plan({}, resolved)
+    assert [t for t, _, _ in added] == ["AAA", "MMM", "ZZZ"]
+
+
+def test_dry_run_writes_nothing_and_a_real_run_reads_back(tmp_path, monkeypatch, capsys):
+    """One test for both halves, because the guarantee is the pair: the
+    dry run must not write, and the real run must not be believed
+    without re-reading through a fresh handle."""
+    import scripts.resolve_tracked_identifiers as R
+
+    written: list[tuple] = []
+    store: dict[str, _Rec] = {}
+
+    class _Repo:
+        conn = object()
+
+        def load_identifiers(self):
+            return dict(store)
+
+    def _fake_upsert(conn, source, ticker, record):
+        written.append((ticker, record.identifier))
+        store[ticker] = _Rec(record.identifier)
+
+    monkeypatch.setattr(R.backend_factory, "get_identifier_repository", lambda s, d: _Repo())
+    monkeypatch.setattr(R, "sqlite_upsert_resolved_identifier", _fake_upsert)
+    monkeypatch.setattr(R, "get_tracked_companies_for_source", lambda d: [])
+
+    class _Result:
+        resolved = {"AAA": type("R", (), {"corp_code": "0001", "corp_name": "A Co", "source": "m", "retrieved_at": "t"})()}
+        missing_krx_codes = ()
+        error = None
+
+    monkeypatch.setattr(R.corp_code_resolver, "resolve_and_cache", lambda *a, **k: _Result())
+    monkeypatch.setattr(R, "DartClient", lambda key: object())
+
+    argv = ["--source", "dart", "--backend", "sqlite", "--sqlite-path", str(tmp_path / "s.db"),
+            "--dart-api-key", "x"]
+
+    assert R.main(argv + ["--dry-run"]) == 0
+    assert written == [], "a dry run wrote to the repository"
+    assert "DRY RUN" in capsys.readouterr().out
+
+    assert R.main(argv) == 0
+    assert written == [("AAA", "0001")]
+    out = capsys.readouterr().out
+    assert "read-back (fresh connection)" in out
+    assert "not readable back as intended: 0" in out
+
+
+def test_a_write_that_does_not_land_is_reported_as_incomplete(tmp_path, monkeypatch, capsys):
+    """The failure this read-back exists for: a run that reports success
+    while the repository holds nothing."""
+    import scripts.resolve_tracked_identifiers as R
+
+    class _Repo:
+        conn = object()
+
+        def load_identifiers(self):
+            return {}  # nothing ever lands
+
+    monkeypatch.setattr(R.backend_factory, "get_identifier_repository", lambda s, d: _Repo())
+    monkeypatch.setattr(R, "sqlite_upsert_resolved_identifier", lambda *a, **k: None)
+    monkeypatch.setattr(R, "get_tracked_companies_for_source", lambda d: [])
+
+    class _Result:
+        resolved = {"AAA": type("R", (), {"corp_code": "0001", "corp_name": "A", "source": "m", "retrieved_at": "t"})()}
+        missing_krx_codes = ()
+        error = None
+
+    monkeypatch.setattr(R.corp_code_resolver, "resolve_and_cache", lambda *a, **k: _Result())
+    monkeypatch.setattr(R, "DartClient", lambda key: object())
+
+    code = R.main(["--source", "dart", "--backend", "sqlite", "--sqlite-path", str(tmp_path / "s.db"),
+                   "--dart-api-key", "x"])
+    assert code == 1, "a write that did not land must not report success"
+    assert "WRITE INCOMPLETE" in capsys.readouterr().err
