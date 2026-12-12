@@ -103,7 +103,47 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--dart-api-key", default=None,
         help="Required if and only if --source dart: the OpenDART API key.",
     )
+    parser.add_argument(
+        "--dry-run", action="store_true",
+        help=(
+            "Resolve and report exactly what would be written, then exit without "
+            "writing anything. Uses the same resolution and the same comparison "
+            "against the repository that a real run performs, so the plan it "
+            "prints is the plan a real run executes."
+        ),
+    )
     return parser
+
+
+def _plan(existing: dict, resolved_items: dict) -> tuple[list, list, list]:
+    """Split the resolved set into rows that would be added, rows whose
+    identifier would CHANGE, and rows already correct.
+
+    The middle group is the one worth seeing before a write: an
+    identifier changing under a ticker we already resolved is either a
+    genuine re-listing or a resolution gone wrong, and upsert is
+    insert-or-replace, so it would be overwritten silently."""
+    added, changed, unchanged = [], [], []
+    for ticker, (identifier, display_name, _method, _at) in sorted(resolved_items.items()):
+        current = existing.get(ticker)
+        if current is None:
+            added.append((ticker, identifier, display_name))
+        elif current.identifier != identifier:
+            changed.append((ticker, current.identifier, identifier, display_name))
+        else:
+            unchanged.append((ticker, identifier, display_name))
+    return added, changed, unchanged
+
+
+def _print_plan(added, changed, unchanged, missing) -> None:
+    print(f"would add {len(added)}   would change {len(changed)}   "
+          f"already correct {len(unchanged)}   unresolved {len(missing)}")
+    for ticker, identifier, name in added:
+        print(f"  ADD     {ticker:10s} -> {identifier:12s} {name}")
+    for ticker, before, after, name in changed:
+        print(f"  CHANGE  {ticker:10s} {before} -> {after}  {name}")
+    for ticker in missing:
+        print(f"  UNRESOLVED (left alone) {ticker}")
 
 
 def _build_explicit_settings(backend: str, state_db_path: Path | None, dsn: str | None) -> Settings:
@@ -204,6 +244,19 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         repo = backend_factory.get_identifier_repository(settings, display_source)
+        existing = repo.load_identifiers()
+    except Exception as exc:  # noqa: BLE001 — never leak a raw connection/config error
+        print(f"ERROR: could not read existing identifiers ({type(exc).__name__}).", file=sys.stderr)
+        return 1
+
+    added, changed, unchanged = _plan(existing, resolved_items)
+    _print_plan(added, changed, unchanged, missing)
+
+    if args.dry_run:
+        print("DRY RUN - nothing written. Re-run without --dry-run to apply.")
+        return 0
+
+    try:
         if args.backend == "sqlite":
             for ticker, (identifier, display_name, method, retrieved_at) in resolved_items.items():
                 sqlite_upsert_resolved_identifier(
@@ -230,6 +283,30 @@ def main(argv: list[str] | None = None) -> int:
         f"{args.source.upper()} identifier resolution complete — "
         f"resolved={len(resolved_items)} missing={len(missing)} backend={args.backend}"
     )
+
+    # READ-BACK on a FRESH repository handle. The write loop above
+    # reports nothing about whether the transaction landed, and a
+    # previous repair in this repository printed success while its
+    # transaction silently committed nothing. Re-reading through a new
+    # connection is the evidence; this print is not.
+    print("\n--- read-back (fresh connection) ---")
+    try:
+        verify = backend_factory.get_identifier_repository(settings, display_source).load_identifiers()
+    except Exception as exc:  # noqa: BLE001
+        print(f"ERROR: could not re-read identifiers ({type(exc).__name__}).", file=sys.stderr)
+        return 1
+
+    wrong = []
+    for ticker, (identifier, _name, _method, _at) in sorted(resolved_items.items()):
+        back = verify.get(ticker)
+        if back is None or back.identifier != identifier:
+            wrong.append(ticker)
+        elif (ticker, identifier) in [(t, i) for t, i, _ in added] or ticker in [c[0] for c in changed]:
+            print(f"  {ticker:10s} -> {back.identifier}")
+    print(f"\n  rows intended: {len(resolved_items)}   not readable back as intended: {len(wrong)}")
+    if wrong:
+        print(f"  WRITE INCOMPLETE: {wrong}", file=sys.stderr)
+        return 1
     return 0
 
 
