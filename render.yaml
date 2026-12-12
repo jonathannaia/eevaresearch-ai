@@ -129,6 +129,21 @@ services:
         sync: false
       - key: EDGE_EDINET_SUBSCRIPTION_KEY
         sync: false
+      # Dead man's switch for SEC EDGAR: pinged after each scan that
+      # advances last_successful_at. Silence is the alarm, raised
+      # outside this system so a dead worker is still noticed.
+      - key: EDGE_HEALTHCHECK_URL_EDGAR
+        sync: false
+      # Dead man's switch for OpenDART / DART: pinged after each scan that
+      # advances last_successful_at. Silence is the alarm, raised
+      # outside this system so a dead worker is still noticed.
+      - key: EDGE_HEALTHCHECK_URL_DART
+        sync: false
+      # Dead man's switch for EDINET: pinged after each scan that
+      # advances last_successful_at. Silence is the alarm, raised
+      # outside this system so a dead worker is still noticed.
+      - key: EDGE_HEALTHCHECK_URL_EDINET
+        sync: false
       - key: EDGE_EDINET_MATERIAL_EVENT_LEXICON_ENABLED
         sync: false
       - key: EDGE_TRANSLATION_API_KEY

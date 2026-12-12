@@ -185,6 +185,7 @@ from src.data_access.dart import radar_service as dart_radar_service
 from src.data_access.edgar import edgar_service
 from src.data_access.edinet import edinet_service
 from src.data_access import source_auth_failure
+from src.data_access import healthcheck_ping
 from src.logic import radar_freshness
 from src.data_access.state_db.scan_status_repository import (
     COVERAGE_VALIDATION_OBSERVED_NOT_SUBSET,
@@ -1433,7 +1434,12 @@ def _run_provider_tick(
             # landed as "DartError" before. See
             # src/data_access/source_auth_failure.py for why telling
             # these apart matters.
-            source_auth_failure.log_auth_failure(display_source, exc)
+            if source_auth_failure.log_auth_failure(display_source, exc):
+                # Flip the external check down now rather than waiting
+                # out its grace period: a rejected credential will not
+                # fix itself, so the hours a dead man's switch would
+                # otherwise take to notice are hours wasted.
+                healthcheck_ping.ping_failure(worker_settings, display_source)
             _record_failure(
                 scan_status_repo, display_source, previous_status, started_at,
                 source_auth_failure.failure_code_for(exc),
@@ -1552,6 +1558,15 @@ def _run_provider_tick(
         if status.advances_last_successful:
             status = dataclasses.replace(status, last_successful_at=completed_at)
         scan_status_repo.upsert_scan_status(status)
+        # Dead man's switch, gated on the SAME rule that moves
+        # last_successful_at so the external check and the worker's own
+        # staleness alert can never disagree about what a success is. A
+        # scan that observed no issuer does not advance the timestamp
+        # and does not ping. Sent after the status write and fully
+        # best-effort: an unreachable monitoring service must never turn
+        # a healthy scan into a failed one.
+        if status.advances_last_successful:
+            healthcheck_ping.ping_success(worker_settings, display_source)
         # Measured coverage, written immediately after the provider-level
         # scan status it complements. In its own guard: a successful scan
         # must never be reported as failed because an observability write
