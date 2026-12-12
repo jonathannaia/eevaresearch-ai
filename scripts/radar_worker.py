@@ -168,6 +168,7 @@ from __future__ import annotations
 
 import dataclasses
 import fcntl
+import logging
 import signal
 import sys
 import tempfile
@@ -184,6 +185,7 @@ from src.data_access.dart import radar_service as dart_radar_service
 from src.data_access.edgar import edgar_service
 from src.data_access.edinet import edinet_service
 from src.data_access import source_auth_failure
+from src.logic import radar_freshness
 from src.data_access.state_db.scan_status_repository import (
     COVERAGE_VALIDATION_OBSERVED_NOT_SUBSET,
     ProviderScanStatus,
@@ -228,6 +230,11 @@ from src.models.theme_research import (
 
 _PROVIDERS: tuple[str, ...] = ("edgar", "dart", "edinet")
 _VALID_PROVIDERS = frozenset(_PROVIDERS)
+
+#: The one event name to grep for when a source stops scanning, kept
+#: beside source_auth_failure's own so the two read as a pair.
+STALE_SOURCE_EVENT = "source_scan_stale"
+_stale_logger = logging.getLogger("eeva.source_staleness")
 _SOURCE_DISPLAY_NAMES = {"edgar": "SEC EDGAR", "dart": "OpenDART / DART", "edinet": "EDINET"}
 _SERVICE_MODULES = {"edgar": edgar_service, "dart": dart_radar_service, "edinet": edinet_service}
 
@@ -1670,6 +1677,15 @@ def run_one_tick(
         all_candidates.update(candidates)
         all_newly_created_cases.extend(newly_created_cases)
 
+    # Every provider has now had its turn this tick, so this is the one
+    # point where "has anything succeeded lately?" can be asked of all
+    # of them at once. Isolated like every other post-scan step: an
+    # alerting problem must never affect scan or candidate state.
+    try:
+        _alert_on_overdue_sources(worker_settings, scan_status_repo, providers)
+    except Exception as exc:  # noqa: BLE001 — best-effort observability; never affects scan state
+        print(f"stale-source check skipped ({type(exc).__name__}).")
+
     try:
         matching_summary = _run_theme_matching_step(worker_settings, all_candidates, tuple(all_newly_created_cases))
     except Exception as exc:  # noqa: BLE001 — best-effort only; must never affect scan/candidate/research-case state
@@ -1692,6 +1708,49 @@ def run_one_tick(
             print(f"EDGAR: theme-auto-publish step skipped ({type(exc).__name__}).")
         else:
             print(auto_publish_summary)
+
+
+def _alert_on_overdue_sources(worker_settings, scan_status_repo, providers: tuple[str, ...]) -> None:
+    """Say loudly when a source has gone STALE_ALERT_AFTER_HOURS without
+    a successful scan.
+
+    Reads last_successful_at, never the newest filing date. A source
+    with nothing to report looks exactly like one that cannot be
+    reached, and treating the second as evidence of the first is how a
+    quiet week becomes a reported outage.
+
+    This is the slow counterpart to the credential alert in
+    source_auth_failure: that one fires the instant a provider rejects
+    us, this one catches everything that fails quietly or not at all —
+    a worker that stopped ticking, a provider that keeps returning
+    nothing, a lock never released. Same shape of line, different event
+    name, so both are greppable and the failure-alerting work can key
+    off either.
+    """
+    display_sources = tuple(_SOURCE_DISPLAY_NAMES[p] for p in providers)
+    statuses = {name: scan_status_repo.get_scan_status(name) for name in display_sources}
+    overdue = radar_freshness.sources_overdue_for_success(statuses, display_sources)
+    if not overdue:
+        return
+    for source in overdue:
+        if source.never_succeeded:
+            detail, age = "has NEVER completed a successful scan", ""
+        else:
+            detail, age = "has not completed a successful scan", f" last_success=\"{source.last_successful_at}\""
+        _stale_logger.error(
+            'event="%s" source="%s" hours_since_success="%s"%s '
+            'message="%s for over %dh; it is not reporting quietly, it has stopped"',
+            STALE_SOURCE_EVENT, source.provider,
+            "never" if source.hours_since_success is None else f"{source.hours_since_success:.1f}",
+            age, detail, radar_freshness.STALE_ALERT_AFTER_HOURS,
+        )
+        print(
+            f"{source.provider}: NO SUCCESSFUL SCAN for over "
+            f"{radar_freshness.STALE_ALERT_AFTER_HOURS}h"
+            + ("" if source.never_succeeded else f" (last success {source.last_successful_at})")
+            + " — this source has stopped, not gone quiet.",
+            file=sys.stderr,
+        )
 
 
 def _sleep_in_chunks(total_seconds: int, chunk_seconds: int = 5) -> None:

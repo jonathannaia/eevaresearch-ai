@@ -140,6 +140,67 @@ def categorize_source_status(
     return "recent" if age_minutes <= stale_threshold_minutes(interval_minutes) else "stale"
 
 
+#: How long a source may go without a SUCCESSFUL scan before it is
+#: worth waking someone. Deliberately far longer than
+#: stale_threshold_minutes() (3x the scan interval, so ~3 hours), which
+#: drives a UI badge and is tuned to "this reading may be a little old".
+#: An alert is a different claim: a full day with nothing succeeding is
+#: not a slow tick, it is a source that has stopped and nobody noticed.
+STALE_ALERT_AFTER_HOURS = 24
+
+
+@dataclass(frozen=True)
+class StaleSource:
+    """A source that has not had a successful scan inside the alert
+    window. `hours_since_success` is None when it has NEVER succeeded —
+    a distinct and more serious state than a lapsed one, kept distinct
+    rather than reported as an infinite age."""
+
+    provider: str
+    last_successful_at: str | None
+    hours_since_success: float | None
+
+    @property
+    def never_succeeded(self) -> bool:
+        return self.last_successful_at is None
+
+
+def sources_overdue_for_success(
+    statuses: dict[str, ProviderScanStatus | None] | None,
+    enabled_sources: tuple[str, ...],
+    now: datetime | None = None,
+    alert_after_hours: int = STALE_ALERT_AFTER_HOURS,
+) -> tuple[StaleSource, ...]:
+    """Enabled sources with no successful scan inside the window, in
+    `enabled_sources` order.
+
+    Reads last_successful_at ONLY. Not the newest filing date, which
+    answers a different question: a source with nothing to report looks
+    exactly like one that cannot be reached, and confusing the two is
+    how a quiet week gets reported as an outage. Not failure_code
+    either — a source can fail its latest attempt and still have
+    succeeded an hour ago, which is not yet worth waking anyone, and it
+    can report no failure at all while having silently stopped.
+
+    A source that has never succeeded is included from the first call:
+    there is no window in which "never worked" is acceptable, and
+    waiting 24 hours to say so would only delay the same conclusion.
+    """
+    now = now or datetime.now(timezone.utc)
+    statuses = statuses or {}
+    overdue: list[StaleSource] = []
+    for provider in enabled_sources:
+        status = statuses.get(provider)
+        last_success = _parse_utc(status.last_successful_at) if status else None
+        if last_success is None:
+            overdue.append(StaleSource(provider, None, None))
+            continue
+        hours = (now - last_success).total_seconds() / 3600
+        if hours >= alert_after_hours:
+            overdue.append(StaleSource(provider, status.last_successful_at, hours))
+    return tuple(overdue)
+
+
 def compute_radar_freshness(
     worker_status_state: str,
     statuses: dict[str, ProviderScanStatus] | None,
