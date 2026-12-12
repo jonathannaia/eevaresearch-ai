@@ -90,6 +90,23 @@ class Settings:
     # (see edinet_service.edinet_readiness); no live request uses it yet.
     # Exactly one env var, no competing aliases, per the Gate 1 brief.
     edinet_subscription_key: str | None = field(default_factory=lambda: os.getenv("EDGE_EDINET_SUBSCRIPTION_KEY") or None)
+    # Dead man's switch ping URLs, one per filing source (Healthchecks.io
+    # or any service with the same shape). The radar worker pings a
+    # source's URL after each scan that genuinely advanced
+    # last_successful_at, and POSTs <url>/fail when that source rejects
+    # our credential.
+    #
+    # These are SECRETS in the sense that matters: anyone holding one can
+    # ping the check and keep it green, which is precisely the failure
+    # this is meant to catch. They are never logged, printed or included
+    # in an error message — see src/data_access/healthcheck_ping.py.
+    #
+    # Unset means "no check configured for this source", which is a
+    # normal state (local runs, the web service, a source being
+    # onboarded) and never an error.
+    healthcheck_url_edgar: str | None = field(default_factory=lambda: os.getenv("EDGE_HEALTHCHECK_URL_EDGAR") or None)
+    healthcheck_url_dart: str | None = field(default_factory=lambda: os.getenv("EDGE_HEALTHCHECK_URL_DART") or None)
+    healthcheck_url_edinet: str | None = field(default_factory=lambda: os.getenv("EDGE_HEALTHCHECK_URL_EDINET") or None)
     # EDINET Extraordinary Report shadow-observation workstream (design/
     # DECISIONS.md) — the master switch for src/data_access/edinet/
     # material_event_shadow.py's own evaluator, threaded through
