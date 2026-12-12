@@ -189,10 +189,29 @@ _NO_WATCHLIST_EMPTY_STATE = "No Watchlist items match the current filters."
 _TIER_QUERY_PARAM = "tier"
 _HIGH_SIGNALS_QUERY_VALUE = "high_signal"
 _WATCHLIST_QUERY_VALUE = "watchlist"
+# Added with the Feed filter row (UI redesign item 2). The two-option
+# view switch became one filter among five, so the vocabulary needs the
+# two states a switch could not express: Background on its own, and
+# everything at once.
+#
+# "watchlist" keeps its spelling even though the TIER is displayed as
+# "Early" — this is a live bookmark and the URL's own vocabulary, which
+# src/ui/components/tier_labels.py is explicit about keeping separate
+# from both the display label and the persisted enum value.
+_BACKGROUND_QUERY_VALUE = "background"
+_ALL_TIERS_QUERY_VALUE = "all"
+# Still High Signals, which is also what "hide Background by default"
+# means here: the default view has never included it.
 _DEFAULT_TIER_QUERY_VALUE = _HIGH_SIGNALS_QUERY_VALUE
-_VALID_TIER_QUERY_VALUES = (_HIGH_SIGNALS_QUERY_VALUE, _WATCHLIST_QUERY_VALUE)
+_VALID_TIER_QUERY_VALUES = (
+    _HIGH_SIGNALS_QUERY_VALUE, _WATCHLIST_QUERY_VALUE,
+    _BACKGROUND_QUERY_VALUE, _ALL_TIERS_QUERY_VALUE,
+)
 _TIER_SWITCH_LABELS: dict[str, str] = {
-    _HIGH_SIGNALS_QUERY_VALUE: "High Signals", _WATCHLIST_QUERY_VALUE: "Watchlist",
+    _HIGH_SIGNALS_QUERY_VALUE: "High Signal",
+    _WATCHLIST_QUERY_VALUE: "Early",
+    _BACKGROUND_QUERY_VALUE: "Background",
+    _ALL_TIERS_QUERY_VALUE: "All tiers",
 }
 _TIER_SWITCH_VALUE_BY_LABEL: dict[str, str] = {v: k for k, v in _TIER_SWITCH_LABELS.items()}
 
