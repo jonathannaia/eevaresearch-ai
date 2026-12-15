@@ -107,9 +107,11 @@ def _letters(text: str) -> str:
 # --- registry ------------------------------------------------------------------
 
 
-def test_the_batch_is_44_distinct_codes_and_dart_now_has_56_active_issuers():
+def test_the_batch_is_44_distinct_active_dart_codes():
+    # The total active DART count (86 after batch 2) is pinned in
+    # tests/test_tracked_companies_dart_batch2.py.
     assert len(DART_BATCH) == 44 and len(_BATCH_CODES) == 44
-    assert len(get_tracked_companies_for_source(DART)) == 56
+    assert all(_registry_entry(code).active for code in _BATCH_CODES)
 
 
 @pytest.mark.parametrize("code, corp_code, corp_name, corp_eng_name, theme", DART_BATCH)
@@ -169,8 +171,12 @@ def test_hourly_scanning_of_every_dart_issuer_stays_well_inside_the_opendart_lim
     issuers = len(get_tracked_companies_for_source(DART))
     typical = (issuers + _documents_per_tick()) * HOURLY_TICKS_PER_DAY
     capped = (issuers * scan_service.MAX_PAGES_PER_COMPANY + _documents_per_tick()) * HOURLY_TICKS_PER_DAY
-    assert typical <= OPENDART_REQUEST_LIMIT * 0.10, typical
-    assert capped <= OPENDART_REQUEST_LIMIT * 0.50, capped
+    # Korea batch 2 (2026-12-16, design/DECISIONS.md) raised the ceilings
+    # from 10% / 50% only as far as 86 issuers need: typical 2,592
+    # (13.0%), capped 10,848 (54.2%). The next DART issuer fails this
+    # test on purpose, so the budget is looked at again first.
+    assert typical <= OPENDART_REQUEST_LIMIT * 0.13, typical
+    assert capped <= OPENDART_REQUEST_LIMIT * 0.55, capped
 
 
 # --- short-alias guard -------------------------------------------------------------
@@ -224,10 +230,14 @@ def test_a_korean_name_match_reports_where_it_was_mentioned():
     assert company_mention_spans(text, _name("319660")) == ((0, 5),)
 
 
-def test_every_guarded_company_is_from_this_batch_and_never_gets_its_bare_form():
+def test_every_guarded_company_is_from_a_korea_batch_and_never_gets_its_bare_form():
+    from tests.test_tracked_companies_dart_batch2 import BATCH_2_CODES
+
     batch_names = {_name(code) for code in _BATCH_CODES}
-    assert set(_FULLER_FORM_ONLY) <= batch_names
-    for name in _FULLER_FORM_ONLY:
+    batch_2_names = {_name(code) for code in BATCH_2_CODES}
+    assert set(_FULLER_FORM_ONLY) <= batch_names | batch_2_names
+    # Batch 2's guards are pinned alias by alias in its own test file.
+    for name in set(_FULLER_FORM_ONLY) & batch_names:
         bare = company_aliases._strip_legal_suffix(name)
         assert bare not in _entry(name).aliases, name
 

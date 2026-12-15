@@ -2591,6 +2591,337 @@ TRACKED_COMPANIES: tuple[TrackedCompany, ...] = (
             "corp_eng_name SatrecInitiativeCo.,Ltd. with spacing restored."
         ),
     ),
+    TrackedCompany(
+        name="PSK HOLDINGS INC.", exchange="KRX", krx_code="031980", source="OpenDART / DART",
+        native_name="피에스케이홀딩스",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00208444 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="MIRAE CORPORATION", exchange="KRX", krx_code="025560", source="OpenDART / DART",
+        native_name="미래산업",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00197759 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="PROTEC Co., Ltd.", exchange="KRX", krx_code="053610", source="OpenDART / DART",
+        native_name="프로텍",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00325112 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="KCTECH CO., LTD", exchange="KRX", krx_code="281820", source="OpenDART / DART",
+        native_name="케이씨텍",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 01261893 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="EO Technics Co., Ltd.", exchange="KRX", krx_code="039030", source="OpenDART / DART",
+        native_name="이오테크닉스",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00246417 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name EO "
+            "Technics CO.,LTD with spacing restored."
+        ),
+    ),
+    TrackedCompany(
+        name="FINE SEMITECH Corp.", exchange="KRX", krx_code="036810", source="OpenDART / DART",
+        native_name="에프에스티",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00223434 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="S&S TECH CORPORATION", exchange="KRX", krx_code="101490", source="OpenDART / DART",
+        native_name="에스앤에스텍",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00411048 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="UNION SEMICONDUCTOR EQUIPMENT Co., Ltd.", exchange="KRX", krx_code="036200", source="OpenDART / DART",
+        native_name="유니셈",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00260569 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name with "
+            "its doubled space and trailing semicolon removed; letters unchanged."
+        ),
+    ),
+    TrackedCompany(
+        name="TOKAI CARBON KOREA CO., LTD", exchange="KRX", krx_code="064760", source="OpenDART / DART",
+        native_name="티씨케이",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00245472 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="KoMiCo Ltd.", exchange="KRX", krx_code="183300", source="OpenDART / DART",
+        native_name="코미코",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00997812 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="INTEKPLUS CO., LTD", exchange="KRX", krx_code="064290", source="OpenDART / DART",
+        native_name="인텍플러스",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00479787 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="Koh Young Technology Inc.", exchange="KRX", krx_code="098460", source="OpenDART / DART",
+        native_name="고영",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00579999 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name "
+            "KohYoungTechnologyInc. with spacing restored."
+        ),
+    ),
+    TrackedCompany(
+        name="FADU INC.", exchange="KRX", krx_code="440110", source="OpenDART / DART",
+        native_name="파두",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 01292291 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="Lake Materials Co., Ltd.", exchange="KRX", krx_code="281740", source="OpenDART / DART",
+        native_name="레이크머티리얼즈",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 01255652 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="DNF Co., Ltd.", exchange="KRX", krx_code="092070", source="OpenDART / DART",
+        native_name="디엔에프",
+        themes=("memory",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Memory. KRX code checked "
+            "against DART corpCode.xml: corp_code 00569691 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name "
+            "DNFCo.,Ltd. with spacing restored."
+        ),
+    ),
+    TrackedCompany(
+        name="PHILOPTICS CO., LTD.", exchange="KRX", krx_code="161580", source="OpenDART / DART",
+        native_name="필옵틱스",
+        themes=("ai-buildout",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — AI Buildout. KRX code "
+            "checked against DART corpCode.xml: corp_code 00938721 (cross-check value "
+            "only; left unresolved per convention). English name: DART's "
+            "corp_eng_name, verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="Openedges Technology, Inc.", exchange="KRX", krx_code="394280", source="OpenDART / DART",
+        native_name="오픈엣지테크놀로지",
+        themes=("ai-buildout",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — AI Buildout. KRX code "
+            "checked against DART corpCode.xml: corp_code 01571107 (cross-check value "
+            "only; left unresolved per convention). English name: DART's "
+            "corp_eng_name, verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="GAONCHIPS CO., LTD.", exchange="KRX", krx_code="399720", source="OpenDART / DART",
+        native_name="가온칩스",
+        themes=("ai-buildout",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — AI Buildout. KRX code "
+            "checked against DART corpCode.xml: corp_code 01364747 (cross-check value "
+            "only; left unresolved per convention). English name: DART's "
+            "corp_eng_name, verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="ADTechnology Co., Ltd.", exchange="KRX", krx_code="200710", source="OpenDART / DART",
+        native_name="에이디테크놀로지",
+        themes=("ai-buildout",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — AI Buildout. KRX code "
+            "checked against DART corpCode.xml: corp_code 00657002 (cross-check value "
+            "only; left unresolved per convention). English name: DART's "
+            "corp_eng_name, verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="Solus Advanced Materials Co. Ltd.", exchange="KRX", krx_code="336370", source="OpenDART / DART",
+        native_name="솔루스첨단소재",
+        themes=("ai-buildout",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — AI Buildout. KRX code "
+            "checked against DART corpCode.xml: corp_code 01412822 (cross-check value "
+            "only; left unresolved per convention). English name: DART's "
+            "corp_eng_name, verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="GAON CABLE Co., Ltd.", exchange="KRX", krx_code="000500", source="OpenDART / DART",
+        native_name="가온전선",
+        themes=("ai-buildout",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — AI Buildout. KRX code "
+            "checked against DART corpCode.xml: corp_code 00104768 (cross-check value "
+            "only; left unresolved per convention). English name: DART's "
+            "corp_eng_name GAON CABLE CO.,LTD with spacing restored."
+        ),
+    ),
+    TrackedCompany(
+        name="SANIL ELECTRIC CO., LTD", exchange="KRX", krx_code="062040", source="OpenDART / DART",
+        native_name="산일전기",
+        themes=("ai-buildout",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — AI Buildout. KRX code "
+            "checked against DART corpCode.xml: corp_code 00366438 (cross-check value "
+            "only; left unresolved per convention). English name: DART's "
+            "corp_eng_name, verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="LIGHTRON FIBER-OPTIC DEVICES INC.", exchange="KRX", krx_code="069540", source="OpenDART / DART",
+        native_name="빛과전자",
+        themes=("photonics",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Photonics. KRX code checked "
+            "against DART corpCode.xml: corp_code 00367482 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="ROBOTIS", exchange="KRX", krx_code="108490", source="OpenDART / DART",
+        native_name="로보티즈",
+        themes=("humanoids",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Humanoids. KRX code checked "
+            "against DART corpCode.xml: corp_code 00946030 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="SPG CO., LTD", exchange="KRX", krx_code="058610", source="OpenDART / DART",
+        native_name="에스피지",
+        themes=("humanoids",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Humanoids. KRX code checked "
+            "against DART corpCode.xml: corp_code 00220686 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="HIGEN RNM CO., LTD", exchange="KRX", krx_code="160190", source="OpenDART / DART",
+        native_name="하이젠알앤엠",
+        themes=("humanoids",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Humanoids. KRX code checked "
+            "against DART corpCode.xml: corp_code 00650771 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="Asia Pacific Satellite Inc.", exchange="KRX", krx_code="211270", source="OpenDART / DART",
+        native_name="AP위성",
+        themes=("space",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Space. KRX code checked "
+            "against DART corpCode.xml: corp_code 00874803 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name with "
+            "its typo 'lnc.' written 'Inc.'; every other letter unchanged."
+        ),
+    ),
+    TrackedCompany(
+        name="INNOSPACE Co., Ltd.", exchange="KRX", krx_code="462350", source="OpenDART / DART",
+        native_name="이노스페이스",
+        themes=("space",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Space. KRX code checked "
+            "against DART corpCode.xml: corp_code 01700587 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+    TrackedCompany(
+        name="CONTEC Co., Ltd.", exchange="KRX", krx_code="451760", source="OpenDART / DART",
+        native_name="컨텍",
+        themes=("space",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Space. KRX code checked "
+            "against DART corpCode.xml: corp_code 01685251 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name "
+            "CONTEC Co.,Ltd with spacing restored."
+        ),
+    ),
+    TrackedCompany(
+        name="Kencoa Aerospace Corporation", exchange="KRX", krx_code="274090", source="OpenDART / DART",
+        native_name="켄코아에어로스페이스",
+        themes=("space",),
+        notes=(
+            "Korea DART expansion batch 2 (2026-12-16) — Space. KRX code checked "
+            "against DART corpCode.xml: corp_code 01158553 (cross-check value only; "
+            "left unresolved per convention). English name: DART's corp_eng_name, "
+            "verbatim."
+        ),
+    ),
+
 )
 
 

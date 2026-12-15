@@ -122,6 +122,10 @@ def test_brand_alias_overlay_is_exactly_the_approved_low_ambiguity_list():
         "Amazon.com, Inc.": ("Amazon Web Services", "AWS"),
         "Alphabet Inc.": ("Google",),
         "International Business Machines Corporation": ("IBM",),
+        # Korea DART batch 2 (2026-12-16), approved by name; pinned with
+        # their collision tests in tests/test_tracked_companies_dart_batch2.py.
+        "Koh Young Technology Inc.": ("Koh Young", "고영테크놀러지"),
+        "LIGHTRON FIBER-OPTIC DEVICES INC.": ("Lightron",),
     }
 
 

@@ -82,6 +82,16 @@ _BRAND_ALIAS_OVERLAY: dict[str, tuple[str, ...]] = {
     # as an additional deterministic mitigation.
     "Alphabet Inc.": ("Google",),
     "International Business Machines Corporation": ("IBM",),
+    # Korea DART batch 2 (2026-12-16, design/DECISIONS.md), each approved
+    # by the user by name. DART's own Korean name for Koh Young is "고영",
+    # two characters and a common surname, so it is never matched; the
+    # company's former and still-common Korean name "고영테크놀러지" and
+    # its English short name "Koh Young" are (the latter not when a hyphen
+    # follows: "Koh Young-ho" is a person — see _ALIAS_NOT_FOLLOWED_BY).
+    # Lightron's DART Korean name "빛과전자" ("light and electronics") is
+    # a generic phrase and is never matched; its brand "Lightron" is.
+    "Koh Young Technology Inc.": ("Koh Young", "고영테크놀러지"),
+    "LIGHTRON FIBER-OPTIC DEVICES INC.": ("Lightron",),
 }
 
 # Short-alias guard (Korea DART expansion, 2026-12-15, design/
@@ -97,7 +107,7 @@ _BRAND_ALIAS_OVERLAY: dict[str, tuple[str, ...]] = {
 # no trailing period, so the word boundary after it still holds).
 #
 # Scope is deliberately narrow: only issuers added in the 2026-12-15
-# batch, and only those reviewed as colliding. Every other company's
+# batch and the 2026-12-16 batch 2, and only those reviewed as colliding. Every other company's
 # aliases are produced exactly as before — pinned by
 # tests/test_tracked_companies_dart_expansion.py.
 #
@@ -117,7 +127,55 @@ _FULLER_FORM_ONLY: dict[str, tuple[str, bool]] = {
     "Park Systems Corp.": ("Park Systems Corp", True),
     "KOREA CIRCUIT Co., Ltd.": ("KOREA CIRCUIT Co", True),
     "OE Solutions Co., Ltd.": ("OE Solutions Co", True),
+    # Korea DART batch 2 (2026-12-16). Each collision named here was found
+    # in DART's own corpCode.xml listed-company list or is a common word:
+    #   PSK Holdings  "PSK" is phase-shift keying, and PSK Inc. (319660)
+    #                 is a separate tracked company.
+    #   Mirae         "Mirae"/"미래" is in 30+ listed names (Mirae Asset
+    #                 and its funds, Mirae Technology, Mirae SCI ...), and
+    #                 "미래산업" also means "future industry". Neither the
+    #                 bare form nor the Korean name is matched.
+    #   ProTec        "Protec" is a token of Protec Mems Technology (147760).
+    #   S&S Tech      "S&S" begins S&SYS (0008Z0).
+    #   DNF, SPG      "did not finish"; Simon Property Group's ticker.
+    #   Contec        Japan's CONTEC Co., Ltd. and US Contec share the
+    #                 English name; "컨텍" is matched as an exact token only,
+    #                 which 마이크로컨텍솔 and 신화콘텍 never are.
+    #   Solus         ends WebSolus and Iljin Hysolus in English; DART's
+    #                 "Co. Ltd." is not a listed suffix, so the strip would
+    #                 leave "...Materials Co." with a trailing period.
+    #   Sanil         "산일" is in two listed real-estate fund names; only
+    #                 the full "산일전기" is matched.
+    #   AP Satellite  "Asia Pacific satellite" is ordinary market prose.
+    "PSK HOLDINGS INC.": ("PSK Holdings", True),
+    "MIRAE CORPORATION": ("Mirae Corp", False),
+    "PROTEC Co., Ltd.": ("PROTEC Co", True),
+    "S&S TECH CORPORATION": ("S&S TECH", True),
+    "DNF Co., Ltd.": ("DNF Co", True),
+    "SPG CO., LTD": ("SPG Co", True),
+    "CONTEC Co., Ltd.": ("CONTEC Co", True),
+    "Solus Advanced Materials Co. Ltd.": ("Solus Advanced Materials", True),
+    "SANIL ELECTRIC CO., LTD": ("SANIL ELECTRIC", True),
+    "Asia Pacific Satellite Inc.": ("Asia Pacific Satellite Inc", True),
 }
+
+# An alias that names the company everywhere except before one known
+# continuation that turns it into something else (Korea DART batch 2,
+# 2026-12-16). Keyed by the alias itself; editorial_matching.py adds a
+# negative lookahead, allowing whitespace before the continuation.
+#   "피에스케이" (PSK Inc.) followed by "홀딩스" is PSK Holdings, written
+#       with a space, which the word boundary alone would let through.
+#   "Koh Young" followed by a hyphen is a person ("Koh Young-ho").
+_ALIAS_NOT_FOLLOWED_BY: dict[str, tuple[str, ...]] = {
+    "피에스케이": ("홀딩스",),
+    "Koh Young": ("-",),
+}
+
+
+def alias_not_followed_by(alias: str) -> tuple[str, ...]:
+    """The continuations after which `alias` does not name its company;
+    () for every alias without one."""
+    return _ALIAS_NOT_FOLLOWED_BY.get(alias, ())
 
 # Ordered here for human readability only — _strip_legal_suffix() below
 # always picks the LONGEST matching suffix (by trying every entry and
