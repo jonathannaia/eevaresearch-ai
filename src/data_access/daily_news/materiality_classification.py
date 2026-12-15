@@ -212,14 +212,20 @@ the first 35 items of the seven Japan IR feeds (design/DECISIONS.md):
   - HIGH_SIGNAL: consolidated results / consolidated financial report;
     revision of an earnings or dividend forecast; change of
     representative directors or a new management structure; merger,
-    absorption-type merger, company split, share exchange,
-    reorganization.
+    absorption-type merger, company split or share exchange with an
+    outside company.
   - WATCHLIST: a decision to repurchase or acquire own shares; a
     dividend payout; early redemption of notes or bonds.
   - BACKGROUND, before any gate: a status or results report on an own-
     share acquisition, a completion or cancellation of treasury shares,
     and a scheduled date for a results announcement. These are routine
-    follow-ups to an event already disclosed (or still to come).
+    follow-ups to an event already disclosed (or still to come). Also a
+    merger with a wholly owned subsidiary: internal to the group.
+  - WATCHLIST as a cap, before any gate (2026-12-16): a reorganization
+    or organizational change, a change in major shareholder, expected
+    or recorded extraordinary gains or losses, and an update on an
+    acquisition announced earlier. Not applied when the headline also
+    carries a High event (_headline_carries_high_event).
 """
 from __future__ import annotations
 
@@ -820,6 +826,14 @@ _TIMELY_DISCLOSURE_ROUTINE_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
     "results_date_notice": (
         re.compile(r"\bscheduled date\b.{0,60}\bresults\b", re.IGNORECASE),
     ),
+    # "Announcement Concerning Absorption-type Merger with a Wholly Owned
+    # Subsidiary and Closure of its Business Site" (Murata). An internal
+    # merger moves nothing outside the group. A merger with an outside
+    # company stays High (merger_or_split below).
+    "internal_merger": (
+        re.compile(r"\bmergers?\b.{0,60}\bwholly[- ]owned\s+subsidiar(?:y|ies)\b", re.IGNORECASE),
+        re.compile(r"\bwholly[- ]owned\s+subsidiar(?:y|ies)\b.{0,40}\bmergers?\b", re.IGNORECASE),
+    ),
 }
 _TIMELY_DISCLOSURE_HIGH_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
     # "Consolidated Results for the First Half of the Fiscal Year ..."
@@ -843,12 +857,44 @@ _TIMELY_DISCLOSURE_HIGH_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
         re.compile(r"\b(?:changes?|appointment|appointments)\s+(?:in|of|to)\s+(?:the\s+|a\s+)?representative\s+directors?\b", re.IGNORECASE),
         re.compile(r"\bnew management structure\b", re.IGNORECASE),
     ),
-    # "Announcement Concerning Absorption-type Merger with a Wholly Owned
-    # Subsidiary ..." (Murata), "Notice of Reorganization of
-    # Headquarters" (Nabtesco).
-    "merger_or_reorganization": (
+    # A merger, company split or share exchange with an outside company.
+    # A merger with a wholly owned subsidiary is caught earlier, as
+    # routine ("internal_merger"); a reorganization is capped at Early
+    # ("organizational_change" below).
+    "merger_or_split": (
         re.compile(r"\b(?:absorption-type\s+)?mergers?\b", re.IGNORECASE),
-        re.compile(r"\b(?:company split|share exchange|reorgani[sz]ation)\b", re.IGNORECASE),
+        re.compile(r"\b(?:company split|share exchange)\b", re.IGNORECASE),
+    ),
+}
+# Early, as a cap: evaluated before the gates, so a number in the body
+# cannot lift these to High. Not applied when the headline also carries
+# a High event (a timely-disclosure High phrase above, earnings, a
+# dividend action or a definitive transaction), so "Recording of
+# Extraordinary Losses and Revision of Earnings Forecast" stays High.
+_TIMELY_DISCLOSURE_EARLY_CAP_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
+    # "Notice of Reorganization of Headquarters" (Nabtesco).
+    "organizational_change": (
+        re.compile(r"\breorgani[sz]ations?\b", re.IGNORECASE),
+        re.compile(r"\borgani[sz]ational (?:changes?|restructuring|reform)\b", re.IGNORECASE),
+        re.compile(r"\bchanges? (?:in|to) (?:the )?organi[sz]ation(?:al structure)?\b", re.IGNORECASE),
+    ),
+    # "Notice Regarding Change in Major Shareholder and Largest
+    # Shareholder" (TOWA).
+    "major_shareholder_change": (
+        re.compile(r"\bchanges? (?:in|of) (?:the )?(?:major|principal|largest)\b.{0,30}\bshareholders?\b", re.IGNORECASE),
+    ),
+    # "Mitsubishi Electric Expects Extraordinary Gains from Partial Return
+    # of Retirement Benefit Trust Assets".
+    "extraordinary_gain_or_loss": (
+        re.compile(r"\bextraordinary (?:gains?|loss(?:es)?|income|profits?)\b", re.IGNORECASE),
+    ),
+    # "Update on Acquisition of ABB Ltd's Robotics Business" and "(Update
+    # of Disclosed Matters) Change to Completion Timing for the
+    # Acquisition of Shares of Consolidated Subsidiary LINE MAN ..."
+    # (SoftBank Group): news about a deal announced earlier.
+    "acquisition_update": (
+        re.compile(r"\bupdates? (?:on|of|regarding|concerning|to)\b.{0,60}\bacquisitions?\b", re.IGNORECASE),
+        re.compile(r"^\s*[(\[]\s*update of disclosed matters\s*[)\]].{0,80}\bacquisitions?\b", re.IGNORECASE),
     ),
 }
 _TIMELY_DISCLOSURE_WATCHLIST_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
@@ -878,6 +924,19 @@ _TIMELY_DISCLOSURE_WATCHLIST_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = 
         re.compile(r"\bredemption of\b.{0,50}\b(?:notes|bonds|debentures)\b", re.IGNORECASE),
     ),
 }
+
+
+def _headline_carries_high_event(headline: str) -> bool:
+    """True when the headline itself announces an event that reaches
+    High on its own: a timely-disclosure High phrase, earnings, a
+    material dividend action or a definitive transaction. Keeps the
+    Early caps from pulling down a combined title."""
+    return (
+        _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_HIGH_PATTERNS) is not None
+        or bool(_contains_any(headline, _EARNINGS_KEYWORDS))
+        or bool(_matched_dividend_actions(headline))
+        or _definitive_transaction_hit(headline) is not None
+    )
 
 
 def _timely_disclosure_hit(headline: str, table: dict[str, tuple[re.Pattern[str], ...]]) -> str | None:
@@ -1280,6 +1339,9 @@ def _classify_core(
         routine = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_ROUTINE_PATTERNS)
         if routine is not None:
             return NewsMaterialityTier.BACKGROUND, (f"timely_disclosure_routine:{routine}",)
+        early_cap = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_EARLY_CAP_PATTERNS)
+        if early_cap is not None and not _headline_carries_high_event(headline):
+            return NewsMaterialityTier.WATCHLIST, (f"timely_disclosure:{early_cap}",)
 
     reasons: list[str] = []
     survey_content = _is_survey_or_research_content(text)

@@ -5726,3 +5726,51 @@ Known gaps, not addressed here:
 - Murata's IR items mostly have a date-only pubDate (00:00 JST).
 - Murata company news ("Murata to Invest Approximately 6.2 Billion
   Yen ...") stays dropped by the IR-only filter, by decision.
+
+## Japan IR tiering follow-up: internal mergers, reorganizations and four Early cases (2026-12-16)
+
+Reviewing the 35 live items from the Japan IR batch (entry above), six
+were tiered wrong for what they are. Each rule below is grounded in one
+of those titles. All are issuer lane, headline only, like the rest of the
+timely-disclosure vocabulary.
+
+1. **A merger with a wholly owned subsidiary is Background**, before
+   any gate (`timely_disclosure_routine:internal_merger`). It moves
+   nothing outside the group. Murata's "Absorption-type Merger with a
+   Wholly Owned Subsidiary and Closure of its Business Site" was High;
+   now Background. A merger, company split or share exchange with an
+   outside company stays High (`timely_disclosure:merger_or_split`,
+   renamed from `merger_or_reorganization`; no stored story carries the
+   old name).
+2. **Four Early caps**, evaluated before the gates so a number in the
+   body cannot lift them:
+   - reorganization or organizational change (Nabtesco's
+     "Reorganization of Headquarters" was High; it is internal
+     housekeeping, not a High event);
+   - change in major shareholder (TOWA);
+   - expected or recorded extraordinary gains or losses (Mitsubishi
+     Electric's "Expects Extraordinary Gains ...");
+   - an update on an acquisition announced earlier (SoftBank's "Update
+     on Acquisition of ABB Ltd's Robotics Business" and "(Update of
+     Disclosed Matters) Change to Completion Timing for the Acquisition
+     of Shares of Consolidated Subsidiary LINE MAN ...").
+   The last four were Background.
+3. **A cap never pulls down a combined title.** Japanese companies
+   often announce two things in one notice ("Recording of Extraordinary
+   Losses and Revisions to Earnings Forecast"). A cap is skipped when
+   the headline also carries a High event: a timely-disclosure High
+   phrase, earnings, a material dividend action or a definitive
+   transaction.
+
+Rejected: making the four Early rules ordinary fallbacks (Early only
+when no gate fires). An excerpt like "$5.4 billion investment ... 15%"
+would then lift an acquisition update to High through Gate B; main
+does exactly that today. Treating LINE MAN as out of scope: it is an
+update on a previously announced acquisition, which is what the rule
+says, so it moves with ABB.
+
+Same 35 items, before → after: High 13 → 11, Early 5 → 10, Background
+17 → 14. Production (read-only, 829 stored issuer stories): every
+headline a new or changed pattern could match (48 candidates) tiers the
+same on main and on this branch. The only Japan IR story stored since
+the batch merged (Nabtesco's treasury-share cancellation) is unaffected.
