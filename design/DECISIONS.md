@@ -5274,3 +5274,46 @@ the filed Korean name beside it (closes the README's other finding).
 Company and theme cells sit inside one HTML block, so they are plain
 anchors (a full page load; sign-in survives it, widget state does not)
 rather than `st.page_link`.
+
+## EDGAR identifier gap — resolve the 11 domestic filers, leave the 2 FPIs (2026-12-15)
+
+Thirteen tracked EDGAR issuers had no row in production's
+`resolved_identifiers`, so the radar worker never scanned them: GEV, DLR,
+EQIX, FLY, LHX, TSM, ASML, FN, CIEN, KLIC, HPE, CGNX, VSAT (77 of 90
+tracked present; read-only query, 2026-12-15).
+
+### Fabrinet is not a foreign private issuer
+
+The parked note on `docs/park-foreign-private-issuer-support` groups
+Fabrinet with ASML and TSMC as 20-F/6-K filers. EDGAR's own submissions
+record for CIK 0001408710 says otherwise: Fabrinet is Cayman-incorporated
+but files 10-K (latest 2026-08-18), 10-Q and 8-K, and no 6-K since 2025.
+Incorporation abroad does not make a company an FPI filer; the forms it
+files do. So the split is 11 ordinary filers and 2 FPIs (ASML: 20-F +
+6-K; TSM: 20-F + 6-K), checked per issuer rather than assumed.
+
+### `--ticker` on the resolver
+
+`scripts/resolve_tracked_identifiers.py` always resolved and wrote the
+whole tracked list, so "resolve only the domestic filers" was not
+expressible: a real run would also have written ASML and TSM. `--ticker`
+(repeatable) narrows a run to named keys. It can only narrow — a key not
+in the tracked registry stops the run before any network call — and it
+pins the write set to the named keys, because the resolvers return their
+whole cache and a --ticker run must not write a row it was not given. A
+run without `--ticker` is unchanged.
+
+### Verification
+
+- Dry run over all 90 (fresh SQLite): every one resolves through the
+  resolver's own bulk-file + submissions cross-check; the 77 already in
+  production resolve to exactly the CIKs production holds, so a real run
+  changes none of them.
+- Each of the 11: CIK's submissions record lists the ticker; latest
+  annual report is a 10-K; no 6-K since 2025-01-01.
+- `--ticker` dry run and real run (scratch SQLite) for the 11: 11 added,
+  0 changed, read-back 11/11, no other rows.
+
+The production write is a separate, operator-run step (it needs the
+production DSN). ASML and TSM stay unresolved until 20-F/6-K support is
+decided; nothing should report their absence as a fault.

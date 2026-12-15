@@ -39,8 +39,9 @@ per-ticker cross-checks, matching exactly what edgar_readiness()/
 Radar Inbox's own existing manual resolution paths already do) — no new
 resolution logic, and no broad/uncontrolled resolver call: the tracked
 list resolved is always exactly today's existing tracked-company
-universe for that source (src/config/tracked_companies.py), never a
-broader or dynamically-discovered set. Resolved identifiers are written
+universe for that source (src/config/tracked_companies.py), or the
+subset of it named with --ticker, never a broader or
+dynamically-discovered set. Resolved identifiers are written
 into the selected repository via the existing, unmodified
 upsert_resolved_identifier() — insert-or-replace by (source, ticker),
 so re-running this script for the same issuers is a safe no-op/refresh,
@@ -104,6 +105,15 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Required if and only if --source dart: the OpenDART API key.",
     )
     parser.add_argument(
+        "--ticker", action="append", default=None, metavar="KEY",
+        help=(
+            "Repeatable. Resolve and write only these tracked lookup keys (EDGAR "
+            "ticker, DART 6-digit KRX code) instead of the whole tracked list. "
+            "Every key must already be tracked for --source; an unknown key "
+            "stops the run before any resolution. Omit to resolve everything."
+        ),
+    )
+    parser.add_argument(
         "--dry-run", action="store_true",
         help=(
             "Resolve and report exactly what would be written, then exit without "
@@ -113,6 +123,26 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     return parser
+
+
+def _select_tickers(tracked: list[str], only: list[str] | None) -> list[str] | None:
+    """The keys this run resolves: the whole tracked list, or the subset
+    named with --ticker, in tracked order. Returns None (after printing
+    why) if any named key is not tracked, so a typo or an untracked
+    issuer stops the run instead of widening it beyond the registry."""
+    if not only:
+        return list(tracked)
+    wanted = {key.strip().upper() for key in only if key.strip()}
+    by_upper = {key.upper(): key for key in tracked}
+    unknown = sorted(wanted - by_upper.keys())
+    if unknown or not wanted:
+        print(
+            f"ERROR: --ticker names keys that are not tracked for this source: {unknown or only}. "
+            "Nothing resolved.",
+            file=sys.stderr,
+        )
+        return None
+    return [key for key in tracked if key.upper() in wanted]
 
 
 def _plan(existing: dict, resolved_items: dict) -> tuple[list, list, list]:
@@ -197,7 +227,12 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         settings = _build_explicit_settings("postgres", None, dsn)
 
-    tickers = [c.krx_code for c in get_tracked_companies_for_source(display_source)]
+    tracked = [c.krx_code for c in get_tracked_companies_for_source(display_source)]
+    tickers = _select_tickers(tracked, args.ticker)
+    if tickers is None:
+        return 2
+    if args.ticker:
+        print(f"scope: {len(tickers)} of {len(tracked)} tracked {display_source} keys: {' '.join(tickers)}")
 
     if args.source == "edgar":
         if not args.edgar_user_agent or not args.edgar_user_agent.strip():
@@ -241,6 +276,14 @@ def main(argv: list[str] | None = None) -> int:
     if result.error:
         print(f"ERROR: identifier resolution reported a failure ({result.error!r} — no raw detail).", file=sys.stderr)
         return 1
+
+    # The resolvers return their whole cache merged with this run's
+    # results, so a --ticker run pins the write set to what it was given:
+    # it must never write a key it was not asked for. A run without
+    # --ticker is unchanged.
+    if args.ticker:
+        requested = set(tickers)
+        resolved_items = {t: v for t, v in resolved_items.items() if t in requested}
 
     try:
         repo = backend_factory.get_identifier_repository(settings, display_source)
