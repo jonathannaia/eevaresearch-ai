@@ -5774,3 +5774,86 @@ Same 35 items, before → after: High 13 → 11, Early 5 → 10, Background
 headline a new or changed pattern could match (48 candidates) tiers the
 same on main and on this branch. The only Japan IR story stored since
 the batch merged (Nabtesco's treasury-share cancellation) is unaffected.
+
+## Korea DART batch 2: 30 more issuers, budget and alias guards (2026-12-16)
+
+Thirty more KRX issuers join tracked coverage as active `OpenDART / DART`
+entries: 15 Memory, 7 AI Buildout, 1 Photonics, 3 Humanoids, 4 Space. Each
+KRX code was checked against DART's corpCode.xml (fetched by the user in the
+Render Shell: 120,309 records, 4,028 listed). All 30 match the intended
+company. The data is pinned in `tests/test_tracked_companies_dart_batch2.py`.
+
+**Names.** The Korean name is DART's `corp_name` and the English name is
+DART's `corp_eng_name`, with only spacing restored, as in batch 1. There are
+two exceptions, both pinned in tests:
+- Unisem: DART's doubled space and trailing semicolon are dropped.
+- Asia Pacific Satellite: DART's "lnc." is written "Inc.", at the user's
+  instruction.
+
+Lightron's Korean name is DART's 빛과전자, not 라이트론. corp_code stays
+unresolved in the registry; the checked value is in each entry's notes.
+
+**Budget first.** The OpenDART guard in
+`tests/test_tracked_companies_dart_expansion.py` allowed about 4 more
+issuers. Each hourly tick reads one list page per issuer, plus at most 20
+documents and 2 retries.
+
+| DART issuers | Typical day | Day at the 5-page cap |
+|---|---|---|
+| 56 (before) | 1,872 (9.4%) | 7,248 (36.2%) |
+| 86 (after) | 2,592 (13.0%) | 10,848 (54.2%) |
+
+The limit is 20,000 requests a day per key. The ceilings went from 10% / 50%
+to 13% / 55%, only as far as 86 issuers need. An 87th issuer fails the test
+on purpose. The capped day still leaves 9,152 requests of headroom.
+
+**Alias guards.** The corp-code list showed these collisions among listed
+companies, so the bare form is never generated for any of them:
+- Mirae: 33 listed English hits and 38 Korean, mostly Mirae Asset. Matched
+  only as "MIRAE CORPORATION" / "Mirae Corp".
+- PSK, which collides with PSK Inc. (319660), already tracked.
+- Protec: Protec Mems Technology.
+- S&S: S&SYS.
+- Solus: WebSolus and Iljin Hysolus.
+- Contec: Japan's CONTEC Co., Ltd. and US Contec Holdings. Shin Hwa Contech
+  is also listed.
+- DNF and SPG: "did not finish" and a NYSE ticker.
+- Sanil Electric: only "SANIL ELECTRIC" and 산일전기 match.
+- Asia Pacific Satellite: "Asia Pacific satellite" is ordinary prose, so it
+  matches only with "Inc".
+
+Ten companies go in `_FULLER_FORM_ONLY`. Every batch-2 company's full alias
+set is pinned in one table.
+
+**Korean names.**
+- 미래산업 is never matched. It also means "future industry". The other
+  option was pairing it with the ticker or with semiconductor context. That
+  would be a new, looser matching rule. Here a missed Korean mention costs
+  recall; a wrong one attributes another company's news. Fail closed.
+- 고영 (two characters, a surname) and 빛과전자 (a generic phrase) are
+  never matched. Instead, curated brand aliases, matched case-sensitively,
+  add "Koh Young", 고영테크놀러지 and "Lightron".
+- 컨텍 is matched as an exact token, which 마이크로컨텍솔 and 신화콘텍 never
+  are.
+- 가온 is never bare. Gaonchips and Gaon Cable match only their full names.
+
+**A narrow exclusion.** Two aliases need a "not followed by" guard, which
+`editorial_matching` adds as a negative lookahead:
+- 피에스케이 (PSK Inc.) before 홀딩스, because the word boundary alone lets
+  "피에스케이 홀딩스" through.
+- "Koh Young" before a hyphen, so "Koh Young-ho" (a person) is not the
+  company.
+
+Every other alias pattern is unchanged.
+
+**Known side effect, not changed.** Same-story dedup ignores words from
+company names. Batch 2 adds words such as "asia", "pacific", "union",
+"young", "carbon" and "lake", as every earlier batch did with its names.
+This applies at ingestion only; no stored story changes.
+
+### Not done here
+
+Nothing is written to production. After merge, the operator runs the
+backtest (`scripts/backtest_dart_tiers.py --days 90` with the 30 tickers),
+then the resolver dry-run, then the resolver. The 30 are not scanned until
+they are resolved.
