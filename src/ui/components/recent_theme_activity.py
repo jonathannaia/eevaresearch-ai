@@ -159,8 +159,10 @@ def _load_filing_items(settings: Settings, preloaded_by_source: dict | None = No
             if timestamp is None:
                 continue
             is_edinet = filing.source_name == filing_display.EDINET_SOURCE_NAME
+            english_name, native_name = _english_first_names(filing)
             items.append(ThemeActivityItem(
-                theme_slug=filing.theme_slug, company_name=filing.corp_name, item_type="Filing",
+                theme_slug=filing.theme_slug, company_name=english_name, item_type="Filing",
+                native_company_name=native_name,
                 timestamp=timestamp, display_date=_filing_display_date(filing),
                 # EDINET-safety fix (design/DECISIONS.md): see
                 # src.logic.source_link.public_source_url's own docstring —
@@ -235,6 +237,8 @@ def _render_row(row: ThemeActivityRow) -> None:
             # every non-EDINET item, so this is a no-op for EDGAR/DART/
             # Daily News rows.
             company_html = _esc(row.most_recent.company_name)
+            if row.most_recent.native_company_name:
+                company_html += f' <span class="er-rta-native">{_esc(row.most_recent.native_company_name)}</span>'
             if row.most_recent.edinet_stock_code:
                 company_html += f" ({_esc(row.most_recent.edinet_stock_code)})"
             title_html = (
@@ -256,6 +260,27 @@ def _render_row(row: ThemeActivityRow) -> None:
             if row.most_recent.source_url:
                 with st.container(key=f"cta-tertiary-rta-view-{row.theme_slug}"):
                     st.link_button("View →", row.most_recent.source_url)
+
+
+def _english_first_names(filing: FilingEvent) -> tuple[str, str]:
+    """(English name, native name as filed) for a filing row.
+
+    The redesign README recorded this component printing `SK하이닉스`
+    where every other surface prints "SK Hynix" with the Korean name
+    smaller underneath. DART stores the Korean corp_name on the filing;
+    the English name is the tracked registry's, found by the filing's
+    own stock code — the same lookup filing_display.issuer_display_names
+    uses. No match, or the same name either way, leaves the filing's own
+    name alone: nothing is romanised or translated here."""
+    filed_name = (filing.corp_name or "").strip()
+    code = (filing.stock_code or "").strip()
+    if code:
+        from src.config.tracked_companies import get_tracked_companies
+
+        for company in get_tracked_companies(active_only=False):
+            if company.krx_code == code and company.name and company.name != filed_name:
+                return company.name, filed_name
+    return filed_name, ""
 
 
 def load_theme_activity_rows(

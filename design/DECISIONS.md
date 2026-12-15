@@ -5204,3 +5204,73 @@ cancellation; automated expiry sweeps; and the legal pages — drafted as
 templates under `design/legal/` with 58 marked decisions, not wired into
 the app, because shipping unreviewed legal text for a paid financial
 information product is worse than shipping none.
+
+## UI redesign items 2–5 — Feed, Company, Theme, Today (2026-12-14)
+
+Built to the three teal mockups in `design/ui-redesign/` (the grey
+`design/eevaresearch-prototype.html` was considered and not used: it
+predates the live palette and shows features the product does not have).
+
+### One row model, presentation only
+
+`src/ui/components/feed_rows.py` turns the two stored shapes
+(`NewsStory`, `EditorialStory`) into one `FeedEntry` used by every list:
+the Feed table, the Company timeline, the Theme page and Today. It never
+re-tiers, re-filters, re-ranks or rewrites an item — every caller passes
+what `build_signals_feed()` already admitted. Headlines render exactly as
+stored, so the filing bridge's deletion-only headline is unchanged.
+
+A filing is told apart from news by the `filing-*` feed id the bridge
+stamps on it. Its excerpt is labelled "Fact · verbatim from … filing";
+a news excerpt "Excerpt · provided by <publisher>"; an issuer release's
+Eeva summary "Summary · <publisher>" — never presented as a quotation.
+
+### Feed (item 2)
+
+- Compact table is the default; Cards keeps the previous per-item cards
+  (translation control, historical badge, grouped-pair anatomy) unchanged.
+- `tier` now names a set, canonical order `high_signal,watchlist,background`;
+  default `high_signal,watchlist`. A single value still means that one
+  tier, so every existing link keeps working. Background is never in the
+  default and is reached only through its own pill; the default view
+  states how many Background items are hidden.
+- Grouping still happens inside one tier bucket; slots are interleaved by
+  time afterwards, so a grouped row can never pull in an unselected tier.
+- Source / Theme / Region filters narrow what the tier selection admitted.
+- Filing cards no longer read "Market news" / "Editorial" (they fell
+  through to the default badge before).
+
+### Company (item 3) and Theme (item 4)
+
+New hidden routes `company?issuer=<issuer_id>` and `theme?slug=<slug>`,
+rendered under the Companies / Themes nav keys. Company: registry header
+(English name, native name underneath), the timeline from
+`build_signals_feed(settings, legal_name)`, recent filings, theses that
+name the company (exact match on registry names), measured scan status
+(unavailable rather than guessed on JSON). Theme: the Feed table narrowed
+to the tag, its companies (active first, all by market folded), theses
+naming those companies. No theme description: the registry YAML's 13
+themes do not map one-to-one onto the five tags.
+
+Not built, deliberately: the mockup's watchlist star, email-alert
+control and supply-chain panel. They belong to the watchlist/alerts item
+and the relationship data, neither of which exists on main.
+
+### Today (item 5)
+
+Header, the High-Signal list (filings included — closes the README's
+"Latest signals shows only news" finding) and three cards: Themes (High +
+Early items per tag, 7 days), Active thesis (most recently updated
+published thesis, real evidence counts), Coverage health (healthy /
+tracked per lane from measured coverage). The previous Regional Brief,
+Recently Updated, Radar Signals, Policy Developments and Recent theme
+activity are kept, unchanged, below "More from tracked coverage":
+removing reader-facing features is a product decision, not a layout one.
+Recent theme activity now prints the registry's English name first with
+the filed Korean name beside it (closes the README's other finding).
+
+### Links
+
+Company and theme cells sit inside one HTML block, so they are plain
+anchors (a full page load; sign-in survives it, widget state does not)
+rather than `st.page_link`.

@@ -23,14 +23,17 @@ from src.ui import render_timing
 # The stages src/ui/pages/dashboard.py declares, in render order. Kept
 # here as an explicit contract so a section that silently stops being
 # timed fails a test rather than quietly vanishing from the record.
+# UI redesign item 5 reordered the page around the mockup: header, the
+# high-signal list, the three summary cards, then the earlier sections
+# below "More from tracked coverage". summary_tiles and theme_health were
+# replaced by summary_cards (Themes · Active thesis · Coverage health).
 EXPECTED_DASHBOARD_STAGES = (
     "dashboard.header",
-    "dashboard.theme_activity_rows",
-    "dashboard.published_theme_stats",
-    "dashboard.summary_tiles",
     "dashboard.latest_signals",
+    "dashboard.published_theme_stats",
+    "dashboard.summary_cards",
+    "dashboard.theme_activity_rows",
     "dashboard.recent_theme_activity",
-    "dashboard.theme_health",
     "dashboard.regional_brief.total",
     "dashboard.recently_updated",
     "dashboard.priority_signals",

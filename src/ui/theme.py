@@ -49,6 +49,7 @@ ROUTE_PATHS: tuple[str, ...] = (
     "/signals", "/methodology", "/about",
     "/disclaimer", "/daily-news-admin", "/research-cases", "/theme-workspace", "/company-discovery-admin",
     "/verified-updates", "/admin-users", "/feedback", "/agent-review", "/home",
+    "/company", "/theme",
 )
 _ACCOUNT_PREF_KEY = "_eeva_theme_account_preference"
 _RELOAD_GUARD_KEY = "eeva.theme.reload"

@@ -40,6 +40,7 @@ import streamlit as st
 from src.logic.theme_taxonomy import companies_for_theme, known_theme_slugs, theme_display_name
 from src.ui import render_timing
 from src.ui.components.primitives import cjk_html, esc, page_header, theme_dot_html
+from src.ui.components.feed_rows import company_href, theme_href
 
 _PAGE_TITLE = "Themes"
 
@@ -59,7 +60,7 @@ def _company_names_html(slug: str) -> str:
     # companies in the list.
     names = [
         '<span class="er-theme-company">'
-        + esc(c.legal_name)
+        + f'<a href="{esc(company_href(c))}" target="_self">{esc(c.legal_name)}</a>'
         + (f'<span class="er-theme-company-native">{cjk_html(c.native_name)}</span>' if c.native_name else "")
         + "</span>"
         for c in shown
@@ -106,7 +107,8 @@ def render() -> None:
         with st.container(border=True, key=f"card-theme-index-{slug}"):
             st.markdown(
                 '<div class="er-theme-index-head">'
-                f'<div class="er-card-title">{theme_dot_html(slug)}{esc(theme_display_name(slug))}</div>'
+                f'<div class="er-card-title">{theme_dot_html(slug)}'
+                f'<a href="{esc(theme_href(slug))}" target="_self">{esc(theme_display_name(slug))}</a></div>'
                 f'<div class="er-mono er-mono-muted">{len(companies)} companies</div>'
                 "</div>"
                 + subtheme_html

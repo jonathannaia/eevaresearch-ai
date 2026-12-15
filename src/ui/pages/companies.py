@@ -17,10 +17,9 @@ them on a reader-facing "Companies" page would present an unreviewed
 candidate as covered. Coverage shows them, labelled as such; this page
 shows the seed universe only.
 
-NO COMPANY LINKS YET. Per-company detail pages are UI redesign item 3;
-until they exist every row here is text, not a link. A row that looked
-clickable and did nothing, or that routed to a filtered feed the reader
-did not ask for, would be worse than a plain list.
+COMPANY LINKS. Each row's name opens that company's page (UI redesign
+item 3, src/ui/pages/company.py) — the same `company?issuer=…` link the
+Feed's company column uses.
 
 NATIVE NAMES. The redesign asks for the English name with the Korean or
 Japanese name smaller underneath. `Issuer.native_name` is populated for
@@ -39,6 +38,7 @@ from src.logic.theme_taxonomy import theme_display_name
 from src.models.issuer import Issuer
 from src.ui import render_timing
 from src.ui.components.empty_state import empty_state
+from src.ui.components.feed_rows import company_href
 from src.ui.components.primitives import cjk_html, esc, page_header, theme_dot_html, venue_badge_html
 
 _PAGE_TITLE = "Companies"
@@ -97,7 +97,7 @@ def _company_row_html(issuer: Issuer) -> str:
     exchange = esc(issuer.primary_exchange or "—")
     return (
         '<div class="er-company-row">'
-        f'<div class="er-company-identity"><div class="er-company-name">{esc(issuer.legal_name)}</div>{native}</div>'
+        f'<div class="er-company-identity"><a class="er-company-name er-company-link" href="{esc(company_href(issuer))}" target="_self">{esc(issuer.legal_name)}</a>{native}</div>'
         f'<div class="er-company-ticker">{ticker}<span class="er-company-exchange">{exchange}</span></div>'
         f'<div class="er-company-venue">{venue_badge_html(source_name_for_seed_issuer(issuer))}</div>'
         f'<div class="er-company-themes">{themes}</div>'

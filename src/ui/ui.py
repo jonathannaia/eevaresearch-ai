@@ -43,14 +43,12 @@ METHODOLOGY_STATEMENT = (
 # own route, reachable from Coverage's own cross-link and the footer.
 PRIMARY_NAV: list[tuple[str, str]] = [
     ("dashboard", "Today"),
-    # Redesign item 2 merges Radar's filings into this one Feed list. It
-    # has NOT happened yet: today "daily_news" is still the news-lane
-    # editorial feed and "radar_inbox" is still the filing list, and the
-    # six-item nav the redesign specifies has no room for both. Filings
-    # therefore moved to HIDDEN_FROM_NAV below — still a registered
-    # route, still reachable by direct URL and by the command palette's
-    # own "Open Filings" action — rather than being dropped. Item 2 is
-    # what makes that honest; until it lands, see the palette.
+    # Redesign item 2 has landed: filings projected by the Filings ->
+    # Signals bridge are listed here in the Feed's one table, beside
+    # company releases and news. The Radar filing list ("radar_inbox")
+    # stays a registered route in HIDDEN_FROM_NAV — the operator's
+    # per-filing review surface, reachable by direct URL and the command
+    # palette's "Open Filings" action.
     ("daily_news", "Feed"),
     # The tracked-company index (src/ui/pages/companies.py). Per-company
     # detail pages are item 3; this is the list only.

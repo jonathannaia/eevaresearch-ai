@@ -75,7 +75,9 @@ the strings already written into `editorial_story_revisions`
 (`tier:High Signal->Watchlist`). Renaming the stored value would
 rewrite history that exists precisely to be immutable.
 
-## Observed on production, to fix in item 5 (Today)
+## Observed on production, to fix in item 5 (Today) — both fixed 2026-12-14
+
+See design/DECISIONS.md, "UI redesign items 2–5".
 
 Both found by the user on the live Today page on 2026-11-28, after item
 1 shipped. Neither is a regression from the redesign — both predate it —
@@ -102,3 +104,14 @@ pass, so they are recorded here instead of being fixed in passing.
    really the latest *news* signals. Item 5 should include filings, or
    label the block for what it actually contains. This is the same split
    item 2 closes on the Feed.
+
+## Status (2026-12-14)
+
+Items 2–5 are built: Feed (`src/ui/pages/daily_news.py`), Company
+(`src/ui/pages/company.py`), Theme (`src/ui/pages/theme.py`) and Today
+(`src/ui/pages/dashboard.py`), sharing `src/ui/components/feed_rows.py`.
+Not built from the mockups: the watchlist star / "My watchlist" rail
+block / "Watchlist only" filter, email alerts, "Save" / "Add to thesis",
+"Mark all reviewed", the supply-chain panel and the "Why it matters"
+interpretation line — each needs a feature or data that does not exist
+yet, and a control that does nothing would be worse than none.

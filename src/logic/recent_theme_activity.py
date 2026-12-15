@@ -55,6 +55,12 @@ class ThemeActivityItem:
     # can show them without reading a CandidateSignal or any new store.
     edinet_title: str = ""
     edinet_stock_code: str = ""
+    # UI redesign: English name first, native underneath. For a filing
+    # whose source stores the issuer's native name (DART's corp_name is
+    # Korean), `company_name` carries the tracked registry's English
+    # name and this carries the name as filed. "" whenever the two are
+    # the same or the registry has no English name for the issuer.
+    native_company_name: str = ""
 
 
 @dataclass(frozen=True)
