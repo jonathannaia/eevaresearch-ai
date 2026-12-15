@@ -5398,3 +5398,42 @@ or the capped day past 50% of the limit.
 No production write: identifiers for the 44 are resolved by the
 operator after merge (`scripts/resolve_tracked_identifiers.py --source
 dart --ticker …`).
+
+## DART tier backtest before resolving the 44 (2026-12-15)
+
+The 44 Korean issuers from #156 are not scanned until their corp_codes are
+resolved in production, and once they are, their filings reach Signals.
+`scripts/backtest_dart_tiers.py` answers "how much High would they add, and
+of what kind" first. It reads OpenDART for a past window (default 90 days)
+and prints tier totals, High per issuer, High per category, and every High
+filing, with the contract amount and share of revenue for supply contracts.
+
+**The live path, imported.** Every step calls the function live uses:
+the scan's own retry and pagination (`scan_service._search_with_retry`),
+its FilingEvent construction, `dart_rules.evaluate_report_name` for the
+candidate's matched_rules, the bridge's DART adapter to decide which filings
+need a document, `document_service._fetch_with_retry` plus
+`document_extractor.extract_excerpt` for the same 600-character excerpt,
+the worker's dividend-history build, and finally
+`filing_signal_bridge.build_filing_signal_story`, which applies
+structured facts, amendments and the category table. A test pins each
+of these by identity. Corp codes come from DART's corp code list, because
+`resolved_identifiers` has no rows for these issuers yet.
+
+**Writes nothing.** No database is opened, no cache file written (only the
+retry helpers of the caching modules are used), nothing translated. A test
+runs it with every file-write path patched to fail.
+
+**Requests.** One corpCode.xml, one list.json per 100 filings per issuer
+(at most 5), one document.xml per filing the adapter accepts, capped by
+`--max-documents` (default 400), with `--pause-seconds` (default 1.0)
+before every request, retries included.
+
+**Found while testing: a missing document can raise a tier.** With no
+field table to read, a cash-dividend filing falls back to the category
+table, where "financing" is High; with its document it is Early unless
+the rate at least doubled or halved. Live behaves the same way for a
+dividend whose document has not been fetched yet. The backtest counts
+filings tiered without a document and says so in the report. Whether
+live should hold a dividend back until its document arrives is a
+separate decision, not made here.
