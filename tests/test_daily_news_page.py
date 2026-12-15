@@ -338,10 +338,9 @@ def test_subtitle_is_the_one_fixed_approved_sentence_regardless_of_source_mix():
     approved sentence — the per-card source-type label already carries
     the official/editorial distinction, so the page subtitle itself no
     longer needs to."""
-    assert _SUBTITLE == (
-        "Material disclosures and developments across AI infrastructure "
-        "and global technology supply chains."
-    )
+    # UI redesign item 2 (design/ui-redesign/feed.html): the page is the
+    # Feed, and its subtitle is the mockup's own sentence.
+    assert _SUBTITLE == "Filings and news in one list, ranked by what changed."
 
 
 def test_freshness_gate_uses_utc_regardless_of_what_local_calendar_date_it_falls_on():
@@ -1107,28 +1106,33 @@ def test_background_story_is_absent_from_high_signals(tmp_path):
     assert _NO_HIGH_SIGNAL_EMPTY_STATE in markdown_text
 
 
-def test_background_story_is_reachable_only_via_the_collapsed_toggle_inside_watchlist(tmp_path):
+def test_background_story_is_hidden_by_default_and_reachable_only_through_its_own_pill(tmp_path):
+    """UI redesign item 2: Background moved from an expander inside
+    Watchlist to its own tier pill — still never shown by default, still
+    retained (never deleted), and still reachable only through an
+    explicit control. The default view states how many are hidden."""
     daily_news_store.upsert_new_stories(tmp_path, [
         _story(materiality_tier=NewsMaterialityTier.BACKGROUND, materiality_reasons=("off_taxonomy_no_anchor",)),
     ])
 
     with patch("src.ui.pages.daily_news.get_settings", return_value=_settings(tmp_path)):
         at = AppTest.from_file(str(_HARNESS), default_timeout=10)
-        at.query_params["tier"] = "watchlist"
         at.run()
 
     assert not at.exception
-    # AppTest renders every st.expander's contents regardless of its
-    # collapsed/expanded visual state (Streamlit doesn't conditionally
-    # skip building collapsed content), so this proves the Background
-    # item is retained (never deleted) and specifically reachable inside
-    # the "Show Background" control, not the primary Watchlist list. The
-    # expander's own label is a distinct element type, not a markdown
-    # node — checked via at.expander, not markdown_text.
-    assert any(exp.label.startswith("Show Background") for exp in at.expander)
+    markdown_text = " ".join(m.value for m in at.markdown)
+    assert "NVIDIA Announces Financial Results" not in markdown_text
+    assert "1 background item hidden" in markdown_text
+
+    with patch("src.ui.pages.daily_news.get_settings", return_value=_settings(tmp_path)):
+        at = AppTest.from_file(str(_HARNESS), default_timeout=10)
+        at.query_params["tier"] = "background"
+        at.run()
+
+    assert not at.exception
     markdown_text = " ".join(m.value for m in at.markdown)
     assert "NVIDIA Announces Financial Results" in markdown_text
-    assert _NO_WATCHLIST_EMPTY_STATE in markdown_text  # the primary Watchlist list itself is empty
+    assert "background item hidden" not in markdown_text
 
 
 def test_no_background_control_rendered_within_watchlist_when_there_are_zero_background_items(tmp_path):
@@ -1186,7 +1190,7 @@ def test_legacy_unclassified_ambiguous_story_stays_watchlist(tmp_path):
     at = _run_signals_page(tmp_path, tier="watchlist")
 
     markdown_text = " ".join(m.value for m in at.markdown)
-    assert "Watchlist (1)" in markdown_text
+    assert "Early (1)" in markdown_text
     assert "NVIDIA and MediaTek Deepen" in markdown_text
     assert len(at.expander) == 0
 
@@ -1201,8 +1205,10 @@ def test_legacy_unclassified_consumer_gaming_story_is_background_not_watchlist(t
 
     at = _run_signals_page(tmp_path, tier="watchlist")
 
-    assert "Watchlist (0)" in " ".join(m.value for m in at.markdown)
-    assert [e.label for e in at.expander] == ["Show Background (1)"]
+    markdown_text = " ".join(m.value for m in at.markdown)
+    assert _NO_WATCHLIST_EMPTY_STATE in markdown_text
+    assert "1 background item hidden" in markdown_text
+    assert "GeForce NOW" not in markdown_text
     assert daily_news_store.load_stories(tmp_path)["legacy-gaming"].materiality_tier is None
 
 
@@ -1226,7 +1232,7 @@ def test_no_watchlist_items_shows_the_exact_approved_empty_state(tmp_path):
         at.run()
 
     markdown_text = " ".join(m.value for m in at.markdown)
-    assert "No Watchlist items match the current filters." in markdown_text
+    assert _NO_WATCHLIST_EMPTY_STATE in markdown_text
 
 
 def test_editorial_high_signal_story_renders_with_its_badge_in_the_default_section(tmp_path):
@@ -1326,17 +1332,25 @@ def _tier_param(at):
     return value[-1] if isinstance(value, (list, tuple)) else value
 
 
-def test_bare_page_load_defaults_to_high_signals_and_normalizes_the_url(tmp_path):
-    daily_news_store.upsert_new_stories(tmp_path, [_story()])  # High-Signal tier by the shared fixture's own default
+def test_bare_page_load_defaults_to_high_and_early_and_normalizes_the_url(tmp_path):
+    """UI redesign item 2: the Feed opens with High and Early both on,
+    in one list (design/ui-redesign/feed.html), and Background off."""
+    daily_news_store.upsert_new_stories(tmp_path, [
+        _story(),  # High-Signal tier by the shared fixture's own default
+        _story(id="newsitem-nvidia-early", headline="NVIDIA early item", materiality_tier=NewsMaterialityTier.WATCHLIST),
+        _story(id="newsitem-nvidia-bg", headline="NVIDIA background item", materiality_tier=NewsMaterialityTier.BACKGROUND),
+    ])
 
     with patch("src.ui.pages.daily_news.get_settings", return_value=_settings(tmp_path)):
         at = AppTest.from_file(str(_HARNESS), default_timeout=10)
         at.run()  # no tier query param set at all
 
     assert not at.exception
-    assert _tier_param(at) == _HIGH_SIGNALS_QUERY_VALUE
+    assert _tier_param(at) == _DEFAULT_TIER_QUERY_VALUE == "high_signal,watchlist"
     markdown_text = " ".join(m.value for m in at.markdown)
     assert "NVIDIA Announces Financial Results" in markdown_text
+    assert "NVIDIA early item" in markdown_text
+    assert "NVIDIA background item" not in markdown_text
 
 
 def test_tier_high_signal_query_param_opens_high_signals_directly(tmp_path):
@@ -1376,7 +1390,7 @@ def test_invalid_tier_value_normalizes_to_high_signals(tmp_path):
         at.run()
 
     assert not at.exception
-    assert _tier_param(at) == _HIGH_SIGNALS_QUERY_VALUE
+    assert _tier_param(at) == _DEFAULT_TIER_QUERY_VALUE
     markdown_text = " ".join(m.value for m in at.markdown)
     assert "NVIDIA Announces Financial Results" in markdown_text
 
@@ -1403,10 +1417,22 @@ def test_repeated_or_ambiguously_resolved_tier_value_normalizes_to_high_signals(
         at.run()
 
     assert not at.exception
-    assert _tier_param(at) == _HIGH_SIGNALS_QUERY_VALUE
+    assert _tier_param(at) == _DEFAULT_TIER_QUERY_VALUE
 
 
-def test_switching_the_segmented_control_updates_the_canonical_tier_url(tmp_path):
+def test_a_tier_set_keeps_its_valid_members_in_canonical_order(tmp_path):
+    daily_news_store.upsert_new_stories(tmp_path, [_story()])
+
+    with patch("src.ui.pages.daily_news.get_settings", return_value=_settings(tmp_path)):
+        at = AppTest.from_file(str(_HARNESS), default_timeout=10)
+        at.query_params["tier"] = "background,bogus,high_signal"
+        at.run()
+
+    assert not at.exception
+    assert _tier_param(at) == "high_signal,background"
+
+
+def test_switching_the_tier_pills_updates_the_canonical_tier_url(tmp_path):
     daily_news_store.upsert_new_stories(tmp_path, [
         _story(
             id="newsitem-nvidia-high", materiality_tier=NewsMaterialityTier.HIGH_SIGNAL,
@@ -1427,7 +1453,10 @@ def test_switching_the_segmented_control_updates_the_canonical_tier_url(tmp_path
         assert "NVIDIA High Signal headline" in markdown_before
         assert "NVIDIA Watchlist headline" not in markdown_before
 
-        at.segmented_control[0].set_value("Watchlist").run()
+        # UI redesign item 2: the tier control is a multi-select pill
+        # row (High · Early · Background). Turning High off and Early on
+        # writes the new set back to the canonical URL.
+        at.pills[0].set_value([_WATCHLIST_QUERY_VALUE]).run()
 
     assert not at.exception
     assert _tier_param(at) == _WATCHLIST_QUERY_VALUE

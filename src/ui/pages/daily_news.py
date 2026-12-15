@@ -122,6 +122,7 @@ story.
 """
 from __future__ import annotations
 
+import dataclasses
 import html
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -135,6 +136,7 @@ from src.data_access.translation import translation_service
 from src.data_access.translation.deepl_provider import DeepLProvider
 from src.logic.daily_news_freshness import empty_feed_explanation
 from src.logic.daily_news_grouping import FeedSlot, group_feed_slots
+from src.logic.theme_taxonomy import known_theme_slugs, theme_display_name
 from src.logic.formatting import fmt_datetime_local, fmt_day_label, fmt_time_local, local_date, today_local
 from src.ui.components.tier_labels import tier_display_label
 from src.models.daily_news_models import EditorialStory, NewsMaterialityTier, NewsStory, NewsStoryStatus, SourceClass
@@ -146,6 +148,7 @@ from src.ui.components.editorial_coverage import (
 )
 from src.ui.components.daily_news_status import render_ingestion_status
 from src.ui.components.empty_state import empty_state
+from src.ui.components.feed_rows import KIND_RELEASE, FeedEntry, build_entry, entries_from_slots, feed_table_html
 from src.ui.components.primitives import chip_html, cjk_html, esc, page_header
 from src.ui.components.section import section_header
 
@@ -161,12 +164,11 @@ _SOURCE_CLASS_LABELS: dict[SourceClass, str] = {
     SourceClass.PRESS_RELEASE_WIRE: "Press-release wire",
     SourceClass.INDEPENDENT_JOURNALISM: "Independent journalism",
 }
-# Product-naming separation (design/DECISIONS.md): "Daily News" renamed
-# to "Signals" — the exact, approved subtitle replaces the former two
-# source-mix-dependent variants (_OFFICIAL_SUBTITLE/_MIXED_SUBTITLE),
-# since the approved copy is one fixed sentence regardless of source
-# mix; the per-card source-type label already carries that distinction.
-_SUBTITLE = "Material disclosures and developments across AI infrastructure and global technology supply chains."
+# UI redesign item 2 (design/ui-redesign/feed.html): the page is "Feed",
+# and its one fixed subtitle says what it is. Still one fixed sentence
+# regardless of source mix — each row's own source column carries that.
+_PAGE_TITLE = "Feed"
+_SUBTITLE = "Filings and news in one list, ranked by what changed."
 
 # Signals materiality classification (design/DECISIONS.md) — tier-based
 # presentation. Reuses the existing er-status-tag/er-tag-* badge system;
@@ -178,75 +180,129 @@ _TIER_BADGE_CLASS: dict[NewsMaterialityTier, str] = {
     NewsMaterialityTier.BACKGROUND: "er-tag-neutral",
 }
 _NO_HIGH_SIGNAL_EMPTY_STATE = "No High Signals match the current filters."
-_NO_WATCHLIST_EMPTY_STATE = "No Watchlist items match the current filters."
+_NO_WATCHLIST_EMPTY_STATE = "No Early items match the current filters."
+_NO_ITEMS_EMPTY_STATE = "Nothing matches the current filters."
 
-# High Signals / Watchlist tier navigation (design/DAILY_NEWS_HIGH_
-# SIGNALS_WATCHLIST_IMPLEMENTATION_PLAN_2026_09_16.md) — the canonical
-# query parameter and its exactly two valid values. Deliberately
-# separate string constants from NewsMaterialityTier.value (never an
-# alias of "High Signal"/"Watchlist") — this is the URL's own vocabulary,
-# not the persisted model's, so the two can evolve independently.
+# Tier selection (UI redesign item 2). The `tier` query parameter is
+# still the single source of truth, and it is still the URL's own
+# vocabulary rather than NewsMaterialityTier.value. What changed is that
+# it now names a SET of tiers, comma-separated in a fixed canonical
+# order: the mockup opens with High and Early both on, in one list, and
+# Background off. A single value — every link that existed before this
+# change — still means exactly that one tier.
+#
+# Background stays opt-in: it is never part of the default and is shown
+# only when the reader turns its pill on, which is the same "explicit
+# control, never by default" rule the old in-Watchlist expander enforced.
 _TIER_QUERY_PARAM = "tier"
 _HIGH_SIGNALS_QUERY_VALUE = "high_signal"
 _WATCHLIST_QUERY_VALUE = "watchlist"
-_DEFAULT_TIER_QUERY_VALUE = _HIGH_SIGNALS_QUERY_VALUE
-_VALID_TIER_QUERY_VALUES = (_HIGH_SIGNALS_QUERY_VALUE, _WATCHLIST_QUERY_VALUE)
-_TIER_SWITCH_LABELS: dict[str, str] = {
-    _HIGH_SIGNALS_QUERY_VALUE: "High Signals", _WATCHLIST_QUERY_VALUE: "Watchlist",
+_BACKGROUND_QUERY_VALUE = "background"
+_VALID_TIER_QUERY_VALUES = (_HIGH_SIGNALS_QUERY_VALUE, _WATCHLIST_QUERY_VALUE, _BACKGROUND_QUERY_VALUE)
+_DEFAULT_TIERS: tuple[str, ...] = (_HIGH_SIGNALS_QUERY_VALUE, _WATCHLIST_QUERY_VALUE)
+_DEFAULT_TIER_QUERY_VALUE = ",".join(_DEFAULT_TIERS)
+_TIER_BY_QUERY_VALUE: dict[str, NewsMaterialityTier] = {
+    _HIGH_SIGNALS_QUERY_VALUE: NewsMaterialityTier.HIGH_SIGNAL,
+    _WATCHLIST_QUERY_VALUE: NewsMaterialityTier.WATCHLIST,
+    _BACKGROUND_QUERY_VALUE: NewsMaterialityTier.BACKGROUND,
 }
-_TIER_SWITCH_VALUE_BY_LABEL: dict[str, str] = {v: k for k, v in _TIER_SWITCH_LABELS.items()}
+#: Section headings in the Cards view, one per selected tier.
+_CARD_SECTION_LABELS: dict[NewsMaterialityTier, str] = {
+    NewsMaterialityTier.HIGH_SIGNAL: "High Signals",
+    NewsMaterialityTier.WATCHLIST: "Early",
+    NewsMaterialityTier.BACKGROUND: "Background",
+}
+_TIER_PILL_LABELS: dict[str, str] = {
+    _HIGH_SIGNALS_QUERY_VALUE: "High", _WATCHLIST_QUERY_VALUE: "Early", _BACKGROUND_QUERY_VALUE: "Background",
+}
+
+# Compact (the mockup's table) or Cards (the full per-item card this
+# page has always drawn — translation control, historical label and all).
+_VIEW_QUERY_PARAM = "view"
+_VIEW_COMPACT = "compact"
+_VIEW_CARDS = "cards"
+_VIEW_LABELS: dict[str, str] = {_VIEW_COMPACT: "Compact", _VIEW_CARDS: "Cards"}
+_VIEW_BY_LABEL: dict[str, str] = {label: value for value, label in _VIEW_LABELS.items()}
+
+# Source / theme / region filters. Each narrows what the tier selection
+# already admitted; none of them can surface an item the feed's own
+# rules excluded.
+_ALL_FILTER = "all"
+_SOURCE_FILTERS: dict[str, str] = {
+    _ALL_FILTER: "Source: All", "filing": "Filings", "release": "Company releases", "news": "News",
+}
+_REGION_FILTERS: dict[str, str] = {
+    _ALL_FILTER: "Region: US · KR · JP", "US": "United States", "KR": "South Korea", "JP": "Japan",
+}
 
 
-def _resolve_active_tier_view() -> str:
+def _canonical_tiers(values) -> tuple[str, ...]:
+    chosen = {value for value in values if value in _VALID_TIER_QUERY_VALUES}
+    return tuple(value for value in _VALID_TIER_QUERY_VALUES if value in chosen)
+
+
+def _resolve_active_tier_view() -> tuple[str, ...]:
     """Reads, validates, and (only when necessary) normalizes the
     canonical `tier` query parameter — the single source of truth for
-    which primary view is active. Missing, invalid, repeated (resolved
-    by st.query_params' own single-value .get()), or any unsupported
-    value all take the same path: normalize to High Signals. Mutating
-    st.query_params only when the current raw value actually differs
-    from the target is what keeps this from ever looping — the very
-    next rerun reads the now-canonical value and this function returns
-    immediately without writing again. Every OTHER query parameter is
-    left completely untouched (st.query_params is a mapping over the
-    full query string; this function only ever reads/writes its own
-    "tier" key, never touches or clears any other key)."""
+    which tiers are listed. Unknown values are dropped; a missing or
+    entirely-invalid value falls back to the default (High + Early).
+    The URL is rewritten only when its raw value differs from the
+    canonical spelling, so the very next rerun reads it back unchanged
+    and never loops. Every OTHER query parameter is left untouched."""
     raw = st.query_params.get(_TIER_QUERY_PARAM, "").strip()
-    if raw not in _VALID_TIER_QUERY_VALUES:
-        if raw != _DEFAULT_TIER_QUERY_VALUE:
-            st.query_params[_TIER_QUERY_PARAM] = _DEFAULT_TIER_QUERY_VALUE
-        return _DEFAULT_TIER_QUERY_VALUE
-    return raw
+    tiers = _canonical_tiers(part.strip() for part in raw.split(","))
+    if not tiers:
+        tiers = _DEFAULT_TIERS
+    canonical = ",".join(tiers)
+    if raw != canonical:
+        st.query_params[_TIER_QUERY_PARAM] = canonical
+    return tiers
 
 
-def _handle_tier_switch_change(widget_key: str) -> None:
-    """The segmented control's own on_change callback — reads the
-    widget's just-updated session-state value (Streamlit sets this
-    before invoking on_change) and writes it back to the canonical
-    `tier` query parameter, the single source of truth. The guard
-    mirrors _resolve_active_tier_view()'s own "only write if different"
-    discipline; a genuine click always differs, so this is defense-in-
-    depth, not a load-bearing condition here."""
-    selected_label = st.session_state[widget_key]
-    new_value = _TIER_SWITCH_VALUE_BY_LABEL[selected_label]
-    if st.query_params.get(_TIER_QUERY_PARAM, "") != new_value:
-        st.query_params[_TIER_QUERY_PARAM] = new_value
+def _handle_tier_pills_change(widget_key: str) -> None:
+    """Writes the pills' new selection back to the URL. Deselecting
+    every pill returns to the default rather than to an empty feed."""
+    tiers = _canonical_tiers(st.session_state.get(widget_key) or ()) or _DEFAULT_TIERS
+    canonical = ",".join(tiers)
+    if st.query_params.get(_TIER_QUERY_PARAM, "") != canonical:
+        st.query_params[_TIER_QUERY_PARAM] = canonical
 
 
-def _render_tier_switch(active_tier_query_value: str) -> None:
-    """Two-option, URL-synchronized segmented control. Keyed off the
-    currently-resolved tier value itself (not a fixed key) — this is
-    what prevents stale widget session-state from ever overriding a
-    freshly-read URL (e.g. the address bar edited directly to a
-    different `tier` value): whenever the resolved tier changes, for
-    any reason, Streamlit sees a brand-new widget key and starts that
-    widget fresh at `default`, rather than reusing a stored selection
-    from a previous, now-stale key."""
-    widget_key = f"daily-news-tier-switch-{active_tier_query_value}"
-    st.segmented_control(
-        "View", options=list(_TIER_SWITCH_LABELS.values()),
-        default=_TIER_SWITCH_LABELS[active_tier_query_value],
-        key=widget_key, on_change=_handle_tier_switch_change, args=(widget_key,),
+def _render_tier_pills(active_tiers: tuple[str, ...], counts: dict[str, int]) -> None:
+    """Keyed off the resolved selection itself, like the control it
+    replaces, so a URL edited by hand always wins over a stale widget."""
+    widget_key = f"feed-tier-pills-{'-'.join(active_tiers)}"
+    st.pills(
+        "Tier", options=list(_VALID_TIER_QUERY_VALUES), selection_mode="multi",
+        default=list(active_tiers),
+        format_func=lambda value: (
+            f"{_TIER_PILL_LABELS[value]} · {counts[value]}" if value != _BACKGROUND_QUERY_VALUE
+            else _TIER_PILL_LABELS[value]
+        ),
+        key=widget_key, on_change=_handle_tier_pills_change, args=(widget_key,),
         label_visibility="collapsed",
+    )
+
+
+def _resolve_view() -> str:
+    raw = st.query_params.get(_VIEW_QUERY_PARAM, "").strip()
+    return raw if raw in _VIEW_LABELS else _VIEW_COMPACT
+
+
+def _handle_view_change(widget_key: str) -> None:
+    value = _VIEW_BY_LABEL.get(st.session_state.get(widget_key) or "", _VIEW_COMPACT)
+    if value == _VIEW_COMPACT:
+        if _VIEW_QUERY_PARAM in st.query_params:
+            del st.query_params[_VIEW_QUERY_PARAM]
+    else:
+        st.query_params[_VIEW_QUERY_PARAM] = value
+
+
+def _render_view_switch(active_view: str) -> None:
+    widget_key = f"feed-view-switch-{active_view}"
+    st.segmented_control(
+        "View", options=list(_VIEW_LABELS.values()), default=_VIEW_LABELS[active_view],
+        key=widget_key, on_change=_handle_view_change, args=(widget_key,), label_visibility="collapsed",
     )
 
 
@@ -696,54 +752,124 @@ def _render_grouped(items, render_item, tier_for) -> None:
             st.markdown(f'<div class="er-date-group">{esc(_date_group_label(day, today))}</div>', unsafe_allow_html=True)
         _render_slot(slot, render_item, tier_for)
 
+def _entry_for(kind: str, item: NewsStory | EditorialStory, tier: NewsMaterialityTier) -> FeedEntry:
+    return build_entry(kind, item, tier)
+
+
+def _passes_filters(entry: FeedEntry, source: str, theme: str, region: str) -> bool:
+    if source != _ALL_FILTER and entry.kind != source:
+        return False
+    if theme != _ALL_FILTER and theme not in entry.themes:
+        return False
+    if region != _ALL_FILTER and entry.region != region:
+        return False
+    return True
+
+
+def _filtered_bucket(items, tier: NewsMaterialityTier, source: str, theme: str, region: str):
+    return tuple(
+        (kind, item) for kind, item in items
+        if _passes_filters(_entry_for(kind, item, tier), source, theme, region)
+    )
+
+
+def _slot_time(slot: FeedSlot) -> str:
+    return max(_item_published_at(kind, item) for kind, item in slot.members)
+
+
+def _compact_entries(buckets, issuer_items_are_historical: bool) -> list[FeedEntry]:
+    """One list across the selected tiers, newest first. Grouping still
+    happens inside each tier bucket — exactly where it always has — so a
+    grouped row can never pull in a member from a tier the reader did
+    not select; the grouped slots are then interleaved by time."""
+    tier_by_id: dict[int, NewsMaterialityTier] = {}
+    slots: list[FeedSlot] = []
+    for tier, items in buckets:
+        for _, item in items:
+            tier_by_id[id(item)] = tier
+        slots.extend(group_feed_slots(items))
+    slots.sort(key=_slot_time, reverse=True)
+    entries = entries_from_slots(slots, lambda item: tier_by_id[id(item)])
+    if issuer_items_are_historical:
+        entries = [
+            dataclasses.replace(entry, source_label=f"{entry.source_label} · Historical")
+            if entry.kind == KIND_RELEASE else entry
+            for entry in entries
+        ]
+    return entries
+
+
 def render() -> None:
-    """Unified Signals feed (design/DECISIONS.md): one page, one
-    "Signals" heading, issuer and editorial stories interleaved into
-    one reverse-chronological list. Each lane applies its own existing,
-    unmodified rules first (issuer: 7-day window + per-company stale-feed
-    fallback; editorial: 72-hour window + per-source/total caps, via
-    get_visible_editorial_stories()) — only the already-decided display
-    lists are merged, via _merge_feed_items(), never the underlying
-    filtering logic itself."""
+    """The Feed (UI redesign item 2, design/ui-redesign/feed.html):
+    filings and news in one list. Each lane still applies its own
+    existing, unmodified rules first (issuer: 7-day window + per-company
+    stale-feed fallback; editorial — filings included — 72-hour window +
+    per-source/total caps), via build_signals_feed(); this function only
+    chooses which of the already-decided tier buckets to show, narrows
+    them by the reader's filters, and lays them out."""
     settings = get_settings()
 
-    active_tier_view = _resolve_active_tier_view()
+    active_tiers = _resolve_active_tier_view()
+    active_view = _resolve_view()
 
-    head_col, switch_col = st.columns([3, 1.2], vertical_alignment="center")
+    head_col, view_col = st.columns([4, 1], vertical_alignment="center")
     with head_col:
-        page_header("Signals", _SUBTITLE)
-    with switch_col:
-        _render_tier_switch(active_tier_view)
+        page_header(_PAGE_TITLE, _SUBTITLE)
+    with view_col:
+        _render_view_switch(active_view)
 
-    filter_col, count_col = st.columns([2, 3], vertical_alignment="bottom")
-    with filter_col:
-        selected_company = st.selectbox("Companies", options=_company_options(), index=0)
-    count_slot = count_col.empty()
+    pills_slot = st.container()
+    filter_cols = st.columns([2.2, 1.4, 1.4, 1.6], vertical_alignment="center")
+    with filter_cols[0]:
+        selected_company = st.selectbox(
+            "Companies", options=_company_options(), index=0, label_visibility="collapsed",
+        )
+    with filter_cols[1]:
+        source_filter = st.selectbox(
+            "Source", options=list(_SOURCE_FILTERS), format_func=_SOURCE_FILTERS.get,
+            key="feed-filter-source", label_visibility="collapsed",
+        )
+    with filter_cols[2]:
+        theme_filter = st.selectbox(
+            "Theme", options=[_ALL_FILTER, *known_theme_slugs()],
+            format_func=lambda slug: "Theme: All" if slug == _ALL_FILTER else theme_display_name(slug),
+            key="feed-filter-theme", label_visibility="collapsed",
+        )
+    with filter_cols[3]:
+        region_filter = st.selectbox(
+            "Region", options=list(_REGION_FILTERS), format_func=_REGION_FILTERS.get,
+            key="feed-filter-region", label_visibility="collapsed",
+        )
+
+    count_slot = st.empty()
     st.markdown('<div class="er-muted">Showing tracked coverage from the past 7 days.</div>', unsafe_allow_html=True)
     # Rendered before the feed itself, and above the early return below,
     # so it is present on an empty feed too — that is the case it exists
     # for.
     ingestion_status = render_ingestion_status(settings)
 
-    # Redesign v2: the selection composition lives in build_signals_feed()
-    # (same rules, same order, same tier partition — see its docstring);
-    # render() only consumes the already-decided feed.
     with render_timing.data_load():
         feed = build_signals_feed(settings, selected_company)
     issuer_items_are_historical = feed.issuer_items_are_historical
 
+    buckets_by_value = {
+        _HIGH_SIGNALS_QUERY_VALUE: _filtered_bucket(
+            feed.high_signal, NewsMaterialityTier.HIGH_SIGNAL, source_filter, theme_filter, region_filter),
+        _WATCHLIST_QUERY_VALUE: _filtered_bucket(
+            feed.watchlist, NewsMaterialityTier.WATCHLIST, source_filter, theme_filter, region_filter),
+        _BACKGROUND_QUERY_VALUE: _filtered_bucket(
+            feed.background, NewsMaterialityTier.BACKGROUND, source_filter, theme_filter, region_filter),
+    }
+    counts = {value: len(items) for value, items in buckets_by_value.items()}
+    with pills_slot:
+        _render_tier_pills(active_tiers, counts)
+
     if not feed.high_signal and not feed.watchlist and not feed.background:
         # No persisted PUBLISHED story and no qualified editorial
         # coverage at all for this company — a true, honest empty
-        # state, never implying older coverage exists.
-        #
-        # Two separate statements, deliberately not merged into one
-        # sentence: the empty_state() message says what matched the
-        # selected company and the time window (a fact about what is
-        # VISIBLE), and the line after it says what ingestion recorded (a
-        # fact about whether the feed was FILLED). Collapsing them would
-        # reintroduce exactly the ambiguity this pass removes. The second
-        # one never claims a quiet period — see empty_feed_explanation().
+        # state, never implying older coverage exists. Two statements,
+        # deliberately separate: what is VISIBLE, then what ingestion
+        # recorded (see empty_feed_explanation()).
         if selected_company == _ALL_COMPANIES_OPTION:
             empty_state("No recent company updates in the last 7 days.")
         else:
@@ -757,61 +883,51 @@ def render() -> None:
     if feed.fallback_notice:
         st.markdown(feed.fallback_notice, unsafe_allow_html=True)
 
-    high_signal_items = list(feed.high_signal)
-    watchlist_items = list(feed.watchlist)
-    background_items = list(feed.background)
-    active_count = len(high_signal_items) if active_tier_view == _HIGH_SIGNALS_QUERY_VALUE else len(watchlist_items)
-    active_noun = "high signals" if active_tier_view == _HIGH_SIGNALS_QUERY_VALUE else "watchlist items"
+    selected_buckets = [
+        (_TIER_BY_QUERY_VALUE[value], buckets_by_value[value]) for value in active_tiers
+    ]
+    shown_count = sum(len(items) for _, items in selected_buckets)
     count_slot.markdown(
-        f'<div class="er-split-meta" style="text-align:right;">{active_count} {active_noun} · tracked coverage · past 7 days</div>',
+        f'<div class="er-split-meta">{shown_count} shown · tracked coverage · past 7 days</div>',
         unsafe_allow_html=True,
     )
 
-    def _render_item(kind: str, item: NewsStory | EditorialStory, tier: NewsMaterialityTier) -> None:
-        if kind == "issuer":
-            _render_card(item, settings, is_historical=issuer_items_are_historical, tier=tier)
-        else:
-            render_editorial_card(item, tier=tier)
-
-    # High Signals / Watchlist tier navigation (design/DAILY_NEWS_HIGH_
-    # SIGNALS_WATCHLIST_IMPLEMENTATION_PLAN_2026_09_16.md) — the three
-    # buckets above are computed unconditionally, exactly as before;
-    # only which section(s) render below now depends on active_tier_view.
-    # Background is reachable only from inside the Watchlist branch —
-    # never rendered at all while High Signals is active, by construction
-    # (not by an added exclusion check), so it can never appear there.
-    if active_tier_view == _HIGH_SIGNALS_QUERY_VALUE:
-        section_header(f"High Signals ({len(high_signal_items)})")
-        if high_signal_items:
-            _render_grouped(high_signal_items, _render_item, lambda item: NewsMaterialityTier.HIGH_SIGNAL)
-        else:
-            # This is NOT the same as the true "zero coverage at all"
-            # empty state above (which already returned): items exist
-            # (in Watchlist/Background), just none reached the High
-            # Signal bar, or none matched the current company filter.
+    if shown_count == 0:
+        if active_tiers == (_HIGH_SIGNALS_QUERY_VALUE,):
             empty_state(_NO_HIGH_SIGNAL_EMPTY_STATE)
-    else:
-        section_header(f"Watchlist ({len(watchlist_items)})", "Relevant but early, unquantified, or not yet material.")
-        if watchlist_items:
-            _render_grouped(watchlist_items, _render_item, _effective_tier)
-        else:
+        elif active_tiers == (_WATCHLIST_QUERY_VALUE,):
             empty_state(_NO_WATCHLIST_EMPTY_STATE)
+        else:
+            empty_state(_NO_ITEMS_EMPTY_STATE)
+    elif active_view == _VIEW_COMPACT:
+        entries = _compact_entries(selected_buckets, issuer_items_are_historical)
+        note = _grouping_note(tuple(pair for _, items in selected_buckets for pair in items), entries)
+        if note is not None:
+            st.markdown(f'<div class="er-muted">{esc(note)}</div>', unsafe_allow_html=True)
+        st.markdown(feed_table_html(entries), unsafe_allow_html=True)
+    else:
+        def _render_item(kind: str, item: NewsStory | EditorialStory, tier: NewsMaterialityTier) -> None:
+            if kind == "issuer":
+                _render_card(item, settings, is_historical=issuer_items_are_historical, tier=tier)
+            else:
+                render_editorial_card(item, tier=tier)
 
-        if background_items:
-            # Retained, never deleted — accessible only through this
-            # explicit control, excluded from the primary Watchlist list
-            # above, and reachable only from within Watchlist itself
-            # (design/DECISIONS.md; design/DAILY_NEWS_HIGH_SIGNALS_
-            # WATCHLIST_IMPLEMENTATION_PLAN_2026_09_16.md).
-            with st.expander(f"Show Background ({len(background_items)})"):
-                # Same slot rendering as the primary lists above, so a
-                # grouped pair is one entry here too. The count stays an
-                # ITEM count (see the grouping module's ranking
-                # contract) — grouping changes how many cards are drawn,
-                # not how much material exists.
-                background_slots = group_feed_slots(tuple(background_items))
-                background_note = _grouping_note(tuple(background_items), background_slots)
-                if background_note is not None:
-                    st.markdown(f'<div class="er-muted">{esc(background_note)}</div>', unsafe_allow_html=True)
-                for slot in background_slots:
-                    _render_slot(slot, _render_item, lambda item: NewsMaterialityTier.BACKGROUND)
+        for tier, items in selected_buckets:
+            section_header(f"{_CARD_SECTION_LABELS[tier]} ({len(items)})")
+            if items:
+                _render_grouped(items, _render_item, lambda item, _tier=tier: _tier)
+            else:
+                empty_state(
+                    _NO_HIGH_SIGNAL_EMPTY_STATE if tier == NewsMaterialityTier.HIGH_SIGNAL
+                    else _NO_WATCHLIST_EMPTY_STATE if tier == NewsMaterialityTier.WATCHLIST
+                    else _NO_ITEMS_EMPTY_STATE
+                )
+
+    hidden_background = counts[_BACKGROUND_QUERY_VALUE]
+    if _BACKGROUND_QUERY_VALUE not in active_tiers and hidden_background:
+        noun = "item" if hidden_background == 1 else "items"
+        st.markdown(
+            f'<div class="er-ft-footer">{hidden_background} background {noun} hidden · '
+            "turn on Background above to show them</div>",
+            unsafe_allow_html=True,
+        )

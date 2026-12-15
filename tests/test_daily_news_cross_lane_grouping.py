@@ -547,7 +547,7 @@ def test_the_page_renders_one_card_with_both_publishers_for_a_grouped_pair(tmp_p
         editorial_stories=(_fresh_editorial(tier=NewsMaterialityTier.HIGH_SIGNAL),),
     )
 
-    at = _run(tmp_path, tier="high-signals")
+    at = _run(tmp_path, tier="high_signal")
     text = _text(at)
 
     # The issuer release is the primary reference...
@@ -567,7 +567,7 @@ def test_the_grouped_card_never_calls_the_coverage_corroboration(tmp_path):
         editorial_stories=(_fresh_editorial(tier=NewsMaterialityTier.HIGH_SIGNAL),),
     )
 
-    text = _text(_run(tmp_path, tier="high-signals")).lower()
+    text = _text(_run(tmp_path, tier="high_signal")).lower()
 
     for forbidden in ("corroborat", "verified by", "confirmed by", "independently confirms"):
         assert forbidden not in text, forbidden
@@ -582,10 +582,10 @@ def test_the_section_count_stays_an_item_count(tmp_path):
         editorial_stories=(_fresh_editorial(tier=NewsMaterialityTier.HIGH_SIGNAL),),
     )
 
-    text = _text(_run(tmp_path, tier="high-signals"))
+    text = _text(_run(tmp_path, tier="high_signal"))
 
     assert "High Signals (2)" in text
-    assert "2 high signals" in text
+    assert "2 shown" in text
 
 
 def test_a_cross_tier_pair_is_never_grouped_so_a_filter_cannot_be_bypassed(tmp_path):
@@ -598,7 +598,7 @@ def test_a_cross_tier_pair_is_never_grouped_so_a_filter_cannot_be_bypassed(tmp_p
         editorial_stories=(_fresh_editorial(tier=NewsMaterialityTier.WATCHLIST),),
     )
 
-    text = _text(_run(tmp_path, tier="high-signals"))
+    text = _text(_run(tmp_path, tier="high_signal"))
 
     assert "High Signals (1)" in text
     assert _ALSO_COVERED_PREFIX not in text
@@ -617,25 +617,25 @@ def test_a_company_filter_that_excludes_the_editorial_member_shows_no_companion(
         ),),
     )
 
-    text = _text(_run(tmp_path, tier="high-signals"))
+    text = _text(_run(tmp_path, tier="high_signal"))
 
     assert _ALSO_COVERED_PREFIX not in text
 
 
-def test_a_grouped_pair_in_background_is_one_entry_in_its_expander(tmp_path):
+def test_a_grouped_pair_in_background_is_one_entry_in_its_section(tmp_path):
+    """UI redesign item 2: Background is its own tier pill rather than
+    an expander inside Watchlist; the grouping contract is unchanged."""
     _seed(
         tmp_path,
         issuer_stories=(_fresh_issuer(tier=NewsMaterialityTier.BACKGROUND),),
         editorial_stories=(_fresh_editorial(tier=NewsMaterialityTier.BACKGROUND),),
     )
 
-    at = _run(tmp_path, tier="watchlist")
+    at = _run(tmp_path, tier="background")
     labels = [exp.label for exp in at.expander]
 
-    # An expander's label is its own element type, not a markdown node
-    # (the convention tests/test_daily_news_page.py already follows).
     # The Background count stays an ITEM count, as in every other view.
-    assert "Show Background (2)" in labels
+    assert "Background (2)" in _text(at)
     # ...and inside it the pair is one entry, with the companion
     # attribution and its own expander.
     assert f"{_ALSO_COVERED_PREFIX} The Robot Report" in labels
@@ -654,7 +654,7 @@ def test_an_ungrouped_feed_renders_exactly_as_before(tmp_path):
         ),),
     )
 
-    text = _text(_run(tmp_path, tier="high-signals"))
+    text = _text(_run(tmp_path, tier="high_signal"))
 
     assert "High Signals (2)" in text
     assert _ALSO_COVERED_PREFIX not in text
@@ -776,10 +776,10 @@ def test_source_specific_browsing_is_not_broken_by_grouping(tmp_path):
     assert _ALSO_COVERED_PREFIX not in text  # nothing to group it with in this view
 
 
-def test_there_is_no_pagination_to_break_only_the_background_expander(tmp_path):
+def test_there_is_no_pagination_to_break_only_the_background_pill(tmp_path):
     """Traced for completeness: the feed has no pager. Progressive
-    disclosure is the tier switch plus the Background expander, both of
-    which group within their own already-filtered bucket."""
+    disclosure is the tier pills, each of which groups within its own
+    already-filtered bucket."""
     _seed(
         tmp_path,
         issuer_stories=(_fresh_issuer(tier=NewsMaterialityTier.BACKGROUND),),
@@ -787,9 +787,10 @@ def test_there_is_no_pagination_to_break_only_the_background_expander(tmp_path):
     )
 
     at = _run(tmp_path, tier="watchlist")
+    text = _text(at)
     labels = [exp.label for exp in at.expander]
 
-    assert [label for label in labels if label.startswith("Show Background")] == ["Show Background (2)"]
+    assert "2 background items hidden" in text
     assert not any("page" in label.lower() or "more" in label.lower() for label in labels)
 
 
@@ -993,7 +994,7 @@ def test_the_page_states_both_the_card_count_and_the_source_item_count(tmp_path)
         editorial_stories=(_fresh_editorial(tier=NewsMaterialityTier.HIGH_SIGNAL),),
     )
 
-    text = _text(_run(tmp_path, tier="high-signals"))
+    text = _text(_run(tmp_path, tier="high_signal"))
 
     assert "High Signals (2)" in text                      # source items
     assert "Showing 1 card for 2 source items" in text     # drawn cards, stated separately
@@ -1010,7 +1011,7 @@ def test_no_grouping_note_appears_when_nothing_grouped(tmp_path):
         ),),
     )
 
-    text = _text(_run(tmp_path, tier="high-signals"))
+    text = _text(_run(tmp_path, tier="high_signal"))
 
     assert "source items" not in text
     assert "High Signals (2)" in text
@@ -1025,7 +1026,7 @@ def test_the_group_states_that_its_position_follows_the_latest_coverage(tmp_path
         editorial_stories=(_fresh_editorial(tier=NewsMaterialityTier.HIGH_SIGNAL),),
     )
 
-    text = _text(_run(tmp_path, tier="high-signals"))
+    text = _text(_run(tmp_path, tier="high_signal"))
 
     assert _LATEST_COVERAGE_PREFIX in text
 
@@ -1043,7 +1044,7 @@ def test_both_timestamps_render_and_the_release_is_not_shown_as_newer(tmp_path):
         editorial_stories=(_editorial(published_at=editorial_at.isoformat(), tier=NewsMaterialityTier.HIGH_SIGNAL),),
     )
 
-    markdowns = [m.value for m in _run(tmp_path, tier="high-signals").main.get("markdown")]
+    markdowns = [m.value for m in _run(tmp_path, tier="high_signal").main.get("markdown")]
     issuer_clock, _zone = fmt_time_local(issuer_at.isoformat())
     editorial_clock, _zone2 = fmt_time_local(editorial_at.isoformat())
 
@@ -1066,9 +1067,9 @@ def test_a_grouped_pair_in_background_states_its_counts_too(tmp_path):
         editorial_stories=(_fresh_editorial(tier=NewsMaterialityTier.BACKGROUND),),
     )
 
-    at = _run(tmp_path, tier="watchlist")
+    at = _run(tmp_path, tier="background")
 
-    assert "Show Background (2)" in [exp.label for exp in at.expander]
+    assert "Background (2)" in _text(at)
     assert "Showing 1 card for 2 source items" in _text(at)
 
 
@@ -1097,7 +1098,7 @@ def test_the_card_count_is_pluralized_correctly(tmp_path):
         ),
     )
 
-    text = _text(_run(tmp_path, tier="high-signals"))
+    text = _text(_run(tmp_path, tier="high_signal"))
 
     assert "High Signals (4)" in text
     assert "Showing 2 cards for 4 source items" in text
@@ -1157,7 +1158,7 @@ def test_the_page_omits_the_position_line_for_a_release_newer_than_its_pickup(tm
                                       tier=NewsMaterialityTier.HIGH_SIGNAL),),
     )
 
-    text = _text(_run(tmp_path, tier="high-signals"))
+    text = _text(_run(tmp_path, tier="high_signal"))
 
     # Grouped, with the companion attribution...
     assert f"{_ALSO_COVERED_PREFIX} The Robot Report" in text
@@ -1178,7 +1179,7 @@ def test_the_page_keeps_the_position_line_for_a_pickup_newer_than_the_release(tm
                                       tier=NewsMaterialityTier.HIGH_SIGNAL),),
     )
 
-    text = _text(_run(tmp_path, tier="high-signals"))
+    text = _text(_run(tmp_path, tier="high_signal"))
 
     assert _LATEST_COVERAGE_PREFIX in text
 
@@ -1197,7 +1198,7 @@ def test_both_members_keep_their_original_timestamps_in_either_order(tmp_path):
             editorial_stories=(_editorial(published_at=editorial_at, tier=NewsMaterialityTier.HIGH_SIGNAL),),
         )
 
-        markdowns = [m.value for m in _run(cache, tier="high-signals").main.get("markdown")]
+        markdowns = [m.value for m in _run(cache, tier="high_signal").main.get("markdown")]
         joined = " ".join(markdowns)
         issuer_clock, _z1 = fmt_time_local(issuer_at)
         editorial_clock, _z2 = fmt_time_local(editorial_at)

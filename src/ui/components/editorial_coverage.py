@@ -75,8 +75,32 @@ _SOURCE_BADGE_LABELS: dict[str, str] = {
 }
 
 
+#: Feed ids the Filings -> Signals bridge stamps on a projected filing
+#: (filing_signal_bridge._FEED_ID_BY_SOURCE). Before this, every filing
+#: fell through to _DEFAULT_BADGE_LABEL and read "Market news", and its
+#: attribution line read "SEC EDGAR · Editorial" — both false.
+_FILING_FEED_PREFIX = "filing-"
+_FILING_BADGE_LABEL = "Filing"
+
+
+def _is_filing_feed(source_feed_id: str) -> bool:
+    return (source_feed_id or "").startswith(_FILING_FEED_PREFIX)
+
+
 def _badge_label(source_feed_id: str) -> str:
+    if _is_filing_feed(source_feed_id):
+        return _FILING_BADGE_LABEL
     return _SOURCE_BADGE_LABELS.get(source_feed_id, _DEFAULT_BADGE_LABEL)
+
+
+def _attribution_label(source_feed_id: str) -> str:
+    return "Regulatory filing" if _is_filing_feed(source_feed_id) else "Editorial"
+
+
+def _excerpt_label(story: EditorialStory) -> str:
+    if _is_filing_feed(story.source_feed_id):
+        return f"Verbatim from the filing · {_esc(story.publisher)}"
+    return f"Excerpt provided by {_esc(story.publisher)}"
 
 
 def _esc(value: object) -> str:
@@ -144,13 +168,13 @@ def render_editorial_card(story: EditorialStory, tier: NewsMaterialityTier | Non
             st.markdown(
                 '<div class="er-split-head" style="margin:0;">'
                 f'<div><span class="er-status-tag er-tag-neutral">{_esc(_badge_label(story.source_feed_id))}</span>{tier_badge}</div>'
-                f'<div class="er-muted">{_esc(story.publisher)} · Editorial</div></div>',
+                f'<div class="er-muted">{_esc(story.publisher)} · {_attribution_label(story.source_feed_id)}</div></div>',
                 unsafe_allow_html=True,
             )
             st.markdown(f'<div class="er-signal-headline">{_esc(story.headline)}</div>', unsafe_allow_html=True)
             if story.excerpt:
                 st.markdown(
-                    f'<div class="er-inset"><div class="er-inset-label">Excerpt provided by {_esc(story.publisher)}</div>'
+                    f'<div class="er-inset"><div class="er-inset-label">{_excerpt_label(story)}</div>'
                     f'<div class="er-excerpt">{_esc(story.excerpt)}</div></div>',
                     unsafe_allow_html=True,
                 )
