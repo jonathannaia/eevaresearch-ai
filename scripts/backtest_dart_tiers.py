@@ -36,6 +36,10 @@ function the live system calls, imported, never reimplemented:
                                  category, tier_for_structured_facts,
                                  tier_for_amendment,
                                  tier_for_filing_category, in that order.
+  parent's copy of a subsidiary  filing_signal_bridge.
+  filing                         subsidiary_copy_decisions — the check
+                                 project_filing_signals() runs over the
+                                 whole batch before tiering anything
 
 Corp codes come from DART's own corp code list (corpCode.xml, one
 request), keyed by KRX code — not from resolved_identifiers, which has
@@ -85,7 +89,11 @@ from datetime import datetime, timezone
 from src.config.tracked_companies import TrackedCompany, get_tracked_companies_for_source
 from src.data_access.daily_news import dart_structured_fields as D
 from src.data_access.daily_news.dart_filing_candidate_adapter import map_dart_filing_to_candidate
-from src.data_access.daily_news.filing_signal_bridge import build_filing_signal_story
+from src.data_access.daily_news.filing_signal_bridge import (
+    build_filing_signal_story,
+    story_id_for,
+    subsidiary_copy_decisions,
+)
 from src.data_access.dart import dart_rules
 from src.data_access.dart.client import DartClient
 from src.data_access.dart.document_extractor import extract_excerpt
@@ -302,10 +310,27 @@ def run_backtest(
                 dividend_entries.append((filing.corp_code, facts.record_date or filing.rcept_dt, facts.per_share_won))
     dividend_history = D.build_dividend_history(dividend_entries)
 
+    # A parent's copy of a tracked subsidiary's own filing is withheld
+    # across the whole batch, as project_filing_signals() withholds it.
+    all_filings = [filing for _company, filings in filings_by_company for filing in filings]
+    withheld = subsidiary_copy_decisions(
+        all_filings, {story_id_for(f): excerpts.get(f.rcept_no) for f in all_filings},
+        now=retrieved_at,
+    )
+
     outcomes: list[FilingOutcome] = []
     for company, filings in filings_by_company:
         for filing in filings:
             excerpt = excerpts.get(filing.rcept_no)
+            withheld_reason = withheld.get(story_id_for(filing))
+            if withheld_reason:
+                outcomes.append(FilingOutcome(
+                    company=company, filing=filing, tier=None, category=None, headline=None,
+                    unpublished_reason=withheld_reason,
+                    facts=D.parse_structured_fields(excerpt),
+                    document=document_state.get(filing.rcept_no, "not needed"),
+                ))
+                continue
             story = build_filing_signal_story(
                 filing,
                 matched_rules=_matched_rules(filing.report_nm),

@@ -189,6 +189,7 @@ def test_every_step_is_the_live_function_not_a_copy():
     assert bt._filing_event_from_record is scan_service._filing_event_from_record
     assert bt._fetch_with_retry is document_service._fetch_with_retry
     assert bt.extract_excerpt is document_extractor.extract_excerpt
+    assert bt.subsidiary_copy_decisions is filing_signal_bridge.subsidiary_copy_decisions
     source = pathlib.Path(bt.__file__).read_text(encoding="utf-8")
     for name in ("def tier_for", "FILING_CATEGORY_TIERS", "KOREAN_KEYWORD_LEXICON"):
         assert name not in source
@@ -219,7 +220,7 @@ def test_tiers_per_filing():
     assert got == {
         "20261103000001": H,     # supply contract
         "20261104000002": None,  # routine insider report
-        "20261114000003": H,     # quarterly report
+        "20261114000003": E,     # quarterly report: Early since the 2026-12 DART tiering
         "20261120000004": E,     # amendment, title shows no change of terms
         "20261125000005": None,  # ownership change: excluded category
         "20260801000006": E,     # first dividend: nothing to compare to
@@ -325,28 +326,27 @@ def test_report_sections():
     lines = report.splitlines()
     tiers = lines[lines.index("Per tier") + 1: lines.index("Per tier") + 5]
     assert [line.split() for line in tiers] == [
-        ["High", "4"], ["Early", "2"], ["Background", "0"], ["not", "published", "2"],
+        ["High", "3"], ["Early", "3"], ["Background", "0"], ["not", "published", "2"],
     ]
-    assert f"     2  {PSK}  PSK INC." in lines
+    assert f"     1  {PSK}  PSK INC." in lines
     assert f"     2  {TES}  TES Co., Ltd." in lines
     assert "     3  supply_or_sales_contract" not in lines
     assert "     2  supply_or_sales_contract" in lines
-    assert "     1  earnings" in lines
+    assert "     1  earnings" not in lines  # the quarterly report is Early now
     assert "     1  financing" in lines
 
 
 def test_high_lines_carry_the_contract_amount_and_revenue_share():
     client, outcomes, notes = _run()
     report = bt.format_report(outcomes, notes, _companies(PSK, TES), client.requests)
-    high = report.split("High filings (4)\n", 1)[1].splitlines()
-    assert len(high) == 4
+    high = report.split("High filings (3)\n", 1)[1].splitlines()
+    assert len(high) == 3
     assert high[0].startswith("  2026-10-15  TES Co., Ltd.  [supply_or_sales_contract]")
     assert high[0].endswith("| amount withheld, % of revenue withheld")
     assert high[1].startswith("  2026-11-01  TES Co., Ltd.  [financing]")
     assert "|" not in high[1]
     assert high[2].startswith("  2026-11-03  PSK INC.  [supply_or_sales_contract]")
     assert high[2].endswith("| ₩48,213,000,000, 11.69% of revenue")
-    assert high[3].startswith("  2026-11-14  PSK INC.  [earnings]")
 
 
 # --- writes nothing ---------------------------------------------------
@@ -377,7 +377,7 @@ def test_main_writes_nothing(monkeypatch, tmp_path, capsys):
         client_factory=lambda key: FakeDart(), sleep=lambda _s: None,
     )
     assert code == 0
-    assert "High filings (4)" in capsys.readouterr().out
+    assert "High filings (3)" in capsys.readouterr().out
     assert list(tmp_path.iterdir()) == []
 
 
@@ -422,3 +422,54 @@ def test_corp_code_list_failure_exits_1_without_the_message(monkeypatch, capsys)
     assert bt.main(["--ticker", PSK], client_factory=lambda key: fake, sleep=lambda _s: None) == 1
     err = capsys.readouterr().err
     assert "test-key" not in err and "DartApiError" in err
+
+
+# --- a parent's copy of a tracked subsidiary's filing ------------------
+
+LS_CORP, LS_ELECTRIC = "006260", "010120"
+LS_CORP_CORP, LS_ELECTRIC_CORP = "00105952", "00105873"
+COPY_TEXT = (
+    "단일판매ㆍ공급계약체결(자회사의 주요경영사항) 자회사인 엘에스일렉트릭 주식회사 의 주요경영사항신고 "
+    "1. 판매ㆍ공급계약 구분 공사수주 2. 계약내역 계약금액(원) 181,229,274,677 최근매출액(원) "
+    "4,520,000,000,000 매출액대비(%) 4.0"
+)
+OWN_TEXT = (
+    "단일판매ㆍ공급계약체결 1. 판매ㆍ공급계약 구분 공사수주 2. 계약내역 계약금액(원) 181,229,274,677 "
+    "최근매출액(원) 4,520,000,000,000 매출액대비(%) 4.0"
+)
+
+
+class LsFakeDart(FakeDart):
+    def fetch_all_corp_codes(self):
+        return [
+            CorpCodeRecord(LS_CORP_CORP, "LS", "LS Corp.", LS_CORP, "20260101"),
+            CorpCodeRecord(LS_ELECTRIC_CORP, "엘에스일렉트릭", "LS ELECTRIC", LS_ELECTRIC, "20260101"),
+        ]
+
+    def search_disclosures(self, corp_code, bgn_de, end_de, page_no=1, page_count=100):
+        rows = {
+            LS_CORP_CORP: [_row(LS_CORP_CORP, LS_CORP, "LS", "20261001000101",
+                                "단일판매ㆍ공급계약체결(자회사의 주요경영사항)", "20261001")],
+            LS_ELECTRIC_CORP: [_row(LS_ELECTRIC_CORP, LS_ELECTRIC, "엘에스일렉트릭", "20261001000102",
+                                    SUPPLY, "20261001")],
+        }[corp_code]
+        return rows, len(rows)
+
+    def fetch_document_zip(self, rcept_no):
+        return _zip({"20261001000101": COPY_TEXT, "20261001000102": OWN_TEXT}[rcept_no])
+
+
+def test_a_parents_copy_of_a_tracked_subsidiarys_contract_is_counted_once():
+    from datetime import datetime, timezone
+
+    client = bt.PacedClient(LsFakeDart(), 0, sleep=lambda _s: None)
+    outcomes, notes = bt.run_backtest(
+        client, _companies(LS_CORP, LS_ELECTRIC), days=90, max_documents=10,
+        today=datetime(2026, 12, 15, tzinfo=timezone.utc),
+    )
+    by = _by_rcept(outcomes)
+    assert by["20261001000101"].tier is None
+    assert by["20261001000101"].unpublished_reason == filing_signal_bridge.SUBSIDIARY_COPY_DUPLICATE
+    assert by["20261001000102"].tier is NewsMaterialityTier.HIGH_SIGNAL
+    report = bt.format_report(outcomes, notes, _companies(LS_CORP, LS_ELECTRIC), client.requests)
+    assert f"        1  {filing_signal_bridge.SUBSIDIARY_COPY_DUPLICATE}" in report.splitlines()

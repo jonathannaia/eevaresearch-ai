@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-LEXICON_VERSION = "v1-2026-08"
+LEXICON_VERSION = "v2-2026-12"
 
 # Routine, high-frequency filings that are procedurally required and
 # essentially never material on their own — confirmed by volume in the
@@ -47,7 +47,10 @@ ROUTINE_EXCLUDE_PATTERNS: tuple[str, ...] = (
 KOREAN_KEYWORD_LEXICON: dict[str, tuple[str, tuple[str, ...]]] = {
     "earnings": (
         "earnings_or_results_report",
-        ("실적", "사업보고서", "반기보고서", "분기보고서"),  # all observed live
+        # 반기보고서/분기보고서 moved to `interim_report` below (v2,
+        # 2026-12-15): an interim report is a different statutory
+        # document from the annual 사업보고서 and is tiered differently.
+        ("실적", "사업보고서"),  # all observed live
     ),
     "guidance": (
         "forward_looking_business_plan",
@@ -78,7 +81,11 @@ KOREAN_KEYWORD_LEXICON: dict[str, tuple[str, tuple[str, ...]]] = {
         # materiality distinction could ever be applied to it. Genuine
         # capital-raise/dividend keywords are unaffected and still land
         # here exactly as before.
-        ("유상증자", "무상증자", "증권신고서", "배당결정"),
+        # v2 (2026-12-15): bare 무상증자 moved to `bonus_issue` below, and
+        # 유무상증자 (a rights issue combined with a bonus issue) named
+        # here explicitly so it stays a capital raise — the bare
+        # 유상증자 keyword does not occur inside 유무상증자.
+        ("유상증자", "유무상증자", "증권신고서", "배당결정"),
     ),
     "treasury_stock_activity": (
         "treasury_stock_disposal_or_acquisition",
@@ -105,6 +112,43 @@ KOREAN_KEYWORD_LEXICON: dict[str, tuple[str, tuple[str, ...]]] = {
         "rumor_inquiry_or_response",
         ("조회공시요구", "풍문또는보도"),  # observed live (SK Hynix)
     ),
+    # --- v2 (2026-12-15). Each observed live in the 90-day backtest of
+    # the 44 Korea-expansion issuers (scripts/backtest_dart_tiers.py),
+    # and each a distinct statutory document that was previously folded
+    # into `earnings` or `financing` by a shared substring.
+    "interim_report": (
+        "quarterly_or_semi_annual_report",
+        ("분기보고서", "반기보고서"),  # "분기보고서 (2026.09)", "[기재정정]반기보고서 (2026.06)"
+    ),
+    "results_date_notice": (
+        "results_announcement_date_notice",
+        ("결산실적공시예고",),  # "결산실적공시예고(안내공시)" — a date, not results
+    ),
+    "securities_issuance_report": (
+        "securities_issuance_results_report",
+        ("증권발행실적보고서",),  # how an offering was placed — not earnings
+    ),
+    "debt_securities_registration": (
+        "debt_securities_registration",
+        ("증권신고서(채무증권)",),  # incl. "[발행조건확정]증권신고서(채무증권)"
+    ),
+    "bonus_issue": (
+        "bonus_issue_decision",
+        ("무상증자결정",),  # "주요사항보고서(무상증자결정)"
+    ),
+}
+
+#: Category -> report-name substrings that VETO it even when one of its
+#: keywords matched. Needed where a keyword is a substring of an
+#: unrelated statutory title: 실적 ("results") occurs inside
+#: 결산실적공시예고 (a results-DATE notice) and 증권발행실적보고서 (a
+#: securities-ISSUANCE report), and 증권신고서 occurs inside the debt
+#: registration's own title. Each veto is a document name, never a
+#: topic word.
+CATEGORY_TITLE_EXCLUSIONS: dict[str, tuple[str, ...]] = {
+    "earnings": ("결산실적공시예고", "증권발행실적보고서"),
+    "financing": ("증권신고서(채무증권)",),
+    "bonus_issue": ("유무상증자",),
 }
 
 # A [기재정정] prefix means this filing amends/corrects an earlier one —
@@ -131,6 +175,8 @@ def evaluate_report_name(report_nm: str) -> RuleEvaluation:
 
     matched: list[str] = []
     for category, (rule_name, keywords) in KOREAN_KEYWORD_LEXICON.items():
+        if any(veto in report_nm for veto in CATEGORY_TITLE_EXCLUSIONS.get(category, ())):
+            continue
         for kw in keywords:
             if kw in report_nm:
                 matched.append(f"{category}:{rule_name}:{kw}")

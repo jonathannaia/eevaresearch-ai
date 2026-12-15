@@ -109,6 +109,12 @@ _DART_CATEGORY_TITLES: dict[str, str] = {
     "ownership_change": "Major Shareholder Change",
     "risk_disclosure": "Risk or Incident Disclosure",
     "market_rumor_response": "Rumor Inquiry or Response",
+    # v2 lexicon (2026-12-15) — each the statutory document's own name.
+    "interim_report": "Quarterly or Semi-Annual Report",
+    "results_date_notice": "Results Announcement Date Notice",
+    "securities_issuance_report": "Securities Issuance Results Report",
+    "debt_securities_registration": "Debt Securities Registration Statement",
+    "bonus_issue": "Bonus Issue Decision",
 }
 _EDINET_CATEGORY_TITLES: dict[str, str] = {
     "annual_securities_report": "Annual Securities Report",

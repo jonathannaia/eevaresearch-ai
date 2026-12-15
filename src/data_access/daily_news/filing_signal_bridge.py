@@ -34,13 +34,18 @@ from datetime import datetime, timezone
 from src.data_access.daily_news.dart_filing_candidate_adapter import map_dart_filing_to_candidate
 from src.data_access.daily_news.edgar_filing_candidate_adapter import map_edgar_filing_to_candidate
 from src.data_access.daily_news.edinet_filing_candidate_adapter import map_edinet_filing_to_candidate
+from src.config.tracked_companies import get_tracked_companies_for_source
 from src.data_access.daily_news.filing_signal_tiers import (
     AMENDMENT_CARD_LABEL,
     CATEGORY_CARD_LABELS,
+    DART_SUBSIDIARY_MARKERS,
+    SUBSIDIARY_CARD_LABEL,
     is_amendment_category,
+    is_dart_subsidiary_filing,
     tier_for_amendment,
     tier_for_filing_category,
     tier_for_structured_facts,
+    tier_for_subsidiary_filing,
 )
 from src.data_access.daily_news import dart_structured_fields, filing_event_headline
 from src.data_access.edgar import edgar_rules
@@ -483,7 +488,13 @@ def build_filing_signal_story(
     # so where the filing states the size, the size decides. None from
     # here leaves the document-type table in charge, which is every
     # EDGAR and EDINET filing and most Korean ones.
-    tier = tier_for_structured_facts(facts, change)
+    #
+    # Except for a parent's report of a subsidiary's event, which is
+    # Early whatever its figures say — it relays an event one level
+    # down, and the subsidiary's own filing, when the subsidiary is
+    # tracked, is the primary source.
+    subsidiary_copy = filing.source_name == _DART_SOURCE and is_dart_subsidiary_filing(filing.report_nm)
+    tier = tier_for_subsidiary_filing(category) if subsidiary_copy else tier_for_structured_facts(facts, change)
     if tier is None:
         if is_amendment_category(category) or _DART_AMENDMENT_MARKER in (filing.report_nm or ""):
             tier = tier_for_amendment(category, filing.report_nm or "")
@@ -495,7 +506,7 @@ def build_filing_signal_story(
         return None
 
     reasons = [f"filing_event:{category}"]
-    label = card_label_for(category)
+    label = SUBSIDIARY_CARD_LABEL if subsidiary_copy else card_label_for(category)
     if label is not None:
         reasons.append(f"filing_label:{label}")
     if matched_rules:
@@ -541,6 +552,154 @@ def build_filing_signal_story(
     )
 
 
+# --- A parent's copy of a tracked subsidiary's own filing --------------
+# A Korean holding company re-files its subsidiaries' major events under
+# its own name: LS Corp. filed "단일판매ㆍ공급계약체결(자회사의 주요경영
+# 사항)" for each of LS ELECTRIC's supply contracts, the same day, with
+# the same figures, while LS ELECTRIC filed its own. When the subsidiary
+# is tracked, the parent's copy is the same event twice, and only the
+# subsidiary's — the primary source — is published.
+#
+# EVIDENCE, NOT GUESSWORK. The parent's copy names the subsidiary in its
+# own text ("자회사인 엘에스일렉트릭 주식회사 의 주요경영사항신고"), and a
+# copy is dropped only when ALL of these hold for some other filing in
+# the same batch: a different issuer; not itself a subsidiary copy; the
+# same report name once the subsidiary marker, (자율공시) and spacing are
+# removed; filed within SUBSIDIARY_COPY_MAX_DAYS; and either the named
+# subsidiary is that issuer (its DART Korean name or its registry name)
+# or the two documents print the same exact figure of a million or more.
+# The figure test is there for names DART spells two ways: SKC names
+# ISC as "(주)아이에스시", while DART's own name for ISC is "ISC".
+#
+# HELD, NOT GUESSED. A copy that cannot be decided yet is not published
+# this tick: its own document has not been read (so the subsidiary is
+# unnamed), or a same-titled filing exists whose document has not been
+# read either and no name matched. The projection re-runs every tick, so
+# a held copy is decided once the documents arrive.
+#
+# WAITED FOR, NOT RACED. A copy that names a tracked subsidiary whose own
+# filing is not in the batch yet is held too, for up to
+# SUBSIDIARY_COPY_MAX_DAYS after it was filed: the two issuers are
+# scanned separately, and a copy published one tick before the
+# subsidiary's filing arrives would stay published (stories are only
+# ever inserted). If the subsidiary's own filing has not arrived by
+# then, the copy is published at Early. A copy whose subsidiary is not
+# tracked, or that matches nothing, is published at Early at once.
+SUBSIDIARY_COPY_MAX_DAYS = 3
+
+#: Why a parent's copy was not projected.
+SUBSIDIARY_COPY_DUPLICATE = "duplicate of a tracked subsidiary's own filing"
+SUBSIDIARY_COPY_HELD = "subsidiary copy held until its documents are read"
+
+_SUBSIDIARY_NAME_RE = re.compile(
+    "(?:\uc790\ud68c\uc0ac|\uc885\uc18d\ud68c\uc0ac)\uc778\\s*(.+?)\\s*\uc758\\s*\uc8fc\uc694\uacbd\uc601\uc0ac\ud56d"
+)  # (자회사|종속회사)인 <name> 의 주요경영사항
+_LEGAL_FORM_TOKENS = ("\uc8fc\uc2dd\ud68c\uc0ac", "(\uc8fc)", "\u321c")  # 주식회사, (주), ㈜
+_ENGLISH_LEGAL_TOKENS = frozenset({"CO", "LTD", "INC", "CORP", "CORPORATION", "COMPANY", "LIMITED"})
+_SELF_DISCLOSURE = "(\uc790\uc728\uacf5\uc2dc)"  # (자율공시)
+_FIGURE_RE = re.compile(r"\d{1,3}(?:,\d{3}){2,}")
+
+
+def _within_days(a: FilingEvent, b: FilingEvent, days: int) -> bool:
+    """False when either date is unreadable: no date, no match."""
+    gap = _days_between(a.filed_at or a.rcept_dt, b.filed_at or b.rcept_dt)
+    return gap is not None and gap <= days
+
+
+def _base_report_name(report_nm: str) -> str:
+    compact = "".join((report_nm or "").split())
+    for marker in DART_SUBSIDIARY_MARKERS + (_SELF_DISCLOSURE,):
+        compact = compact.replace(marker, "")
+    return compact
+
+
+def _name_key(name: str) -> str:
+    text = name or ""
+    for token in _LEGAL_FORM_TOKENS:
+        text = text.replace(token, " ")
+    words = re.findall(r"[0-9A-Za-z\uac00-\ud7a3]+", text.upper())
+    return "".join(w for w in words if w not in _ENGLISH_LEGAL_TOKENS)
+
+
+def named_subsidiary(excerpt: str | None) -> str | None:
+    """The subsidiary a parent's copy names, as filed, or None."""
+    match = _SUBSIDIARY_NAME_RE.search(" ".join((excerpt or "").split()))
+    return match.group(1).strip() if match else None
+
+
+def _tracked_name_keys() -> dict[str, frozenset[str]]:
+    """KRX code -> the name keys a parent may call that issuer by: its
+    DART Korean name and its registry name. Never a romanisation."""
+    keys: dict[str, frozenset[str]] = {}
+    for company in get_tracked_companies_for_source(_DART_SOURCE, active_only=False):
+        names = {_name_key(company.name), _name_key(company.native_name)} - {""}
+        keys[company.krx_code] = frozenset(names)
+    return keys
+
+
+def subsidiary_copy_decisions(
+    filings: tuple[FilingEvent, ...] | list[FilingEvent],
+    excerpts_by_story_id: dict[str, str | None],
+    *,
+    now: str,
+) -> dict[str, str]:
+    """story id -> SUBSIDIARY_COPY_DUPLICATE or SUBSIDIARY_COPY_HELD,
+    for each parent's copy that must not be projected this time. Every
+    filing not named here is projected as usual. Pure: `now` is passed
+    in, and the registry is read, never written."""
+    dart = [f for f in filings if f.source_name == _DART_SOURCE]
+    copies = [f for f in dart if is_dart_subsidiary_filing(f.report_nm)]
+    if not copies:
+        return {}
+    originals = [f for f in dart if not is_dart_subsidiary_filing(f.report_nm)]
+    name_keys = _tracked_name_keys()
+    decisions: dict[str, str] = {}
+    for copy in copies:
+        copy_id = story_id_for(copy)
+        excerpt = excerpts_by_story_id.get(copy_id)
+        same_event = [
+            f for f in originals
+            if f.stock_code != copy.stock_code
+            and f.stock_code in name_keys
+            and _base_report_name(f.report_nm) == _base_report_name(copy.report_nm)
+            and _within_days(f, copy, SUBSIDIARY_COPY_MAX_DAYS)
+        ]
+        if not excerpt:
+            if same_event:
+                decisions[copy_id] = SUBSIDIARY_COPY_HELD
+            # Nothing tracked filed this event: the copy cannot be a
+            # duplicate, whatever subsidiary it names.
+            continue
+        named = _name_key(named_subsidiary(excerpt) or "")
+        copy_figures = set(_FIGURE_RE.findall(excerpt))
+        undecided = False
+        named_tracked = {
+            code for code, keys in name_keys.items() if named and named in keys and code != copy.stock_code
+        }
+        if named_tracked and not any(f.stock_code in named_tracked for f in same_event):
+            gap = _days_between(copy.filed_at or copy.rcept_dt, now)
+            # An unreadable date waits no longer: it is published, at
+            # Early, rather than held forever.
+            if gap is not None and gap <= SUBSIDIARY_COPY_MAX_DAYS:
+                decisions[copy_id] = SUBSIDIARY_COPY_HELD
+                continue
+        for original in same_event:
+            if named and named in name_keys.get(original.stock_code, frozenset()):
+                decisions[copy_id] = SUBSIDIARY_COPY_DUPLICATE
+                break
+            original_excerpt = excerpts_by_story_id.get(story_id_for(original))
+            if not original_excerpt:
+                undecided = True
+                continue
+            if copy_figures & set(_FIGURE_RE.findall(original_excerpt)):
+                decisions[copy_id] = SUBSIDIARY_COPY_DUPLICATE
+                break
+        else:
+            if undecided:
+                decisions[copy_id] = SUBSIDIARY_COPY_HELD
+    return decisions
+
+
 def project_filing_signals(
     filings_with_rules: tuple[tuple[FilingEvent, tuple[str, ...]], ...],
     *,
@@ -573,9 +732,14 @@ def project_filing_signals(
     third party's account of it, and showing both is the point."""
     seen_ids: set[str] = set()
     stories: list[EditorialStory] = []
+    withheld = subsidiary_copy_decisions(
+        [filing for filing, _rules in filings_with_rules],
+        {sid: doc.excerpt for sid, doc in (documents_by_story_id or {}).items()},
+        now=retrieved_at,
+    )
     for filing, matched_rules in filings_with_rules:
         story_id = story_id_for(filing)
-        if story_id in seen_ids:
+        if story_id in seen_ids or story_id in withheld:
             continue
         document = (documents_by_story_id or {}).get(story_id, _NO_DOCUMENT)
         story = build_filing_signal_story(

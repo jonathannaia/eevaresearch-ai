@@ -62,6 +62,11 @@ _SOURCE_NAME = "OpenDART / DART"
 _INCLUDED_CATEGORIES: frozenset[str] = frozenset({
     "earnings", "guidance", "capex_or_facility_investment", "supply_or_sales_contract",
     "equity_or_jv_investment", "financing", "risk_disclosure",
+    # v2 lexicon (2026-12-15): document types split out of `earnings`
+    # and `financing`, all of which those two admitted before the split.
+    # Tiered in filing_signal_tiers.FILING_CATEGORY_TIERS.
+    "interim_report", "results_date_notice", "securities_issuance_report",
+    "debt_securities_registration", "bonus_issue",
 })
 
 
