@@ -298,8 +298,12 @@ def test_every_new_feed_url_is_on_one_of_its_own_domains(source_id):
 #
 # The first five items each feed would have published on 2026-12-15
 # (35 in all), after the "(PDF: ...)" strip, with the tier and first
-# reason each now gets. Before this change 28 of the 35 were Background,
-# 24 of them only because the headline did not name the issuer. Tiered
+# reason each now gets. Before the first tiering change 28 of the 35
+# were Background, 24 of them only because the headline did not name
+# the issuer. The follow-up (2026-12-16) moved six: an internal merger
+# down to Background; a headquarters reorganization down to Early; a
+# major-shareholder change, expected extraordinary gains and two
+# acquisition updates up to Early. Tiered
 # on the headline alone here; for these items the excerpt, where the
 # feed has one, changes nothing (checked against the live run).
 
@@ -308,8 +312,8 @@ HIGH, EARLY, BACKGROUND = (
 )
 _LIVE_35 = (
     ('softbank-group-ir-rss', 'Earnings Results Briefing for Q2 FY2026（Consolidated Financial Report）', HIGH, 'timely_disclosure:results'),
-    ('softbank-group-ir-rss', 'Update on Acquisition of ABB Ltd’s Robotics Business', BACKGROUND, 'off_taxonomy_no_anchor'),
-    ('softbank-group-ir-rss', '(Update of Disclosed Matters) Change to Completion Timing for the Acquisition of Shares of Consolidated Subsidiary LINE MAN CORPORATION PTE. LTD.', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('softbank-group-ir-rss', 'Update on Acquisition of ABB Ltd’s Robotics Business', EARLY, 'timely_disclosure:acquisition_update'),
+    ('softbank-group-ir-rss', '(Update of Disclosed Matters) Change to Completion Timing for the Acquisition of Shares of Consolidated Subsidiary LINE MAN CORPORATION PTE. LTD.', EARLY, 'timely_disclosure:acquisition_update'),
     ('softbank-group-ir-rss', 'Dividend Payout (Interim Dividend)', EARLY, 'timely_disclosure:dividend_payout'),
     ('softbank-group-ir-rss', 'Completion of Early Redemption of EUR-denominated Senior Notes Issued in 2021', EARLY, 'timely_disclosure:early_redemption'),
     ('shin-etsu-ir-rss', 'Notice Concerning Results of Acquisition of Own Shares Through Off-Auction Own Share Repurchase Trading System (ToSTNeT-3)', BACKGROUND, 'timely_disclosure_routine:own_share_status_report'),
@@ -321,15 +325,15 @@ _LIVE_35 = (
     ('mitsubishi-electric-ir-rss', 'Mitsubishi Electric to Repurchase Company Shares and Cancel Treasury Shares', EARLY, 'timely_disclosure:own_share_repurchase'),
     ('mitsubishi-electric-ir-rss', 'Mitsubishi Electric Announces Consolidated Financial Results for  the First Quarter of Fiscal 2027', HIGH, 'formal_earnings_materials:financial results'),
     ('mitsubishi-electric-ir-rss', 'Mitsubishi Electric to Dispose of Treasury Stock in Connection with Extension of BIP Trust and Introduction of ESOP Trust', BACKGROUND, 'off_taxonomy_no_anchor'),
-    ('mitsubishi-electric-ir-rss', 'Mitsubishi Electric Expects Extraordinary Gains from Partial Return  of Retirement Benefit Trust Assets', BACKGROUND, 'off_taxonomy_no_anchor'),
-    ('towa-ir-rss', 'Notice Regarding Change in Major Shareholder and Largest Shareholder', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('mitsubishi-electric-ir-rss', 'Mitsubishi Electric Expects Extraordinary Gains from Partial Return  of Retirement Benefit Trust Assets', EARLY, 'timely_disclosure:extraordinary_gain_or_loss'),
+    ('towa-ir-rss', 'Notice Regarding Change in Major Shareholder and Largest Shareholder', EARLY, 'timely_disclosure:major_shareholder_change'),
     ('towa-ir-rss', 'Financial Results for the Second Quarter of FY2026', HIGH, 'formal_earnings_materials:financial results'),
     ('towa-ir-rss', 'Notice Regarding Revisions to Earnings Forecast and Dividend Forecast for the Fiscal Year Ending March 31, 2027', HIGH, 'timely_disclosure:forecast_revision'),
     ('towa-ir-rss', 'Business Results for the Second Quarter of FY2026', BACKGROUND, 'off_taxonomy_no_anchor'),
     ('towa-ir-rss', 'Notice Regarding Completion of Payment for Issuance of New Shares as Restricted Stock Compensation', BACKGROUND, 'off_taxonomy_no_anchor'),
     ('nabtesco-ir-rss', 'Notice Regarding the Completion of the Cancellation of Treasury Shares', BACKGROUND, 'timely_disclosure_routine:own_share_status_report'),
     ('nabtesco-ir-rss', 'Notice regarding the Resignation of an Audit & Supervisory Board Member', BACKGROUND, 'off_taxonomy_no_anchor'),
-    ('nabtesco-ir-rss', 'Notice of Reorganization of Headquarters', HIGH, 'timely_disclosure:merger_or_reorganization'),
+    ('nabtesco-ir-rss', 'Notice of Reorganization of Headquarters', EARLY, 'timely_disclosure:organizational_change'),
     ('nabtesco-ir-rss', 'Announcement of Changes in Representative Directors and Board of Directors and Audit & Supervisory Board Members', HIGH, 'timely_disclosure:representative_director_change'),
     ('nabtesco-ir-rss', 'New Management Structure and Changes in Officers', HIGH, 'timely_disclosure:representative_director_change'),
     ('yaskawa-ir-rss', 'Scheduled Date for FY26 3Q Results Announcement', BACKGROUND, 'timely_disclosure_routine:results_date_notice'),
@@ -340,7 +344,7 @@ _LIVE_35 = (
     ('murata-ir-rss', 'Notice regarding Status of Acquisition of Treasury Shares', BACKGROUND, 'timely_disclosure_routine:own_share_status_report'),
     ('murata-ir-rss', 'Murata Manufacturing Co., Ltd Announces Makes Adjustment to the Projected Finance Results for the Full Year Ending March 31, 2027', HIGH, 'timely_disclosure:forecast_revision'),
     ('murata-ir-rss', '[Financial Results] Second Quarter of FY2026', HIGH, 'formal_earnings_materials:financial results'),
-    ('murata-ir-rss', 'Announcement Concerning Absorption-type Merger with a Wholly Owned Subsidiary and Closure of its Business Site', HIGH, 'timely_disclosure:merger_or_reorganization'),
+    ('murata-ir-rss', 'Announcement Concerning Absorption-type Merger with a Wholly Owned Subsidiary and Closure of its Business Site', BACKGROUND, 'timely_disclosure_routine:internal_merger'),
     ('murata-ir-rss', 'Notice regarding Status of Acquisition of Treasury Shares', BACKGROUND, 'timely_disclosure_routine:own_share_status_report'),
 )
 
@@ -363,7 +367,7 @@ def test_the_35_live_items_get_their_reviewed_tiers():
 
 def test_live_35_tier_counts():
     counts = {t: sum(1 for *_, tier, _ in _LIVE_35 if tier == t) for t in (HIGH, EARLY, BACKGROUND)}
-    assert counts == {HIGH: 13, EARLY: 5, BACKGROUND: 17}
+    assert counts == {HIGH: 11, EARLY: 10, BACKGROUND: 14}
     assert not any(reason == "issuer_not_named" for *_, reason in _LIVE_35)
 
 
@@ -393,6 +397,43 @@ def test_issuer_not_named_is_skipped_only_for_an_issuer_bound_source():
 def test_timely_disclosure_edges(headline, expected):
     tier, reasons = _tier("nabtesco-ir-rss", headline)
     assert (tier, reasons[0]) == expected
+
+
+@pytest.mark.parametrize("headline, expected", [
+    # A merger inside the group is Background; with an outside company,
+    # High.
+    ("Announcement Concerning Absorption-type Merger with a Wholly Owned Subsidiary and Closure of its Business Site",
+     (BACKGROUND, "timely_disclosure_routine:internal_merger")),
+    ("Notice Concerning Merger of Wholly-Owned Subsidiaries", (BACKGROUND, "timely_disclosure_routine:internal_merger")),
+    ("Notice Regarding Absorption-type Merger with Example Industries Co., Ltd.", (HIGH, "timely_disclosure:merger_or_split")),
+    ("Notice Regarding Conclusion of Share Exchange Agreement", (HIGH, "timely_disclosure:merger_or_split")),
+    # Reorganizations and organizational changes are Early, not High.
+    ("Notice of Reorganization of Headquarters", (EARLY, "timely_disclosure:organizational_change")),
+    ("Notice of Organizational Changes", (EARLY, "timely_disclosure:organizational_change")),
+    ("Notice Regarding Change in Major Shareholder and Largest Shareholder", (EARLY, "timely_disclosure:major_shareholder_change")),
+    ("Notice Regarding Recording of Extraordinary Losses", (EARLY, "timely_disclosure:extraordinary_gain_or_loss")),
+    ("Update on Acquisition of ABB Ltd’s Robotics Business", (EARLY, "timely_disclosure:acquisition_update")),
+    # A combined title that also announces a High event stays High.
+    ("Notice Regarding Recording of Extraordinary Losses and Revisions to Earnings Forecast",
+     (HIGH, "timely_disclosure:forecast_revision")),
+    ("Notice Regarding Change in Major Shareholder Following Completion of Tender Offer and Absorption-type Merger",
+     (HIGH, "timely_disclosure:merger_or_split")),
+    ("Example Corp Announces Financial Results and Extraordinary Gains", (HIGH, "formal_earnings_materials:financial results")),
+])
+def test_follow_up_tiering(headline, expected):
+    tier, reasons = _tier("nabtesco-ir-rss", headline)
+    assert (tier, reasons[0]) == expected
+
+
+def test_early_caps_hold_even_with_a_number_in_the_excerpt():
+    # A cap is evaluated before the gates, so a quantified excerpt cannot
+    # lift an acquisition update to High.
+    tier, reasons = classify_issuer_story(
+        "Update on Acquisition of ABB Ltd’s Robotics Business",
+        "SoftBank Group Corp. expects to complete its $5.4 billion investment in ABB Robotics, 15% later than planned.",
+        SourceClass.OFFICIAL_COMPANY, issuer_names=issuer_name_forms("SoftBank Group Corp."), source_is_issuer_bound=True,
+    )
+    assert (tier, reasons) == (EARLY, ("timely_disclosure:acquisition_update",))
 
 
 def test_routine_reports_stay_background_even_with_a_number_in_the_excerpt():
