@@ -5437,3 +5437,93 @@ dividend whose document has not been fetched yet. The backtest counts
 filings tiered without a document and says so in the report. Whether
 live should hold a dividend back until its document arrives is a
 separate decision, not made here.
+
+## DART tiering: cut the High noise the backtest found (2026-12-15)
+
+The 90-day backtest of the 44 Korea-expansion issuers (`scripts/
+backtest_dart_tiers.py`, PR 157) put 121 filings at High: 70 of them
+`earnings`, most of which were routine documents riding on the keyword 실적
+or on a periodic-report name. Every change below reads the filing's own
+report name (or, for rule 6, its own field table). No new keyword guesses
+beyond these names. Same rules for every DART issuer; EDGAR and EDINET are
+untouched (a test pins their tiers).
+
+### Rules
+
+| Report name (as DART titles it) | Before | Now |
+|---|---|---|
+| 분기보고서 / 반기보고서 | earnings, High | `interim_report`, Early |
+| 사업보고서 | earnings, High | unchanged |
+| 결산실적공시예고(안내공시) | earnings, High | `results_date_notice`, Background |
+| 증권발행실적보고서 | earnings (on 실적), High | `securities_issuance_report`, Background |
+| 증권신고서(채무증권), incl. [발행조건확정] | financing, High | `debt_securities_registration`, Early |
+| 주요사항보고서(무상증자결정) | financing, High | `bonus_issue`, Early |
+| …(자회사의 주요경영사항) / …(종속회사의주요경영사항) | the event's tier | Early, labelled "Subsidiary"; dropped when it duplicates a tracked subsidiary's own filing |
+
+Lexicon `v2-2026-12`. The new categories are their own lexicon entries, and
+`CATEGORY_TITLE_EXCLUSIONS` stops the old ones double-matching:
+`earnings` no longer fires on 결산실적공시예고 or 증권발행실적보고서,
+`financing` not on 증권신고서(채무증권), and `bonus_issue` not on 유무상증자
+(a rights-plus-bonus issue raises money, so it stays `financing`).
+증권신고서(지분증권) stays `financing`, High.
+
+An amendment that does not change terms is Early **at most**, never above the
+document it amends: an amended results-date notice stays Background. No
+EDGAR or EDINET category is Background, so this changes nothing there.
+
+### Subsidiary copies
+
+LS Corp. re-filed each of LS ELECTRIC's three supply contracts the same day
+with identical amounts; SKC re-filed ISC's acquisition. A copy is dropped only
+on evidence: another filing in the batch from a different, tracked issuer,
+with the same report name once the marker, (자율공시) and spacing are removed,
+filed within 3 days, and either the subsidiary the copy names ("자회사인
+엘에스일렉트릭 주식회사 의 주요경영사항신고") is that issuer by its DART
+Korean name or registry name, or both documents print the same exact figure
+of ₩1m or more. The figure test exists because SKC writes ISC as
+"(주)아이에스시" while DART's own name for ISC is "ISC". No romanisation.
+
+Copies that cannot be decided are held, not guessed: a copy whose document is
+unread while a same-titled filing exists, or whose same-titled filings are
+unread. A copy that names a tracked subsidiary whose own filing has not
+arrived is held for up to 3 days. The issuers are scanned separately, and
+stories are insert-only, so a copy published one tick early would stay
+published. After 3 days it is published at Early. A copy about an untracked
+subsidiary (LS전선, 인터플렉스) is published at Early at once.
+
+Rejected: matching the subsidiary by romanising its Korean name, and
+dropping every copy outright (an untracked subsidiary's event is still news
+about the tracked parent).
+
+### The KOSDAQ supply-contract form
+
+Eleven single sales/supply contracts (UniTest, Techwing, TES, Exicon, NEXTIN)
+reached High with no amount or counterparty. They are not the KOSPI form the
+parser knew: no "계약금액(원)" (the signature it detected), the total is
+"계약금액 총액(원)" (confirmed plus conditional), and the labels are "최근
+매출액", "매출액 대비", "계약상대방", "판매ㆍ공급계약 내용". The
+counterparty block also prints the COUNTERPARTY's own revenue under the same
+"최근 매출액" label, which a naive reading would put next to a ₩8.6bn
+contract as Samsung Electronics' ₩333.6tn. So the KOSDAQ form gets its own
+signature and label set, and the counterparty value is cut at its first
+sub-field (" - 최근 매출액", " - 주요사업", " - 회사와의 관계"). Every field
+sits inside the 600-character excerpt. They stay High, now with amount,
+counterparty and % of revenue in the headline.
+
+Two display fixes found on the same filings. A counterparty printed with a
+legal form ("삼성전자 주식회사", "(주)", "㈜") now matches the registry's
+native_name, and only those markers are removed. A Latin-script name keeps
+its own brackets: "Micron … Private Limited(SEZ Unit)" was shown as "SEZ
+Unit"; the bracketed-English rule now applies only to Korean names.
+
+### Expected effect, and what it does not do
+
+On the same backtest window: earnings 70 → 19, financing 5 → 0, equity 8 → 4,
+supply 30 → 27, capex 7 and risk 1 unchanged: about **58 High** (the target
+was 55–65). The backtest now applies the same subsidiary check as the live
+projection and reports dropped and held copies as not-published reasons.
+
+Stories already stored keep the tier they were published with:
+`upsert_new_stories` is insert-only, and this change writes nothing to
+production. Existing DART issuers get the new rules on every filing projected
+from now on.

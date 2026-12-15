@@ -63,6 +63,24 @@ FILING_CATEGORY_TIERS: dict[str, NewsMaterialityTier] = {
     "capex_or_facility_investment": NewsMaterialityTier.HIGH_SIGNAL,
     "financing": NewsMaterialityTier.HIGH_SIGNAL,
     "risk_disclosure": NewsMaterialityTier.HIGH_SIGNAL,
+    # v2 lexicon (2026-12-15). The 90-day backtest of the 44
+    # Korea-expansion issuers put 121 filings at High; 51 of them were
+    # these four document types riding on `earnings` and `financing`.
+    # A quarterly or semi-annual report is routine and expected; the
+    # annual 사업보고서 stays High under `earnings`.
+    "interim_report": NewsMaterialityTier.WATCHLIST,
+    # A notice of WHEN results will be announced. The results
+    # themselves (잠정실적) are a separate filing and stay High.
+    "results_date_notice": NewsMaterialityTier.BACKGROUND,
+    # How an offering was placed, after the fact; the offering itself
+    # was decided, and tiered, earlier.
+    "securities_issuance_report": NewsMaterialityTier.BACKGROUND,
+    # Debt raising is routine for an industrial issuer; an EQUITY
+    # registration (증권신고서(지분증권)) stays High under `financing`.
+    "debt_securities_registration": NewsMaterialityTier.WATCHLIST,
+    # A bonus issue moves no money. 유무상증자 (with a rights issue)
+    # stays `financing`.
+    "bonus_issue": NewsMaterialityTier.WATCHLIST,
 
     # --- EDINET (edinet_rules.DEFAULT_CODE_CATEGORY_MAP), tiers as
     #     approved 2026-11-24 after the triplet verification pass.
@@ -87,6 +105,49 @@ _AMENDMENT_TIER = NewsMaterialityTier.WATCHLIST
 #: name with this, and the base title that follows is the original
 #: document's.
 DART_AMENDMENT_MARKER = "[기재정정]"
+
+#: A parent company's filing about a subsidiary's own event. DART
+#: suffixes the report name with one of these (spacing varies between
+#: filers: "(자회사의 주요경영사항)", "(종속회사의주요경영사항)"), so
+#: they are compared with whitespace removed.
+DART_SUBSIDIARY_MARKERS: tuple[str, ...] = (
+    "(자회사의주요경영사항)",
+    "(종속회사의주요경영사항)",
+)
+SUBSIDIARY_CARD_LABEL = "Subsidiary"
+_SUBSIDIARY_TIER = NewsMaterialityTier.WATCHLIST
+
+#: Lowest first. Used only to say "never above": an amendment or a
+#: subsidiary copy is Early at most, and no higher than the document
+#: type it is a copy or correction of.
+_TIER_RANK: dict[NewsMaterialityTier, int] = {
+    NewsMaterialityTier.BACKGROUND: 0,
+    NewsMaterialityTier.WATCHLIST: 1,
+    NewsMaterialityTier.HIGH_SIGNAL: 2,
+}
+
+
+def _at_most(tier: NewsMaterialityTier, ceiling: NewsMaterialityTier | None) -> NewsMaterialityTier:
+    if ceiling is None or _TIER_RANK[tier] <= _TIER_RANK[ceiling]:
+        return tier
+    return ceiling
+
+
+def is_dart_subsidiary_filing(report_nm: str) -> bool:
+    """True for a parent's report of a subsidiary's event, read from
+    the report name DART itself assigns."""
+    compact = "".join((report_nm or "").split())
+    return any(marker in compact for marker in DART_SUBSIDIARY_MARKERS)
+
+
+def tier_for_subsidiary_filing(category: str) -> NewsMaterialityTier:
+    """Early, whatever the event: the parent is relaying something that
+    happened one level down, and when the subsidiary is itself tracked
+    its own filing is the primary source (see the bridge's duplicate
+    check). Never above the event's own document-type tier, so a
+    subsidiary's results-date notice stays Background."""
+    return _at_most(_SUBSIDIARY_TIER, FILING_CATEGORY_TIERS.get(base_category_of(category)))
+
 
 #: A card label, not a tier input. "IPO" is shown because an IPO
 #: registration reads oddly next to ordinary offerings otherwise.
@@ -171,9 +232,12 @@ def amendment_changes_material_terms(title: str, *, previous_title: str | None =
 def tier_for_amendment(category: str, title: str, *, previous_title: str | None = None) -> NewsMaterialityTier:
     """Watchlist, unless the title shows a change to amounts, prices or
     key terms — in which case the base document's own tier applies."""
-    if not amendment_changes_material_terms(title, previous_title=previous_title):
-        return _AMENDMENT_TIER
     base_tier = FILING_CATEGORY_TIERS.get(base_category_of(category))
+    if not amendment_changes_material_terms(title, previous_title=previous_title):
+        # Never above the document it amends: an amended results-date
+        # notice is Background like the notice. No EDGAR or EDINET base
+        # category is Background, so this changes nothing there.
+        return _at_most(_AMENDMENT_TIER, base_tier)
     return base_tier or _AMENDMENT_TIER
 
 

@@ -122,12 +122,62 @@ _TEMPLATES[TREASURY_DISPOSAL] = {
 #: reached a card — but a template this module cannot actually read
 #: should not be claimed in the first place.
 _TEMPLATE_SIGNATURES: tuple[tuple[str, str], ...] = (
+    (SUPPLY_CONTRACT, "\uacc4\uc57d\uae08\uc561 \ucd1d\uc561(\uc6d0)"),  # KOSDAQ form, below
     (SUPPLY_CONTRACT, "\uacc4\uc57d\uae08\uc561(\uc6d0)"),
     (FACILITY_INVESTMENT, "\ud22c\uc790\uae08\uc561(\uc6d0)"),
     (CASH_DIVIDEND, "\ubc30\ub2f9\uae08\ucd1d\uc561(\uc6d0)"),
     (TREASURY_ACQUISITION, "\ucde8\ub4dd\uc608\uc815\uae08\uc561(\uc6d0)"),
     (TREASURY_DISPOSAL, "\ucc98\ubd84\uc608\uc815\uae08\uc561(\uc6d0)"),
 )
+
+# ------------------------------------------------------------
+# The KOSDAQ supply-contract form
+# ------------------------------------------------------------
+#
+# KOSDAQ issuers file 단일판매ㆍ공급계약체결 on a different form from
+# the KOSPI one above, and the parser never recognised it: the 90-day
+# backtest of the Korea-expansion issuers had eleven such contracts
+# (UniTest, Techwing, TES, Exicon, NEXTIN) carded as the bare document
+# type. Observed live, every one of them:
+#
+#   1. 판매ㆍ공급계약 내용  HBM 검사장비 공급계약 체결
+#   2. 계약내역  조건부 계약여부 미해당  확정 계약금액 8,580,000,000
+#      조건부 계약금액 -  계약금액 총액(원) 8,580,000,000
+#      최근 매출액(원) 159,128,398,402  매출액 대비(%) 5.39
+#   3. 계약상대방  삼성전자 주식회사  - 최근 매출액(원) 333,605,938,000,000
+#      - 주요사업 …  - 회사와의 관계 -
+#
+# Three differences matter. It never prints 계약금액(원), so the KOSPI
+# signature cannot see it; the headline amount is 계약금액 총액, the
+# total of the confirmed and conditional parts; and the counterparty
+# block carries the COUNTERPARTY's revenue under the same 최근 매출액
+# label as the filer's own. That last one is why the counterparty value
+# is cut at its first sub-field: read naively, Samsung Electronics'
+# ₩333.6tn would sit next to a ₩8.6bn contract.
+_KOSDAQ_SUPPLY_CONTRACT_SIGNATURE = "\uacc4\uc57d\uae08\uc561 \ucd1d\uc561(\uc6d0)"  # 계약금액 총액(원)
+_KOSDAQ_SUPPLY_CONTRACT_LABELS: dict[str, tuple[str, ...]] = {
+    "detail": ("\ud310\ub9e4\u318d\uacf5\uae09\uacc4\uc57d \ub0b4\uc6a9", "\ud310\ub9e4\u00b7\uacf5\uae09\uacc4\uc57d \ub0b4\uc6a9"),  # 판매ㆍ공급계약 내용
+    "amount": ("\uacc4\uc57d\uae08\uc561 \ucd1d\uc561",),            # 계약금액 총액
+    "recent_revenue": ("\ucd5c\uadfc \ub9e4\ucd9c\uc561",),           # 최근 매출액 — the filer's, first
+    "ratio": ("\ub9e4\ucd9c\uc561 \ub300\ube44",),                     # 매출액 대비
+    "counterparty": ("\uacc4\uc57d\uc0c1\ub300\ubc29",),               # 계약상대방
+    "region": ("\ud310\ub9e4\u318d\uacf5\uae09\uc9c0\uc5ed", "\ud310\ub9e4\u00b7\uacf5\uae09\uc9c0\uc5ed"),  # 판매ㆍ공급지역
+    "start_date": ("\uc2dc\uc791\uc77c",),
+    "end_date": ("\uc885\ub8cc\uc77c",),
+}
+#: Where the counterparty's own sub-fields begin. Its value ends there.
+_KOSDAQ_COUNTERPARTY_STOPS: tuple[str, ...] = (
+    " - \ucd5c\uadfc \ub9e4\ucd9c\uc561",      #  - 최근 매출액
+    " - \uc8fc\uc694\uc0ac\uc5c5",              #  - 주요사업
+    " - \ud68c\uc0ac\uc640\uc758 \uad00\uacc4",  #  - 회사와의 관계
+)
+
+
+def _cut_at_first(value: str, stops: tuple[str, ...]) -> str:
+    cut = min((i for i in (value.find(stop) for stop in stops) if i >= 0), default=-1)
+    value = value[:cut] if cut >= 0 else value
+    return re.sub(r"\s+[-\u2013\u2014\uff0d]\s*$", "", " " + value).strip(" \t:\u00b7")
+
 
 #: Curated English for each template's two headline numbers. A hand
 #: translation of a fixed statutory label, written once — the same
@@ -332,11 +382,15 @@ def parse_structured_fields(excerpt: str | None) -> StructuredFilingFacts | None
         # template is always preferred where one exists.
         return parse_provisional_results(text)
 
-    positions = _label_positions(text, _TEMPLATES[template])
+    kosdaq_form = template == SUPPLY_CONTRACT and _KOSDAQ_SUPPLY_CONTRACT_SIGNATURE in text
+    labels = _KOSDAQ_SUPPLY_CONTRACT_LABELS if kosdaq_form else _TEMPLATES[template]
+    positions = _label_positions(text, labels)
     values: dict[str, str] = {}
     for index, (_, end, key) in enumerate(positions):
         next_start = positions[index + 1][0] if index + 1 < len(positions) else None
         values[key] = _value_after(text, end, next_start)
+    if kosdaq_form and "counterparty" in values:
+        values["counterparty"] = _cut_at_first(values["counterparty"], _KOSDAQ_COUNTERPARTY_STOPS)
 
     withheld = tuple(
         key for key in ("amount", "ratio", "counterparty", "detail")
@@ -392,13 +446,27 @@ def _tracked_english_name(native: str) -> str | None:
     matching on a romanisation this module invents — is the thing that
     must never happen, which is why this was written before there was
     anything for it to match."""
-    stripped = native.strip()
-    if not stripped:
+    key = _korean_legal_name_key(native)
+    if not key:
         return None
     for company in get_tracked_companies():
-        if company.native_name and company.native_name.strip() == stripped:
+        if company.native_name and _korean_legal_name_key(company.native_name) == key:
             return company.name
     return None
+
+
+#: The Korean legal-form markers a filing may print around a company's
+#: name: KOSDAQ supply contracts name Samsung Electronics as "삼성전자
+#: 주식회사" where the registry's native_name is "삼성전자". Removing
+#: these (and spaces) is the only normalisation — still no romanisation.
+_KOREAN_LEGAL_FORMS: tuple[str, ...] = ("\uc8fc\uc2dd\ud68c\uc0ac", "(\uc8fc)", "\u321c")  # 주식회사, (주), ㈜
+
+
+def _korean_legal_name_key(name: str) -> str:
+    key = name
+    for form in _KOREAN_LEGAL_FORMS:
+        key = key.replace(form, "")
+    return re.sub(r"\s+", "", key)
 
 
 @dataclass(frozen=True)
@@ -434,7 +502,11 @@ def counterparty_for_display(value: str | None) -> CounterpartyName | None:
     if tracked:
         return CounterpartyName(tracked, as_filed=False)
 
-    english = _ENGLISH_PARENTHETICAL_RE.search(raw)
+    # Case 2 is for a KOREAN name with its English in brackets. A name
+    # that is already Latin keeps its own brackets: "Micron
+    # Semiconductor Technology India Private Limited(SEZ Unit)" is a
+    # name with a qualifier, and showing just "SEZ Unit" would be wrong.
+    english = _ENGLISH_PARENTHETICAL_RE.search(raw) if _HANGUL_RE.search(raw) else None
     if english and _LATIN_RE.search(english.group(1)):
         return CounterpartyName(english.group(1).strip(), as_filed=False)
 
