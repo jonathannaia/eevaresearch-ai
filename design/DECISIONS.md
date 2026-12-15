@@ -5317,3 +5317,82 @@ run without `--ticker` is unchanged.
 The production write is a separate, operator-run step (it needs the
 production DSN). ASML and TSM stay unresolved until 20-F/6-K support is
 decided; nothing should report their absence as a fault.
+
+## Korea DART expansion — 44 issuers, and a short-alias guard (2026-12-15)
+
+44 KRX issuers added to `src/config/tracked_companies.py` as active
+OpenDART / DART entries (themes: 29 memory, 11 ai-buildout, 2 space, 1
+photonics, 1 humanoids; with the existing 12 DART issuers, 56 in total).
+
+### Codes checked before anything was written
+
+The codes were supplied from memory, so each was looked up in DART's own
+corp-code list (corpCode.xml via `DartClient.fetch_all_corp_codes()`,
+run by the operator on 2026-12-15, because OpenDART takes its key as a
+URL parameter and this session's proxy only injects headers). All 44
+exist, each maps to exactly one listed company, and each is the company
+intended. That output is pinned as `DART_BATCH` in
+`tests/test_tracked_companies_dart_expansion.py`.
+
+Simmtech: DART holds three entities — SIMMTECH Co., Ltd. (222800, the
+listed operating company), SIMMTECH HOLDINGS (036710, its listed holding
+company) and GLOBAL SIMMTECH (unlisted). The 2026-09-04 batch skipped
+Simmtech over exactly this split; 222800 is the one tracked.
+
+### Names
+
+- **Korean names** are DART's `corp_name`, copied from that output; none
+  typed or romanized. Five are Latin in DART itself (HPSP, GST, ISC, SKC,
+  LS) and stay that way.
+- **English names** are DART's `corp_eng_name`. In 15 cases DART runs
+  words together (`ZEUSCO.,LTD.`, `SatrecInitiativeCo.,Ltd.`,
+  `ISUPETASYS CO.,LTD`, …) or writes `CO.,LTD` with no space. Used
+  verbatim, those names would never match a news article (the registry
+  name is the news-matching alias), so spacing alone was restored. A
+  test pins that each name has exactly DART's letters in DART's order.
+
+### Short-alias guard
+
+The news alias is the registry name plus that name with its legal
+suffix stripped, matched case-insensitively. For several new issuers the
+stripped form is a common word, an unrelated acronym, an exchange, a tax
+or an event: ISC (the HPC conference), TSE (Tokyo exchange), LS, PSK
+(phase-shift keying), SKC, HPSP, ZEUS, TES, Park Systems ("state park
+systems"), KOREA CIRCUIT (the racing circuit), OE Solutions
+(original-equipment solutions). GST never produced a bare alias once its
+name was spaced ("Global Standard Technology").
+
+For those eleven, `company_aliases._FULLER_FORM_ONLY` replaces the bare
+form with a fuller one ("PSK Inc", "ISC Co", "LS Corp", "TES Co", …) and,
+where DART's Korean name is not itself the bare form or another word,
+matches that Korean name too (피에스케이, 테스, 티에스이, 파크시스템스,
+코리아써키트, 오이솔루션). Deliberately narrow: only issuers from this
+batch, and every other company's aliases are pinned unchanged by test.
+
+Known limits: a Korean name followed directly by a particle
+("피에스케이는") has no word boundary and does not match; news calling
+Advanced Process Systems "AP Systems" is not matched. Both are recall
+gaps, not false positives, and are left for a separate decision.
+
+### OpenDART budget
+
+OpenDART's guide documents error 020 as raised past 20,000 requests
+(per key; the window is not stated on the pages read, treated as daily).
+Per hourly tick the DART lane makes one disclosure-list call per issuer
+(30-day window, 100 per page, at most 5 pages) plus at most 5 document
+downloads and 2 automatic retries:
+
+| | per tick | per day | of 20,000 |
+|---|---|---|---|
+| 12 issuers (before) | ≤ 19 | ≤ 456 | 2.3% |
+| 56 issuers, 1 page each | ≤ 63 | ≤ 1,512 | 7.6% |
+| 56 issuers, 5-page cap | ≤ 287 | ≤ 6,888 | 34% |
+
+A test now fails if a future addition pushes the typical day past 10%
+or the capped day past 50% of the limit.
+
+### Not done here
+
+No production write: identifiers for the 44 are resolved by the
+operator after merge (`scripts/resolve_tracked_identifiers.py --source
+dart --ticker …`).

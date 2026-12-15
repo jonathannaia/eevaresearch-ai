@@ -25,6 +25,11 @@ company_aliases.build_company_alias_entries():
    capitalized "Amazon River" reference would still not be affected by
    this field at all, since bare "Amazon" is deliberately never added
    to the overlay — see company_aliases.py's own docstring).
+3. `native_aliases` — the DART Korean name, only for the few companies
+   whose bare English short form is withheld by company_aliases.
+   _FULLER_FORM_ONLY; empty for every other company. Same word
+   boundaries. A Korean name followed directly by a particle
+   (e.g. "피에스케이는") has no word boundary and does not match.
 
 Matching is checked against the item's title AND its raw description
 (when present) — both are real, source-provided text, never generated.
@@ -98,7 +103,8 @@ def match_companies(text: str) -> tuple[str, ...]:
     for entry in _company_alias_entries():
         mechanical_hit = any(_contains_phrase(text, alias) for alias in entry.aliases)
         brand_hit = any(_contains_phrase(text, alias, case_sensitive=True) for alias in entry.brand_aliases)
-        if mechanical_hit or brand_hit:
+        native_hit = any(_contains_phrase(text, alias) for alias in entry.native_aliases)
+        if mechanical_hit or brand_hit or native_hit:
             matched.append(entry.company_name)
     return tuple(matched)
 
@@ -123,6 +129,8 @@ def company_mention_spans(text: str, company_name: str) -> tuple[tuple[int, int]
         spans.extend((m.start(), m.end()) for m in _boundary_pattern(alias, case_sensitive=False).finditer(text))
     for alias in entry.brand_aliases:
         spans.extend((m.start(), m.end()) for m in _boundary_pattern(alias, case_sensitive=True).finditer(text))
+    for alias in entry.native_aliases:
+        spans.extend((m.start(), m.end()) for m in _boundary_pattern(alias, case_sensitive=False).finditer(text))
     return tuple(sorted(spans))
 
 
