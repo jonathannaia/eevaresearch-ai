@@ -332,3 +332,115 @@ def test_a_write_that_does_not_land_is_reported_as_incomplete(tmp_path, monkeypa
                    "--dart-api-key", "x"])
     assert code == 1, "a write that did not land must not report success"
     assert "WRITE INCOMPLETE" in capsys.readouterr().err
+
+
+# --- --ticker: resolve a named subset of the tracked list ---------------------
+
+
+class _Tracked:
+    def __init__(self, key): self.krx_code = key
+
+
+class _Cik:
+    def __init__(self, cik): self.cik, self.company_name, self.source, self.retrieved_at = cik, cik, "m", "t"
+
+
+def _edgar_harness(monkeypatch, *, tracked, resolver_returns, store):
+    """Wires main() to a fake tracked list, a fake EDGAR resolver and an
+    in-memory store. Returns (calls, written): the ticker lists the
+    resolver was asked for, and every (ticker, cik) upserted."""
+    import scripts.resolve_tracked_identifiers as R
+
+    calls: list[list[str]] = []
+    written: list[tuple[str, str]] = []
+
+    class _Repo:
+        conn = object()
+
+        def load_identifiers(self):
+            return dict(store)
+
+    def _fake_upsert(conn, source, ticker, record):
+        written.append((ticker, record.identifier))
+        store[ticker] = _Rec(record.identifier)
+
+    def _fake_resolve(client, tickers, cache_dir):
+        calls.append(list(tickers))
+        return CikResolutionResult(
+            resolved={t: _Cik(c) for t, c in resolver_returns.items()}, missing_tickers=(),
+        )
+
+    monkeypatch.setattr(R, "get_tracked_companies_for_source", lambda d: [_Tracked(k) for k in tracked])
+    monkeypatch.setattr(R.backend_factory, "get_identifier_repository", lambda s, d: _Repo())
+    monkeypatch.setattr(R, "sqlite_upsert_resolved_identifier", _fake_upsert)
+    monkeypatch.setattr(R.cik_resolver, "resolve_and_cache", _fake_resolve)
+    return calls, written
+
+
+def _edgar_argv(tmp_path, *extra):
+    return ["--source", "edgar", "--backend", "sqlite", "--sqlite-path", str(tmp_path / "s.db"),
+            "--edgar-user-agent", "Test test@example.com", *extra]
+
+
+def test_ticker_resolves_only_the_named_keys_in_tracked_order(tmp_path, monkeypatch):
+    """Case-insensitive on input, but the resolver is asked for the
+    registry's own spelling, in registry order, each key once."""
+    import scripts.resolve_tracked_identifiers as R
+
+    calls, _ = _edgar_harness(monkeypatch, tracked=["NVDA", "ASML", "FN"],
+                              resolver_returns={"FN": "0000000003", "NVDA": "0000000001"}, store={})
+    assert R.main(_edgar_argv(tmp_path, "--ticker", "fn", "--ticker", "NVDA", "--ticker", "FN", "--dry-run")) == 0
+    assert calls == [["NVDA", "FN"]]
+
+
+def test_an_untracked_ticker_stops_the_run_before_any_resolution(tmp_path, monkeypatch, capsys):
+    """--ticker narrows the tracked list; it can never widen it. A typo
+    or an issuer nobody added to the registry must not reach SEC."""
+    import scripts.resolve_tracked_identifiers as R
+
+    calls, written = _edgar_harness(monkeypatch, tracked=["NVDA", "FN"],
+                                    resolver_returns={}, store={})
+    assert R.main(_edgar_argv(tmp_path, "--ticker", "FN", "--ticker", "ZZZZ")) == 2
+    assert calls == [] and written == []
+    assert "ZZZZ" in capsys.readouterr().err
+
+
+def test_a_ticker_run_never_writes_a_key_it_was_not_given(tmp_path, monkeypatch, capsys):
+    """The resolver hands back its whole cache, so it can return keys
+    this run did not ask for. Those must not be written: leaving an
+    issuer alone means not touching its row, not merely not asking."""
+    import scripts.resolve_tracked_identifiers as R
+
+    store = {"ASML": _Rec("0000000002")}
+    _, written = _edgar_harness(
+        monkeypatch, tracked=["ASML", "FN"],
+        resolver_returns={"FN": "0000000003", "ASML": "0000000099"}, store=store,
+    )
+    assert R.main(_edgar_argv(tmp_path, "--ticker", "FN")) == 0
+    assert written == [("FN", "0000000003")]
+    assert store["ASML"].identifier == "0000000002"
+    out = capsys.readouterr().out
+    assert "scope: 1 of 2 tracked SEC EDGAR keys: FN" in out
+    assert "ASML" not in out.split("scope:")[1]
+
+
+def test_a_ticker_dry_run_plans_only_the_named_keys_and_writes_nothing(tmp_path, monkeypatch, capsys):
+    import scripts.resolve_tracked_identifiers as R
+
+    _, written = _edgar_harness(
+        monkeypatch, tracked=["ASML", "FN", "GEV"],
+        resolver_returns={"FN": "0000000003", "GEV": "0000000004", "ASML": "0000000002"}, store={},
+    )
+    assert R.main(_edgar_argv(tmp_path, "--ticker", "FN", "--ticker", "GEV", "--dry-run")) == 0
+    assert written == []
+    out = capsys.readouterr().out
+    assert "would add 2   would change 0" in out
+    assert "ADD     FN" in out and "ADD     GEV" in out and "ASML" not in out.split("scope:")[1]
+
+
+def test_without_ticker_the_whole_tracked_list_is_resolved(tmp_path, monkeypatch):
+    import scripts.resolve_tracked_identifiers as R
+
+    calls, _ = _edgar_harness(monkeypatch, tracked=["NVDA", "ASML", "FN"], resolver_returns={}, store={})
+    assert R.main(_edgar_argv(tmp_path, "--dry-run")) == 0
+    assert calls == [["NVDA", "ASML", "FN"]]
