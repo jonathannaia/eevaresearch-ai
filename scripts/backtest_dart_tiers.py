@@ -5,7 +5,7 @@ runs every filing through the same projection the live filing bridge
 uses, then reports what tier each filing would have been given. Nothing
 is resolved, stored or published.
 
-WHY. The 44 issuers added on 2026-12-15 (#156) have no
+WHY. The 44 issuers added on 2026-12-15 (PR 156) have no
 resolved_identifiers rows yet, so they are not scanned. Resolving them
 switches on hourly scanning and, with EDGE_FILING_SIGNALS_ENABLED, puts
 their filings in the Signals feed. This answers "how much High would
@@ -108,7 +108,7 @@ DEFAULT_PAUSE_SECONDS = 1.0
 DEFAULT_MAX_DOCUMENTS = 400
 DEFAULT_API_KEY_ENV = "EDGE_DART_API_KEY"
 
-#: The 44 issuers added by the Korea DART expansion (2026-12-15, #156),
+#: The 44 issuers added by the Korea DART expansion (2026-12-15, PR 156),
 #: in registry order. A test pins this against the registry.
 KOREA_EXPANSION_TICKERS: tuple[str, ...] = (
     "084370", "036930", "319660", "089030", "079370", "095610", "140860", "348210",
@@ -410,7 +410,7 @@ def main(argv: list[str] | None = None, *, client_factory=DartClient, sleep=time
     parser.add_argument("--days", type=int, default=DEFAULT_DAYS,
                         help=f"window length in days, 1-{MAX_LOOKBACK_DAYS} (default {DEFAULT_DAYS})")
     parser.add_argument("--ticker", action="append", default=None, metavar="KRX_CODE",
-                        help="a tracked DART issuer's KRX code; repeatable (default: the 44 added in #156)")
+                        help="a tracked DART issuer's KRX code; repeatable (default: the 44 added in PR 156)")
     parser.add_argument("--pause-seconds", type=float, default=DEFAULT_PAUSE_SECONDS,
                         help=f"wait before every DART request (default {DEFAULT_PAUSE_SECONDS})")
     parser.add_argument("--max-documents", type=int, default=DEFAULT_MAX_DOCUMENTS,
