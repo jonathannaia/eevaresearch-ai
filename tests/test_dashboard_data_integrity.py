@@ -130,10 +130,12 @@ def test_theme_health_shows_real_published_theme_with_evidence_and_company_count
     at.run()
     assert not at.exception
     all_text = _main_text(at)
-    assert "Research theses" in all_text
+    # UI redesign item 5: the "Research theses" list became the mockup's
+    # "Active thesis" card — the most recently updated published thesis,
+    # with its real evidence-direction counts.
+    assert "Active thesis" in all_text
     assert theme.title in all_text
-    assert "2" in all_text  # 2 evidence items
-    assert "companies" in all_text  # 2 distinct companies -> plural
+    assert "supports" in all_text and "contradicts" in all_text
 
 
 def test_theme_health_never_shows_price_breadth_or_performance_wording(tmp_path, monkeypatch):
@@ -161,26 +163,18 @@ def _sign_in_as(monkeypatch, email: str = "tester@example.test") -> None:
 
 
 def test_theme_health_link_targets_the_specific_published_theme(tmp_path, monkeypatch):
-    """get_page("themes") only resolves to a real Page object when run
-    through app.py's real st.navigation entry point — an isolated
-    per-page AppTest harness never populates st.session_state["_pages"]
-    (same limitation documented elsewhere in this test suite), so this
-    one test runs through APP_PATH instead of DASHBOARD_HARNESS. Mandatory
-    Google sign-in gate (design/DECISIONS.md): app.py now stops at a
-    sign-in screen before st.navigation() for any unauthenticated visitor,
-    so reaching Dashboard's real content requires simulating an
-    authenticated user first."""
+    """UI redesign item 5: the Active thesis card links its title straight
+    to that thesis on the Theses page (theses?theme_id=...), as a plain
+    anchor inside the card's one HTML block."""
     settings = _settings(tmp_path)
-    _publish_theme(settings)
+    theme = _publish_theme(settings)
     _patch_dashboard_settings(monkeypatch, settings)
-    _sign_in_as(monkeypatch)
 
-    at = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=15)
+    at = AppTest.from_file(str(DASHBOARD_HARNESS), default_timeout=15)
     at.run()
-    at.run()  # second run: dashboard becomes the default page
     assert not at.exception
-    explore_links = [pl for pl in at.main.get("page_link") if pl.label == "Open thesis →"]
-    assert len(explore_links) == 1
+    html = " ".join(m.value for m in at.main.get("markdown"))
+    assert f'href="theses?theme_id={theme.id}"' in html
 
 
 def test_dashboard_has_exactly_one_small_secondary_feedback_link(tmp_path, monkeypatch):

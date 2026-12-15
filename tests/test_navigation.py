@@ -55,6 +55,9 @@ _ALL_REGISTERED_KEYS = ["root", "home"] + [k for k, _ in PRIMARY_NAV + SYSTEM_NA
     # hidden-but-reachable pattern, gated inside the page by
     # settings.verified_updates_page_enabled (default off).
     "verified_updates",
+    # UI redesign items 3 and 4 — the Company and Theme detail pages,
+    # hidden from the rail and reached from company/theme cells.
+    "company", "theme",
     # Agent Review (Agent Observability and Shadow Mode release) — same
     # hidden-but-reachable pattern, gated inside the page by both
     # settings.agent_review_page_enabled (default off) and is_admin().

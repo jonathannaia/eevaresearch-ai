@@ -44,6 +44,7 @@ from src.ui.pages import (
     admin_users,
     agent_review,
     companies,
+    company,
     company_discovery_admin,
     coverage,
     daily_news,
@@ -59,6 +60,7 @@ from src.ui.pages import (
     signals,
     theme_index,
     theme_workspace,
+    theme,
     themes_research,
     verified_updates,
 )
@@ -269,6 +271,19 @@ def _build_pages() -> dict[str, st.Page]:
     # feature-flag or is_admin() guard of its own: any signed-in user is
     # allowed, per the open-beta access model this file already
     # implements above.
+    # Company and Theme detail pages (UI redesign items 3 and 4). Hidden
+    # from the rail — they are reached from a company or theme cell in
+    # the Feed, Today, the Companies index or the Themes index — and
+    # rendered under their index's nav key so the rail keeps
+    # "Companies"/"Themes" selected while one is open.
+    pages["company"] = st.Page(
+        with_chrome(company.render, "companies"),
+        title="Company", url_path="company", visibility="hidden",
+    )
+    pages["theme"] = st.Page(
+        with_chrome(theme.render, "theme_index"),
+        title="Theme", url_path="theme", visibility="hidden",
+    )
     pages["feedback"] = st.Page(
         with_chrome(feedback.render, "feedback"),
         title="Feedback", url_path="feedback", visibility="hidden",

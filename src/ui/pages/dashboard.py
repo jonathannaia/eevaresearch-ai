@@ -1,75 +1,82 @@
-"""Dashboard — answers one question: "what should I investigate now?"
-(UX-refinement pass, design/DECISIONS.md; redesign v2 layout).
+"""Today — "what matters today" (UI redesign item 5,
+design/ui-redesign/main-dashboard.html). Route key "dashboard".
 
-Reader-facing data-integrity pass (design/DECISIONS.md): every module on
-this page renders only from a real, live, source-backed data source, or
-does not render at all. Nothing is invented to fill a slot. The exact
-real data source powering each module:
+Reader-facing data-integrity pass (design/DECISIONS.md): every block on
+this page renders only from a real, source-backed read, or says plainly
+that it is unavailable. Nothing is invented to fill a slot. Each block
+and where it comes from:
 
-  - Greeting / date: the signed-in Google account's own `name` claim
-    (st.user — the same claim feedback.py already reads) and
-    today_local() in the app's one display timezone (Eastern).
-  - Summary tiles: High Signals = src.ui.pages.daily_news.high_signal_
-    count() — the exact items the Signals page lists; Theme items =
-    the same 14-day rollup Theme Activity renders, totalled across every
-    theme; Active theses = backend_factory.get_theme_repository().
-    list_published_themes() with real evidence/company counts; Filings
-    refreshed = the worker's durable ProviderScanStatus via the sidebar's
-    own _latest_filings_refresh_label(), omitted when unavailable.
-  - Latest signals: daily_news.build_signals_feed() ("All companies",
-    High Signal tier only) — never a separate selection.
-  - Theme activity: src/ui/components/recent_theme_activity.py (the two
-    real repositories, re-aggregated by theme_slug; NOT_MATERIAL filings
-    excluded via src.logic.filing_visibility).
-  - Research theses: the published-only ThemeRepositoryProtocol — the
-    exact read path src/ui/pages/themes_research.py uses, so an internal
-    or candidate Theme can never appear here; real evidence-direction
-    and distinct-company counts only, never a price/breadth statistic.
-  - Regional Brief: backend_factory.get_filing_event_repository() per
-    jurisdiction, NOT_MATERIAL filings excluded; an explicit "not
-    connected yet" state for China.
-  - Recently Updated / Radar Signals / Policy Developments: unchanged
-    modules (see their own docstrings), kept below the fold.
+  - Header: today_local() in the app's display timezone (Eastern), and
+    the Radar worker's last completed scan via the sidebar's own
+    _latest_filings_refresh_label(), omitted when unavailable.
+  - High-signal list: daily_news.build_signals_feed() ("All companies",
+    High Signal tier) — the exact items the Feed lists as High, filings
+    included, newest first. This closes the redesign README's finding
+    that "Latest signals" showed news only.
+  - Themes: how many High and Early Feed items each theme tag carries
+    over the Feed's own 7-day window; each theme links to its page.
+  - Active thesis: the most recently updated published research thesis
+    through the published-only ThemeRepositoryProtocol (the exact read
+    path the Theses page uses) and its real evidence-direction counts.
+  - Coverage health: measured scan coverage per lane
+    (src/ui/components/coverage_health.py) — healthy over tracked;
+    "unavailable" rather than a guess when it cannot be read.
 
-The Dashboard never surfaces a suppressed / NOT_MATERIAL filing.
+Company names follow the redesign's rule — the English name (or its
+ticker) first, from the registry — which closes the README's finding
+that theme activity led with Korean names.
+
+Below that, under "More from tracked coverage", the sections the
+previous Dashboard carried that the mockup has no slot for — Recent
+theme activity, Regional Brief, Recently Updated, Radar Signals and
+Policy Developments — render unchanged, from the same shared per-source
+reads as before (_load_source_reads / _load_daily_news_snapshot), each
+still governed by its own module's docstring. They were kept rather
+than dropped because removing reader-facing features is a product
+decision, not a layout one. The previous greeting, summary tiles,
+"Latest signals" and "Research theses" list are replaced by the header,
+the high-signal list and the Active thesis card above.
+
+The page never surfaces a suppressed / NOT_MATERIAL filing: it reads
+only what build_signals_feed() already admitted.
 """
 from __future__ import annotations
 
 import html
-from dataclasses import dataclass
 from collections import Counter
+from urllib.parse import quote
 
 import streamlit as st
 
 from src.config.settings import get_settings
 from src.data_access import backend_factory
-from src.data_access.container import get_repositories
-from src.logic.formatting import fmt_datetime_local, fmt_long_date, fmt_time_local, today_local
-from src.logic.unread import is_unread
+from src.logic.formatting import today_local
+from src.logic.theme_taxonomy import known_theme_slugs, theme_display_name
+from src.models.daily_news_models import NewsMaterialityTier
 from src.ui import render_timing
+from src.ui.components import coverage_health
+from src.ui.components.empty_state import empty_state
+from src.ui.components.feed_rows import build_entry, entries_for_buckets, headline_list_html, theme_href
+from src.ui.ui import _latest_filings_refresh_label, get_page
+from dataclasses import dataclass
+
+from src.data_access.container import get_repositories
+from src.logic.unread import is_unread
 from src.ui.components.cards import priority_signal_row
 from src.ui.components.policy_developments import render_policy_developments
-from src.ui.components.primitives import (
-    EVIDENCE_DIRECTIONS,
-    chip_html,
-    esc,
-    evidence_bar_html,
-    eyebrow_html,
-    summary_tile,
-    theme_dot_html,
-)
 from src.ui.components.recent_theme_activity import MAX_ROWS as THEME_ACTIVITY_MAX_ROWS
 from src.ui.components.recent_theme_activity import load_theme_activity_rows, render_recent_theme_activity
 from src.ui.components.recently_updated import render_recently_updated
 from src.ui.components.regional_brief import render_regional_brief
 from src.ui.components.section import section_header
-from src.ui.ui import LAST_SEEN_KEY, READ_IDS_KEY, _latest_filings_refresh_label, get_page
+from src.ui.ui import LAST_SEEN_KEY, READ_IDS_KEY
 
 PRIORITY_SIGNAL_COUNT = 3
 
-_MAX_THEME_HEALTH_CARDS = 5
-_LATEST_SIGNALS_COUNT = 5
-_SUBTITLE = "What moved across tracked coverage."
+_PAGE_TITLE = "What matters today"
+_HIGH_SIGNAL_LIMIT = 6
+_EVIDENCE_ORDER = ("Supports", "Mixed", "Contradicts", "Context")
+_BAR_CLASS = {"Supports": "er-bar-supports", "Mixed": "er-bar-mixed", "Contradicts": "er-bar-contradicts", "Context": "er-bar-context"}
 
 
 def _esc(value: object) -> str:
@@ -78,39 +85,72 @@ def _esc(value: object) -> str:
     return html.escape(str(value))
 
 
-def _enum_label(value: object) -> str:
-    return _esc(getattr(value, "value", value))
+def _eyebrow_text() -> str:
+    today = today_local()
+    parts = [today.strftime("%A"), f"{today:%b} {today.day}, {today.year}"]
+    refresh = _latest_filings_refresh_label()
+    if refresh:
+        parts.append(refresh.replace("Filings refreshed", "Updated"))
+    return " · ".join(parts)
 
 
-# --- header -----------------------------------------------------------------
-
-def _render_header() -> None:
-    logged_in = getattr(st.user, "is_logged_in", False)
-    name = (st.user.get("name") if logged_in else None) or ""
-    first_name = name.strip().split(" ")[0] if name.strip() else ""
-    greeting = f"Hello, {first_name}" if first_name else "Hello"
-
-    left, right = st.columns([3, 2], vertical_alignment="center")
+def _render_header(high_signal_total: int | None) -> None:
+    left, right = st.columns([4, 1], vertical_alignment="bottom")
     with left:
-        st.markdown(eyebrow_html(fmt_long_date(today_local())), unsafe_allow_html=True)
-        st.markdown(f'<div class="er-greeting">{_esc(greeting)}</div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="er-page-subtitle" style="margin-bottom:0;">{_esc(_SUBTITLE)}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="er-eyebrow-mono">{_esc(_eyebrow_text())}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="er-page-title">{_esc(_PAGE_TITLE)}</div>', unsafe_allow_html=True)
+        if high_signal_total is None:
+            subtitle = "High-signal events are temporarily unavailable."
+        else:
+            noun = "event" if high_signal_total == 1 else "events"
+            subtitle = f"{high_signal_total} high-signal {noun} across tracked coverage in the last 7 days"
+        st.markdown(f'<div class="er-page-subtitle" style="margin-bottom:0;">{_esc(subtitle)}</div>', unsafe_allow_html=True)
     with right:
-        # "View filings" (-> radar_inbox) is deliberately absent until UI
-        # redesign item 2 merges filings into the Feed. Filings left the
-        # nav in item 1, so a header button pointing at an off-nav page
-        # would be the only link to a destination the rail denies exists
-        # — the command palette's "Open Filings" action covers the gap
-        # instead. Item 2 restores a filings entry point here, pointing
-        # at the merged Feed rather than at radar_inbox.
-        signals_page = get_page("daily_news")
-        action_cols = st.columns([1, 1.2])
-        if signals_page is not None:
-            with action_cols[1], st.container(key="cta-primary-dashboard-review-high-signals"):
-                st.page_link(signals_page, label="Review high signals →", query_params={"tier": "high_signal"})
+        feed_page = get_page("daily_news")
+        if feed_page is not None:
+            with st.container(key="cta-tertiary-dashboard-open-feed"):
+                st.page_link(feed_page, label="Open full feed →")
 
 
-# --- summary tiles ----------------------------------------------------------
+def _render_high_signals(feed) -> None:
+    if feed is None:
+        empty_state("High-signal events are temporarily unavailable.")
+        return
+    entries = entries_for_buckets([(NewsMaterialityTier.HIGH_SIGNAL, feed.high_signal)])[:_HIGH_SIGNAL_LIMIT]
+    if not entries:
+        empty_state(
+            "No high-signal events in the last 7 days",
+            "Early and Background items are still in the Feed.",
+        )
+        return
+    st.markdown(headline_list_html(entries), unsafe_allow_html=True)
+
+
+def _theme_counts(feed) -> Counter:
+    counts: Counter = Counter()
+    if feed is None:
+        return counts
+    for tier, items in ((NewsMaterialityTier.HIGH_SIGNAL, feed.high_signal), (NewsMaterialityTier.WATCHLIST, feed.watchlist)):
+        for kind, item in items:
+            for slug in set(build_entry(kind, item, tier).themes):
+                counts[slug] += 1
+    return counts
+
+
+def _themes_card_html(feed) -> str:
+    counts = _theme_counts(feed)
+    slugs = sorted(known_theme_slugs(), key=lambda slug: (-counts.get(slug, 0), theme_display_name(slug)))
+    rows = "".join(
+        f'<div class="er-panel-row"><a href="{_esc(theme_href(slug))}" target="_self">{_esc(theme_display_name(slug))}</a>'
+        f'<span class="er-panel-value">{counts.get(slug, 0)}</span></div>'
+        for slug in slugs
+    )
+    return (
+        '<div class="er-panel"><div class="er-panel-head"><span class="er-panel-title">Themes</span>'
+        '<span class="er-panel-meta">High + Early · 7d</span></div>'
+        f"{rows}</div>"
+    )
+
 
 def _published_theme_stats(settings) -> tuple[list, dict[str, tuple[tuple, tuple]]]:
     """Published themes plus each one's real evidence/company-map, read
@@ -129,126 +169,50 @@ def _published_theme_stats(settings) -> tuple[list, dict[str, tuple[tuple, tuple
     return list(themes), details
 
 
-def _render_summary_tiles(settings, high_signal_total: int, theme_rows, themes, theme_details) -> None:
-    refresh_label = _latest_filings_refresh_label()
-    tiles: list[tuple] = []
-
-    tiles.append(("high-signals", "High signals · 7d", str(high_signal_total), "Flagged for review across tracked coverage", False))
-
-    theme_total = sum(r.count for r in theme_rows)
-    if theme_rows:
-        top = max(theme_rows, key=lambda r: r.count)
-        tiles.append(("theme-items", "Theme items · 14d", str(theme_total), f"{top.theme_name} accounts for {top.count}", False))
-    else:
-        tiles.append(("theme-items", "Theme items · 14d", "0", "No tracked activity in the last 14 days", False))
-
-    evidence_total = sum(len(theme_details.get(t.id, ((), ()))[0]) for t in themes)
-    companies = set()
-    for t in themes:
-        evidence, company_map = theme_details.get(t.id, ((), ()))
-        companies |= {item.company for item in evidence} | {entry.company_name for entry in company_map}
-    company_word = "company" if len(companies) == 1 else "companies"
-    tiles.append(("active-theses", "Active theses", str(len(themes)), f"{evidence_total} evidence items across {len(companies)} {company_word}" if themes else "No published research theses yet", False))
-
-    if refresh_label:
-        # "Filings refreshed HH:MM EDT" -> value "HH:MM", detail "EDT · latest completed scan"
-        parts = refresh_label.replace("Filings refreshed ", "").split(" ", 1)
-        tiles.append(("filings-refreshed", "Filings refreshed", parts[0], f"{parts[1] if len(parts) > 1 else ''} · latest completed scan".strip(" ·"), True))
-
-    cols = st.columns(len(tiles))
-    for col, (key, label, value, detail, live) in zip(cols, tiles):
-        with col:
-            summary_tile(key, label, value, detail, live_dot=live)
-
-
-# --- latest signals ---------------------------------------------------------
-
-def _signal_row_html(kind: str, item) -> str:
-    if kind == "issuer":
-        source = item.sources[0]
-        published_at, url = source.published_at, source.url
-        headline = item.original_title if item.translation_unavailable else item.headline
-        chips = chip_html(item.company_name, "theme") + '<span class="er-muted">Company news</span>'
-    else:
-        published_at, url = item.published_at, item.source_url
-        headline = item.headline
-        company_chips = "".join(chip_html(c, "theme") for c in item.matched_companies[:2])
-        theme_chips = "".join(
-            f'<span class="er-status-tag er-tag-theme">{theme_dot_html(t)}{_esc(t.replace("-", " ").title())}</span>'
-            for t in item.matched_themes[:1]
-        )
-        chips = company_chips + theme_chips + f'<span class="er-muted">Market news · {_esc(item.publisher)}</span>'
-    clock, zone = fmt_time_local(published_at) if published_at else ("", "")
-    link = f'<a class="er-feed-link" href="{_esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open source">↗</a>' if url else ""
+def _thesis_card_html(themes, theme_details) -> str:
+    head = '<div class="er-panel"><div class="er-panel-head"><span class="er-panel-title">Active thesis</span>'
+    if not themes:
+        return head + '</div><div class="er-panel-note">No published research thesis yet.</div></div>'
+    theme = max(themes, key=lambda t: t.updated_at or "")
+    evidence, _ = theme_details.get(theme.id, ((), ()))
+    counts = Counter(getattr(item.direction, "value", item.direction) for item in evidence)
+    total = sum(counts.get(label, 0) for label in _EVIDENCE_ORDER)
+    bar = "".join(
+        f'<span class="{_BAR_CLASS[label]}" style="width:{(100 * counts.get(label, 0) / total) if total else 0:.1f}%"></span>'
+        for label in _EVIDENCE_ORDER
+    )
+    count_line = " · ".join(f"{counts.get(label, 0)} {label.lower()}" for label in _EVIDENCE_ORDER)
+    category = _esc(getattr(theme.category, "value", theme.category) or "")
     return (
-        '<div class="er-feed-row">'
-        f'<div class="er-time-cell">{_esc(clock)}<span class="er-time-zone">{_esc(zone)}</span></div>'
-        f'<div><div class="er-feed-title">{_esc(headline)}</div><div class="er-feed-meta">{chips}</div></div>'
-        f"<div>{link}</div></div>"
+        head + f'<span class="er-panel-meta">{category}</span></div>'
+        f'<div class="er-thesis-title"><a href="theses?theme_id={_esc(quote(theme.id, safe=""))}" target="_self">{_esc(theme.title)}</a></div>'
+        f'<div class="er-thesis-bar">{bar}</div>'
+        f'<div class="er-thesis-counts">{_esc(count_line)}</div>'
+        + (f'<div class="er-panel-note">{len(themes) - 1} more on the Theses page.</div>' if len(themes) > 1 else "")
+        + "</div>"
     )
 
 
-def _render_latest_signals(feed) -> None:
-    signals_page = get_page("daily_news")
-    with st.container(key="card-latest-signals"):
-        head_cols = st.columns([3, 1.4], vertical_alignment="center")
-        with head_cols[0]:
-            st.markdown(
-                '<div class="er-split-head" style="margin:0;"><div class="er-section-label" style="margin:0;">Latest signals</div>'
-                f'{chip_html("High signal", "high-signal", dot=True)}</div>',
-                unsafe_allow_html=True,
-            )
-        with head_cols[1]:
-            if signals_page is not None:
-                with st.container(key="cta-tertiary-dashboard-latest-signals"):
-                    st.page_link(signals_page, label="View all signals →", query_params={"tier": "high_signal"})
-        items = list(feed.high_signal)[:_LATEST_SIGNALS_COUNT]
-        if not items:
-            st.markdown('<div class="er-muted">No High Signals in the past 7 days.</div>', unsafe_allow_html=True)
-            return
-        st.markdown("".join(_signal_row_html(kind, item) for kind, item in items), unsafe_allow_html=True)
+def _coverage_card_html(settings) -> str:
+    head = (
+        '<div class="er-panel"><div class="er-panel-head"><span class="er-panel-title">Coverage health</span>'
+        '<span class="er-panel-meta">Healthy / tracked</span></div>'
+    )
+    rows = coverage_health.load_rows(settings)
+    if not rows:
+        body = '<div class="er-panel-note">Measured scan coverage is not available right now. The Coverage page has the full picture.</div>'
+    else:
+        body = "".join(
+            f'<div class="er-panel-row"><span>{_esc(lane.label)}</span>'
+            f'<span class="er-panel-value {"er-panel-value-good" if lane.healthy == lane.tracked else "er-panel-value-warn"}">'
+            f"{lane.healthy} / {lane.tracked}</span></div>"
+            for lane in coverage_health.lane_health(rows, settings)
+        )
+    note = '<div class="er-panel-note">Gaps are shown, never hidden. Taiwan and China are not connected yet.</div>'
+    return head + body + note + "</div>"
 
 
-# --- research theses --------------------------------------------------------
-
-def _render_theme_health(settings, themes=None, theme_details=None) -> None:
-    """Real data only, via the published-only ThemeRepositoryProtocol
-    (see module docstring). Renders nothing — no header, no Themes link
-    — unless at least one real published Theme exists. Shows each
-    published Theme's own real evidence-direction counts and distinct-
-    company count; never a price/breadth/performance statistic."""
-    if themes is None or theme_details is None:
-        themes, theme_details = _published_theme_stats(settings)
-    if not themes:
-        return
-
-    section_header("Research theses")
-    themes_page = get_page("themes")
-    shown = themes[:_MAX_THEME_HEALTH_CARDS]
-    for theme in shown:
-        evidence, company_map = theme_details.get(theme.id, ((), ()))
-        distinct_companies = {item.company for item in evidence} | {entry.company_name for entry in company_map}
-        counts = Counter(getattr(item.direction, "value", item.direction) for item in evidence)
-        company_word = "company" if len(distinct_companies) == 1 else "companies"
-        with st.container(key=f"card-thesis-summary-{theme.id}"):
-            st.markdown(
-                f'<div>{chip_html(_enum_label(theme.category), "info")} {chip_html(_enum_label(theme.status), "neutral")}</div>'
-                f'<div class="er-serif-title" style="margin-top:0.55rem;">{_esc(theme.title)}</div>'
-                f'<div style="margin-top:0.7rem;">{evidence_bar_html({label: counts.get(label, 0) for label, _ in EVIDENCE_DIRECTIONS})}</div>'
-                f'<div class="er-muted" style="margin-top:0.5rem;">{len(evidence)} evidence items · {len(distinct_companies)} {company_word} · '
-                f"updated {_esc(fmt_datetime_local(theme.updated_at))}</div>",
-                unsafe_allow_html=True,
-            )
-            if themes_page is not None:
-                with st.container(key=f"cta-tertiary-health-{theme.id}"):
-                    st.page_link(themes_page, label="Open thesis →", query_params={"theme_id": theme.id})
-    remaining = len(themes) - len(shown)
-    if remaining > 0 and themes_page is not None:
-        with st.container(key="cta-tertiary-health-more"):
-            st.page_link(themes_page, label=f"+{remaining} more — view all in Themes →")
-
-
-# --- radar signals (unchanged module) ---------------------------------------
+# --- below the mockup: the existing sections, unchanged --------------------
 
 def _render_priority_signals(ctx) -> None:
     """Real signals only (ctx.signal_repository is backend_factory.
@@ -474,77 +438,50 @@ def _load_daily_news_snapshot(settings) -> DailyNewsSnapshot:
 def render() -> None:
     from src.ui.pages.daily_news import _ALL_COMPANIES_OPTION, build_signals_feed
 
-    ctx = get_repositories()
     settings = get_settings()
-
-    # Phase 2C stage timing (src/ui/render_timing.py). Instrumentation
-    # only: every stage() below wraps a call this function already made,
-    # in the order it already made it. No call was added, moved, or
-    # reordered to create an observable region, and the stages do not
-    # overlap, so their sum cannot double count.
-    #
-    # The two render_timing.data_load() blocks are deliberately NOT
-    # staged: they are already reported as data_load_ms, and staging them
-    # would make unaccounted_ms (ui_build_ms minus the staged sum)
-    # meaningless.
-    with render_timing.stage("dashboard.header"):
-        _render_header()
 
     try:
         with render_timing.data_load(), render_timing.step("data_load.signals_feed"):
             feed = build_signals_feed(settings, _ALL_COMPANIES_OPTION)
-    except Exception:  # noqa: BLE001 — a Signals-backend problem must never take down the dashboard
+    except Exception:  # noqa: BLE001 — a Signals-backend problem must never take down Today
         feed = None
-    high_signal_total = len(feed.high_signal) if feed is not None else 0
 
-    # One read per source for the whole page (see _load_source_reads).
-    # Declared as data loading so it is attributed to data_load_ms rather
-    # than silently inflating the ui_build_ms residual.
+    with render_timing.stage("dashboard.header"):
+        _render_header(len(feed.high_signal) if feed is not None else None)
+
+    with render_timing.stage("dashboard.latest_signals"):
+        _render_high_signals(feed)
+
+    with render_timing.stage("dashboard.published_theme_stats"):
+        themes, theme_details = _published_theme_stats(settings)
+
+    with render_timing.stage("dashboard.summary_cards"):
+        theme_col, thesis_col, coverage_col = st.columns(3, gap="medium")
+        with theme_col:
+            st.markdown(_themes_card_html(feed), unsafe_allow_html=True)
+        with thesis_col:
+            st.markdown(_thesis_card_html(themes, theme_details), unsafe_allow_html=True)
+        with coverage_col:
+            st.markdown(_coverage_card_html(settings), unsafe_allow_html=True)
+
+    # Below the mockup's content: the sections the previous Today carried,
+    # unchanged and in their previous order, under one plain heading. The
+    # mockup has no slot for them; whether they stay is a product call,
+    # not something a layout pass should decide by deleting them.
+    ctx = get_repositories()
     with render_timing.data_load():
-        # Its own five substeps are timed inside it, so it is
-        # deliberately NOT wrapped in a step() of its own — that would
-        # swallow them (step() attributes a nested step entirely to its
-        # enclosing one and contributes no separate key). Production
-        # measured this region at ~1,506ms with an 873ms spread, which
-        # one timer can report but cannot explain; the substeps separate
-        # repository construction from query time so the next decision
-        # rests on measurement rather than inference.
         source_reads = _load_source_reads(settings)
-        # One Daily News / editorial read for the whole page, in the same
-        # declared data-load boundary (see DailyNewsSnapshot). Its own
-        # three substeps are timed inside it, so it is deliberately NOT
-        # wrapped in a step() of its own — that would swallow them.
         daily_news_snapshot = _load_daily_news_snapshot(settings)
 
-    # Only the rows actually displayed: render_recent_theme_activity()
-    # slices to MAX_ROWS (4), so requesting 1000 built and discarded 996.
+    st.markdown('<div class="er-more-heading">More from tracked coverage</div>', unsafe_allow_html=True)
     with render_timing.stage("dashboard.theme_activity_rows"):
         theme_rows = load_theme_activity_rows(
             ctx, settings, max_rows=THEME_ACTIVITY_MAX_ROWS,
             preloaded_by_source=_regional_inputs(source_reads),
             preloaded_daily_news_stories=daily_news_snapshot.raw_stories,
         )
-    with render_timing.stage("dashboard.published_theme_stats"):
-        themes, theme_details = _published_theme_stats(settings)
-
-    with render_timing.stage("dashboard.summary_tiles"):
-        _render_summary_tiles(settings, high_signal_total, theme_rows, themes, theme_details)
-
-    main_col, side_col = st.columns([1.55, 1], gap="medium")
-    with main_col:
-        if feed is not None:
-            with render_timing.stage("dashboard.latest_signals"):
-                _render_latest_signals(feed)
-    with side_col:
-        with render_timing.stage("dashboard.recent_theme_activity"):
-            render_recent_theme_activity(ctx, settings, rows=theme_rows)
-        with render_timing.stage("dashboard.theme_health"):
-            _render_theme_health(settings, themes, theme_details)
-
-    # Per-region sub-stages (us/japan/korea/other) are NOT timed here:
-    # those regions live inside src/ui/components/regional_brief.py,
-    # which Phase 2C does not authorize changing. This measures the
-    # section as a whole; splitting it needs that file.
+    with render_timing.stage("dashboard.recent_theme_activity"):
+        render_recent_theme_activity(ctx, settings, rows=theme_rows)
     with render_timing.stage("dashboard.regional_brief.total"):
         _render_regional_brief(settings, _regional_inputs(source_reads))
     with render_timing.stage("dashboard.recently_updated"):
@@ -556,18 +493,11 @@ def render() -> None:
         )
     with render_timing.stage("dashboard.priority_signals"):
         _render_priority_signals(ctx)
-
-    # Federal Register Policy Monitor Pilot (design/DECISIONS.md) — a
-    # self-contained, source-specific pilot, deliberately not a Daily
-    # News expansion; live, read-time, in-memory Federal Register fetch.
     with render_timing.stage("dashboard.policy_developments"):
         render_policy_developments()
 
-    # Open-beta feedback (design/DECISIONS.md) — one small, secondary
-    # entry-point link to the hidden feedback page, placed last.
     with render_timing.stage("dashboard.footer"):
         feedback_page = get_page("feedback")
         if feedback_page is not None:
-            st.divider()
             with st.container(key="cta-tertiary-dashboard-feedback"):
                 st.page_link(feedback_page, label="Share feedback")

@@ -1384,7 +1384,7 @@ table.er-table .er-mono { font-size: 0.8rem; }
 }
 .er-tier-chip-high { background: var(--high-signal-bg); color: var(--high-signal-text); }
 .er-tier-chip-early { background: var(--early-bg); color: var(--early-text); }
-.er-tier-chip-background { background: var(--surface-chip); color: var(--text-label); }
+.er-tier-chip-background { background: var(--surface-chip); color: var(--text-muted); }
 .er-kind-chip { border: 1px solid var(--border-strong); color: var(--text-secondary); }
 
 /* Compact Feed table (feed_rows.feed_table_html). */
@@ -1530,13 +1530,13 @@ a.er-hl-headline:hover { color: var(--link-hover) !important; }
 .er-thesis-counts { font-size: 0.8rem; color: var(--text-muted); }
 
 /* Theme page: company list. */
-.er-theme-companies { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 var(--space-5); }
-.er-theme-company { display: flex; justify-content: space-between; gap: var(--space-2); padding: 0.45rem 0;
+.er-tp-companies { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 var(--space-5); }
+.er-tp-company { display: flex; justify-content: space-between; gap: var(--space-2); padding: 0.45rem 0;
     border-bottom: 1px solid var(--border-subtle); font-size: 0.88rem; }
-.er-theme-company a { color: var(--text) !important; text-decoration: none !important; overflow: hidden;
+.er-tp-company a { color: var(--text) !important; text-decoration: none !important; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; }
-.er-theme-company a:hover { color: var(--link-hover) !important; }
-.er-theme-company .er-panel-value { font-size: 0.75rem; }
+.er-tp-company a:hover { color: var(--link-hover) !important; }
+.er-tp-company .er-panel-value { font-size: 0.75rem; }
 /* Streamlit's markdown container colours every <a> as a link; rows,
    timelines and headline lists use links as plain text that happens to
    navigate, so they take the row's own colour back. */
@@ -1547,3 +1547,27 @@ a.er-hl-headline:hover { color: var(--link-hover) !important; }
 .er-hl a.er-hl-theme:hover, .er-panel a:hover { color: var(--link-hover) !important; }
 .er-panel a { color: var(--text) !important; }
 .er-row-related a, .er-tl .er-row-related a { color: var(--text-secondary) !important; text-decoration: underline !important; }
+/* Companies / Themes index rows link to their detail pages. */
+a.er-company-link, .er-theme-index-head a, .er-theme-companies a {
+    color: var(--text) !important; text-decoration: none !important;
+}
+a.er-company-link:hover, .er-theme-index-head a:hover, .er-theme-companies a:hover { color: var(--link-hover) !important; }
+/* Spacing between stacked side panels (each is its own markdown block,
+   so the adjacent-sibling rule above cannot reach them) and below the
+   Company header. */
+.er-panel { margin-bottom: var(--space-4); }
+.er-co-tags { margin-bottom: var(--space-5); }
+.er-tp-companies { grid-template-columns: 1fr; }
+.er-tp-all { margin-top: var(--space-3); }
+.er-tp-all > summary { cursor: pointer; font-size: 0.85rem; color: var(--text-muted); list-style: none; }
+.er-tp-all > summary::-webkit-details-marker { display: none; }
+.er-tp-all > summary::before { content: "▸ "; }
+.er-tp-all[open] > summary::before { content: "▾ "; }
+.er-tp-all > summary:hover { color: var(--text); }
+.er-hl { margin: var(--space-5) 0 var(--space-5) 0; }
+.er-more-heading {
+    margin: var(--space-7) 0 var(--space-2) 0; padding-top: var(--space-5); border-top: 1px solid var(--border);
+    font-family: var(--font-mono); font-size: var(--fs-label); letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--text-label);
+}
+.er-rta-native { font-size: 0.78rem; color: var(--text-label); margin-left: 0.25rem; }

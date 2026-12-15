@@ -145,7 +145,8 @@ def test_regional_brief_excludes_the_not_material_treasury_filing_but_keeps_the_
 def test_theme_activity_never_counts_or_surfaces_the_not_material_treasury_filing(tmp_path):
     _seed(tmp_path)
     items = recent_theme_activity._load_filing_items(_settings(tmp_path))
-    dart_items = [i for i in items if i.company_name == "원익IPS"]
+    # English name first since the redesign; the name as filed rides along.
+    dart_items = [i for i in items if "원익IPS" in (i.company_name, i.native_company_name)]
     assert len(dart_items) == 1 and dart_items[0].timestamp is not None
     assert all(_WONIK_IPS_TITLE not in (i.edinet_title or "") for i in dart_items)
 

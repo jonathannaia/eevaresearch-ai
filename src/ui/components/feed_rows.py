@@ -33,11 +33,13 @@ rather than a client-side switch; the session's sign-in survives it
 """
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 from datetime import date
 from urllib.parse import quote
 
-from src.config.issuer_registry import SEED_ISSUERS
+from src.config.issuer_registry import SEED_ISSUERS, source_name_for_seed_issuer
+from src.logic.daily_news_grouping import FeedSlot, group_feed_slots, published_at_of
 from src.logic.formatting import local_date
 from src.logic.theme_taxonomy import theme_display_name
 from src.models.daily_news_models import EditorialStory, NewsMaterialityTier, NewsStory
@@ -123,6 +125,18 @@ def region_for(issuer: Issuer | None) -> str | None:
     return _REGION_BY_JURISDICTION.get(issuer.country_or_jurisdiction or "")
 
 
+def display_ticker(issuer: Issuer) -> str:
+    """The public code a reader would recognise: EDINET's 5-character
+    securities code in its 4-digit public form (80350 -> 8035), exactly
+    as the Theses page shows it; every other venue's ticker as held."""
+    from src.logic import filing_display
+
+    code = issuer.primary_ticker or ""
+    if code and source_name_for_seed_issuer(issuer) == filing_display.EDINET_SOURCE_NAME:
+        code = filing_display.edinet_display_securities_code(code) or code
+    return code or issuer.legal_name
+
+
 def company_href(issuer: Issuer) -> str:
     return f"company?issuer={quote(issuer.issuer_id, safe='')}"
 
@@ -151,6 +165,9 @@ class FeedEntry:
     quote_language: str | None
     url: str
     related: tuple["FeedEntry", ...] = field(default=())
+    #: The bridge's own card label for a filing ("Amendment", "Financing"),
+    #: when it gave one. None for news and releases.
+    filing_label: str | None = None
 
     @property
     def region(self) -> str | None:
@@ -219,6 +236,7 @@ def build_entry(
         source_label = f"{item.publisher} · {label}" if label else item.publisher
         quote_label = f"Fact · verbatim from {item.publisher} filing"
     else:
+        label = None
         source_label = item.publisher
         quote_label = f"Excerpt · provided by {item.publisher}"
     return FeedEntry(
@@ -232,6 +250,7 @@ def build_entry(
         quote_text=item.excerpt or None, quote_language=None,
         url=item.source_url or "",
         related=related,
+        filing_label=label,
     )
 
 
@@ -248,6 +267,35 @@ def entries_from_slots(slots, tier_for) -> list[FeedEntry]:
             if item is not primary_item
         )
         entries.append(build_entry(primary_kind, primary_item, tier_for(primary_item), related=others))
+    return entries
+
+
+def _slot_time(slot: FeedSlot) -> str:
+    return max(published_at_of(kind, item) for kind, item in slot.members)
+
+
+def entries_for_buckets(buckets, *, historical_releases: bool = False) -> list[FeedEntry]:
+    """One newest-first list across tier buckets, each bucket being the
+    (kind, item) pairs build_signals_feed() already admitted at that
+    tier. Grouping happens inside each bucket — exactly where the Feed
+    has always grouped — so a grouped row can never pull in a member
+    from a tier that was not selected; the slots are then interleaved
+    by time. `historical_releases` marks issuer rows that came from the
+    per-company stale-feed fallback, as the Cards view's badge does."""
+    tier_by_id: dict[int, NewsMaterialityTier] = {}
+    slots: list[FeedSlot] = []
+    for tier, items in buckets:
+        for _, item in items:
+            tier_by_id[id(item)] = tier
+        slots.extend(group_feed_slots(tuple(items)))
+    slots.sort(key=_slot_time, reverse=True)
+    entries = entries_from_slots(slots, lambda item: tier_by_id[id(item)])
+    if historical_releases:
+        entries = [
+            dataclasses.replace(entry, source_label=f"{entry.source_label} · Historical")
+            if entry.kind == KIND_RELEASE else entry
+            for entry in entries
+        ]
     return entries
 
 
@@ -271,7 +319,7 @@ def tier_chip_html(tier: NewsMaterialityTier) -> str:
 
 def company_cell_html(entry: FeedEntry) -> str:
     if entry.issuer is not None:
-        label = entry.issuer.primary_ticker or entry.issuer.legal_name
+        label = display_ticker(entry.issuer)
         return (
             f'<a class="er-row-company" href="{esc(company_href(entry.issuer))}" target="_self" '
             f'title="{esc(entry.issuer.legal_name)}">{esc(label)}</a>'
@@ -392,7 +440,7 @@ def timeline_html(entries: list[FeedEntry], *, issuer_id: str | None = None) -> 
             label = "Open original filing" if entry.is_filing else "Open original source"
             link = f'<a class="er-tl-link" href="{esc(entry.url)}" target="_blank" rel="noopener noreferrer">{label} ↗</a>'
         quote = ""
-        if entry.quote_text and entry.kind != KIND_RELEASE:
+        if entry.quote_text and entry.kind == KIND_FILING:
             quote = f'<blockquote class="er-tl-quote">{cjk_html(entry.quote_text, entry.quote_language)}</blockquote>'
         items.append(
             f'<div class="er-tl-item er-tl-item-{css}"><span class="er-tl-dot"></span>'
@@ -408,14 +456,14 @@ def timeline_html(entries: list[FeedEntry], *, issuer_id: str | None = None) -> 
 def headline_list_html(entries: list[FeedEntry]) -> str:
     rows = []
     for entry in entries:
-        kind_text = entry.source_label if entry.kind == KIND_FILING else KIND_LABELS[entry.kind]
+        kind_text = KIND_LABELS[entry.kind] + (f" · {entry.filing_label}" if entry.filing_label else "")
         chips = tier_chip_html(entry.tier) + f'<span class="er-kind-chip">{esc(kind_text.upper())}</span>'
         if entry.themes:
             chips += f'<a class="er-hl-theme" href="{esc(theme_href(entry.themes[0]))}" target="_self">{esc(theme_display_name(entry.themes[0]))}</a>'
         if entry.issuer is not None:
             ticker = (
                 f'<a class="er-hl-ticker" href="{esc(company_href(entry.issuer))}" target="_self">'
-                f"{esc(entry.issuer.primary_ticker or entry.issuer.legal_name)}</a>"
+                f"{esc(display_ticker(entry.issuer))}</a>"
             )
         else:
             ticker = f'<span class="er-hl-ticker">{esc(entry.company_names[0] if entry.company_names else "")}</span>'

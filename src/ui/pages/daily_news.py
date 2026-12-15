@@ -122,7 +122,6 @@ story.
 """
 from __future__ import annotations
 
-import dataclasses
 import html
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -148,7 +147,7 @@ from src.ui.components.editorial_coverage import (
 )
 from src.ui.components.daily_news_status import render_ingestion_status
 from src.ui.components.empty_state import empty_state
-from src.ui.components.feed_rows import KIND_RELEASE, FeedEntry, build_entry, entries_from_slots, feed_table_html
+from src.ui.components.feed_rows import FeedEntry, build_entry, entries_for_buckets, feed_table_html
 from src.ui.components.primitives import chip_html, cjk_html, esc, page_header
 from src.ui.components.section import section_header
 
@@ -773,32 +772,6 @@ def _filtered_bucket(items, tier: NewsMaterialityTier, source: str, theme: str, 
     )
 
 
-def _slot_time(slot: FeedSlot) -> str:
-    return max(_item_published_at(kind, item) for kind, item in slot.members)
-
-
-def _compact_entries(buckets, issuer_items_are_historical: bool) -> list[FeedEntry]:
-    """One list across the selected tiers, newest first. Grouping still
-    happens inside each tier bucket — exactly where it always has — so a
-    grouped row can never pull in a member from a tier the reader did
-    not select; the grouped slots are then interleaved by time."""
-    tier_by_id: dict[int, NewsMaterialityTier] = {}
-    slots: list[FeedSlot] = []
-    for tier, items in buckets:
-        for _, item in items:
-            tier_by_id[id(item)] = tier
-        slots.extend(group_feed_slots(items))
-    slots.sort(key=_slot_time, reverse=True)
-    entries = entries_from_slots(slots, lambda item: tier_by_id[id(item)])
-    if issuer_items_are_historical:
-        entries = [
-            dataclasses.replace(entry, source_label=f"{entry.source_label} · Historical")
-            if entry.kind == KIND_RELEASE else entry
-            for entry in entries
-        ]
-    return entries
-
-
 def render() -> None:
     """The Feed (UI redesign item 2, design/ui-redesign/feed.html):
     filings and news in one list. Each lane still applies its own
@@ -900,7 +873,7 @@ def render() -> None:
         else:
             empty_state(_NO_ITEMS_EMPTY_STATE)
     elif active_view == _VIEW_COMPACT:
-        entries = _compact_entries(selected_buckets, issuer_items_are_historical)
+        entries = entries_for_buckets(selected_buckets, historical_releases=issuer_items_are_historical)
         note = _grouping_note(tuple(pair for _, items in selected_buckets for pair in items), entries)
         if note is not None:
             st.markdown(f'<div class="er-muted">{esc(note)}</div>', unsafe_allow_html=True)

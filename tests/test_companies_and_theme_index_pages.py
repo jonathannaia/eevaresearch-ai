@@ -16,6 +16,7 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
+from src.ui.components.feed_rows import company_href
 from src.config.issuer_registry import DISCOVERY_STUBS, SEED_ISSUERS
 from src.logic import theme_taxonomy
 from src.ui.pages import companies as companies_page
@@ -285,8 +286,10 @@ def test_a_native_name_can_never_wrap_away_from_its_own_company():
     html = _main_html(at)
     fanuc = next(i for i in SEED_ISSUERS if i.legal_name == "FANUC CORPORATION")
     assert fanuc.native_name, "fixture check: FANUC should carry a native name"
+    # The English name is a link to the Company page since UI redesign
+    # item 3; the native name must still sit inside the same span.
     assert (
-        f'<span class="er-theme-company">{fanuc.legal_name}'
+        f'<span class="er-theme-company"><a href="{company_href(fanuc)}" target="_self">{fanuc.legal_name}</a>'
         f'<span class="er-theme-company-native">' in html
     ), "the native name must be nested inside the company's own span"
 
