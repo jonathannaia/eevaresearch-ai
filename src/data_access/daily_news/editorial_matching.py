@@ -39,7 +39,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
-from src.data_access.daily_news.company_aliases import CompanyAliasEntry, build_company_alias_entries
+from src.data_access.daily_news.company_aliases import CompanyAliasEntry, alias_not_followed_by, build_company_alias_entries
 
 # Exact, approved compound phrases only — every entry here was
 # explicitly approved; do not add, remove, or broaden without a
@@ -86,7 +86,12 @@ def _boundary_pattern(phrase: str, case_sensitive: bool = False) -> re.Pattern[s
     only for a curated brand_aliases entry — see this module's own
     docstring for why."""
     flags = 0 if case_sensitive else re.IGNORECASE
-    return re.compile(r"\b" + re.escape(phrase) + r"\b", flags)
+    # A company alias with a known continuation that makes it name
+    # something else gets a negative lookahead for it (company_aliases.
+    # _ALIAS_NOT_FOLLOWED_BY). Every other phrase is unchanged.
+    excluded = alias_not_followed_by(phrase)
+    guard = r"(?!\s*(?:" + "|".join(re.escape(tail) for tail in excluded) + r"))" if excluded else ""
+    return re.compile(r"\b" + re.escape(phrase) + r"\b" + guard, flags)
 
 
 def _contains_phrase(text: str, phrase: str, case_sensitive: bool = False) -> bool:

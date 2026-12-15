@@ -33,7 +33,14 @@ def test_get_tracked_companies_for_source_filters_dart_only():
         "SFA Semicon Co., Ltd", "Hana Micron Inc.",
         # Tier 1 Cohort 1 batch (2026-09-15)
         "Hanmi Semiconductor Co., Ltd.", "HD Hyundai Electric Co., Ltd.",
-    } | _korea_expansion_names()
+    } | _korea_expansion_names() | _korea_batch_2_names()
+
+
+def _korea_batch_2_names() -> set[str]:
+    from tests.test_tracked_companies_dart_batch2 import DART_BATCH_2, SPACING_RESTORED, TYPO_CORRECTED
+
+    fixed = {code: name for code, (name, _typo) in TYPO_CORRECTED.items()}
+    return {fixed.get(code) or SPACING_RESTORED.get(code, eng) for code, _corp, _kor, eng, _theme in DART_BATCH_2}
 
 
 def _korea_expansion_names() -> set[str]:
@@ -274,7 +281,16 @@ def test_every_scanned_dart_issuer_carries_its_korean_name_as_filed():
         # Korea DART expansion (2026-12-15): 44 more, each DART's own
         # corp_name, pinned in tests/test_tracked_companies_dart_expansion.py.
         **_korea_expansion_native_names(),
+        # Korea DART batch 2 (2026-12-16): 30 more, pinned in
+        # tests/test_tracked_companies_dart_batch2.py.
+        **_korea_batch_2_native_names(),
     }
+
+
+def _korea_batch_2_native_names() -> dict[str, str]:
+    from tests.test_tracked_companies_dart_batch2 import DART_BATCH_2
+
+    return {code: kor for code, _corp, kor, _eng, _theme in DART_BATCH_2}
 
 
 def _korea_expansion_native_names() -> dict[str, str]:
@@ -340,7 +356,7 @@ def test_indi_aip_ceva_corp_code_not_hardcoded():
         assert by_ticker[ticker].corp_code is None
 
 
-def test_active_tracked_company_count_is_exactly_173():
+def test_active_tracked_company_count_is_exactly_203():
     # Was "exactly 32" before the Core Issuer Expansion batch
     # (2026-09-04), which added 30 net-new active issuers
     # (14 EDGAR + 8 DART + 8 EDINET; 32 + 30 = 62). The Filings Radar
@@ -354,8 +370,9 @@ def test_active_tracked_company_count_is_exactly_173():
     # 8 more SEC EDGAR issuers still (115 + 8 = 123). Japan Batch 1
     # (2026-09-24) then added 6 more EDINET issuers (123 + 6 = 129).
     # The Korea DART expansion (2026-12-15) added 44 DART issuers
-    # (129 + 44 = 173).
-    assert len(get_tracked_companies(active_only=True)) == 173
+    # (129 + 44 = 173), and Korea DART batch 2 (2026-12-16) added 30
+    # more (173 + 30 = 203).
+    assert len(get_tracked_companies(active_only=True)) == 203
 
 
 # The three mappings these two tests assert on, and nothing else. They
