@@ -33,7 +33,15 @@ def test_get_tracked_companies_for_source_filters_dart_only():
         "SFA Semicon Co., Ltd", "Hana Micron Inc.",
         # Tier 1 Cohort 1 batch (2026-09-15)
         "Hanmi Semiconductor Co., Ltd.", "HD Hyundai Electric Co., Ltd.",
-    }
+    } | _korea_expansion_names()
+
+
+def _korea_expansion_names() -> set[str]:
+    # Korea DART expansion (2026-12-15): the 44 names are pinned, with
+    # DART's own values, in tests/test_tracked_companies_dart_expansion.py.
+    from tests.test_tracked_companies_dart_expansion import DART_BATCH, SPACING_RESTORED
+
+    return {SPACING_RESTORED.get(code, eng) for code, _corp, _kor, eng, _theme in DART_BATCH}
 
 
 def test_get_tracked_companies_for_source_filters_edgar_only():
@@ -263,7 +271,16 @@ def test_every_scanned_dart_issuer_carries_its_korean_name_as_filed():
         # filing store held a name for them.
         "042700": "\ud55c\ubbf8\ubc18\ub3c4\uccb4",
         "267260": "HD\ud604\ub300\uc77c\ub809\ud2b8\ub9ad",
+        # Korea DART expansion (2026-12-15): 44 more, each DART's own
+        # corp_name, pinned in tests/test_tracked_companies_dart_expansion.py.
+        **_korea_expansion_native_names(),
     }
+
+
+def _korea_expansion_native_names() -> dict[str, str]:
+    from tests.test_tracked_companies_dart_expansion import DART_BATCH
+
+    return {code: kor for code, _corp, kor, _eng, _theme in DART_BATCH}
 
 
 def test_no_native_name_is_a_romanization_of_its_english_name():
@@ -323,7 +340,7 @@ def test_indi_aip_ceva_corp_code_not_hardcoded():
         assert by_ticker[ticker].corp_code is None
 
 
-def test_active_tracked_company_count_is_exactly_129():
+def test_active_tracked_company_count_is_exactly_173():
     # Was "exactly 32" before the Core Issuer Expansion batch
     # (2026-09-04), which added 30 net-new active issuers
     # (14 EDGAR + 8 DART + 8 EDINET; 32 + 30 = 62). The Filings Radar
@@ -336,7 +353,9 @@ def test_active_tracked_company_count_is_exactly_129():
     # 105 + 10 = 115), and the Tier 1 Cohort 2 batch (2026-09-16) added
     # 8 more SEC EDGAR issuers still (115 + 8 = 123). Japan Batch 1
     # (2026-09-24) then added 6 more EDINET issuers (123 + 6 = 129).
-    assert len(get_tracked_companies(active_only=True)) == 129
+    # The Korea DART expansion (2026-12-15) added 44 DART issuers
+    # (129 + 44 = 173).
+    assert len(get_tracked_companies(active_only=True)) == 173
 
 
 # The three mappings these two tests assert on, and nothing else. They
@@ -559,16 +578,18 @@ def test_core_expansion_batch_no_duplicate_identifiers_within_batch_or_against_e
     assert len(names) == len(set(names))
 
 
-def test_core_expansion_batch_no_simmtech_entry_was_added():
-    # Explicit guard: Simmtech was found to be a real parent/holding/
-    # subsidiary split across three distinct DART entities during
-    # verification and was deliberately excluded pending a separate
-    # decision — must never appear anywhere in the registry.
+def test_simmtech_only_the_listed_operating_company_is_tracked():
+    # Was "no Simmtech entry was added": the Core Issuer Expansion batch
+    # (2026-09-04) found Simmtech split across three DART entities
+    # (operating company, holding company, an unlisted subsidiary) and
+    # left it out pending a decision. The Korea DART expansion
+    # (2026-12-15) made that decision: track the listed operating
+    # company, SIMMTECH Co., Ltd. (222800), and nothing else. The holding
+    # company (036710) must still never appear.
     companies = get_tracked_companies(active_only=False)
-    simmtech_tickers = {"222800", "036710"}  # Simmtech Co., Ltd. / Simmtech Holdings Co., Ltd.
-    for c in companies:
-        assert "simmtech" not in c.name.lower()
-        assert c.krx_code not in simmtech_tickers
+    simmtech = [c for c in companies if "simmtech" in c.name.lower()]
+    assert [c.krx_code for c in simmtech] == ["222800"]
+    assert all(c.krx_code != "036710" for c in companies)
 
 
 # --- Filings Radar issuer-expansion batch 2 (2026-09-04) — 19 more new

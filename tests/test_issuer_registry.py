@@ -243,7 +243,10 @@ def test_seed_issuer_count_is_123_after_the_tier1_cohort2_batch():
     # added 5 more EDINET issuers (100 + 5 = 105), again after the Tier 1
     # Cohort 1 batch (2026-09-15) added 10 more (105 + 10 = 115), and
     # again after the Tier 1 Cohort 2 batch added 8 more (115 + 8 = 123).
-    assert len(SEED_ISSUERS) == 129
+    # Japan Batch 1 (2026-09-24) then added 6 EDINET issuers
+    # (123 + 6 = 129), and the Korea DART expansion (2026-12-15) added
+    # 44 DART issuers (129 + 44 = 173).
+    assert len(SEED_ISSUERS) == 173
 
 
 def test_indi_aip_ceva_appear_exactly_once_each_in_seed_issuers():
@@ -312,8 +315,8 @@ def test_tracked_company_and_seed_issuer_counts_are_unaffected_by_quanta():
     # added 8 more still (115 + 8 = 123) — see
     # test_quanta_is_now_also_a_real_tracked_company_via_the_core_expansion_batch
     # below for Quanta's own, now-changed status specifically.
-    assert len(get_tracked_companies(active_only=False)) == 129
-    assert len(SEED_ISSUERS) == 129
+    assert len(get_tracked_companies(active_only=False)) == 173
+    assert len(SEED_ISSUERS) == 173
 
 
 def test_quanta_is_now_also_a_real_tracked_company_via_the_core_expansion_batch():
@@ -358,8 +361,8 @@ def test_discovery_stubs_grew_by_exactly_one_for_nvent_electric():
 def test_tracked_company_and_seed_issuer_counts_are_unaffected_by_nvent():
     # True as of the nVent-only addition — see the matching Quanta test
     # above for why this now asserts 123, not 32.
-    assert len(get_tracked_companies(active_only=False)) == 129
-    assert len(SEED_ISSUERS) == 129
+    assert len(get_tracked_companies(active_only=False)) == 173
+    assert len(SEED_ISSUERS) == 173
 
 
 def test_nvent_is_now_also_a_real_tracked_company_via_the_core_expansion_batch():
@@ -405,8 +408,8 @@ def test_discovery_stubs_grew_by_exactly_two_for_arista_and_cisco():
 def test_tracked_company_and_seed_issuer_counts_are_unaffected_by_arista_and_cisco():
     # True as of the Arista/Cisco-only addition — see the matching Quanta
     # test above for why this now asserts 123, not 32.
-    assert len(get_tracked_companies(active_only=False)) == 129
-    assert len(SEED_ISSUERS) == 129
+    assert len(get_tracked_companies(active_only=False)) == 173
+    assert len(SEED_ISSUERS) == 173
 
 
 def test_arista_and_cisco_are_now_also_real_tracked_companies_via_the_core_expansion_batch():
@@ -454,8 +457,8 @@ def test_tracked_company_and_seed_issuer_counts_are_unaffected_by_hpe():
     # graduating to a real tracked company (115 + 8 = 123) — see
     # test_hpe_is_now_also_a_real_tracked_company_via_the_tier1_cohort2_batch
     # below for HPE's own, now-changed status specifically.
-    assert len(get_tracked_companies(active_only=False)) == 129
-    assert len(SEED_ISSUERS) == 129
+    assert len(get_tracked_companies(active_only=False)) == 173
+    assert len(SEED_ISSUERS) == 173
 
 
 def test_hpe_is_now_also_a_real_tracked_company_via_the_tier1_cohort2_batch():

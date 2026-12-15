@@ -84,6 +84,41 @@ _BRAND_ALIAS_OVERLAY: dict[str, tuple[str, ...]] = {
     "International Business Machines Corporation": ("IBM",),
 }
 
+# Short-alias guard (Korea DART expansion, 2026-12-15, design/
+# DECISIONS.md). For these registry names the mechanical suffix strip
+# would leave a bare form that is also a common word, an unrelated
+# acronym, an exchange, a tax or an event — "ISC" (the HPC conference),
+# "TSE" (the Tokyo exchange), "LS", "PSK" (phase-shift keying), "SKC",
+# "HPSP", "ZEUS", "TES", "Park Systems" ("state park systems"), "KOREA
+# CIRCUIT" (the racing circuit), "OE Solutions" (original-equipment
+# solutions). Matched case-insensitively, each would attribute unrelated
+# news to the company. So the bare form is never generated: the second
+# alias is the fuller form given here (the name with its legal-form word,
+# no trailing period, so the word boundary after it still holds).
+#
+# Scope is deliberately narrow: only issuers added in the 2026-12-15
+# batch, and only those reviewed as colliding. Every other company's
+# aliases are produced exactly as before — pinned by
+# tests/test_tracked_companies_dart_expansion.py.
+#
+# The bool says whether the company's DART Korean name (TrackedCompany.
+# native_name, never typed here) is also matched. It is False where the
+# DART name is itself the bare form ("ISC", "LS", "SKC", "HPSP") or the
+# Korean word for something else ("제우스", Zeus).
+_FULLER_FORM_ONLY: dict[str, tuple[str, bool]] = {
+    "PSK INC.": ("PSK Inc", True),
+    "ISC Co., LTD.": ("ISC Co", False),
+    "LS Corp.": ("LS Corp", False),
+    "TES Co., Ltd.": ("TES Co", True),
+    "TSE Co., Ltd.": ("TSE Co", True),
+    "ZEUS Co., Ltd.": ("ZEUS Co", False),
+    "SKC LTD": ("SKC Ltd", False),
+    "HPSP Co., Ltd.": ("HPSP Co", False),
+    "Park Systems Corp.": ("Park Systems Corp", True),
+    "KOREA CIRCUIT Co., Ltd.": ("KOREA CIRCUIT Co", True),
+    "OE Solutions Co., Ltd.": ("OE Solutions Co", True),
+}
+
 # Ordered here for human readability only — _strip_legal_suffix() below
 # always picks the LONGEST matching suffix (by trying every entry and
 # keeping the longest match), so accidental short-before-long ordering
@@ -116,6 +151,11 @@ class CompanyAliasEntry:
     # assertion (1-2 entries, first is the exact name) stays true
     # unchanged for every company.
     brand_aliases: tuple[str, ...] = ()
+    # The company's DART Korean name, for the short-alias-guarded
+    # companies whose Korean name is safe to match (see
+    # _FULLER_FORM_ONLY). Empty for every other company. Read from
+    # TrackedCompany.native_name, never typed here.
+    native_aliases: tuple[str, ...] = ()
 
 
 def daily_news_company_names() -> tuple[str, ...]:
@@ -144,6 +184,11 @@ def _strip_legal_suffix(name: str) -> str | None:
 
 
 def _aliases_for(name: str) -> tuple[str, ...]:
+    if name in _FULLER_FORM_ONLY:
+        fuller = _FULLER_FORM_ONLY[name][0]
+        # Matching is case-insensitive, so a fuller form that differs
+        # from the name only in case ("SKC Ltd" / "SKC LTD") adds nothing.
+        return (name,) if fuller.lower() == name.lower() else (name, fuller)
     stripped = _strip_legal_suffix(name)
     if stripped is None or stripped == name:
         return (name,)
@@ -155,9 +200,19 @@ def build_company_alias_entries() -> tuple[CompanyAliasEntry, ...]:
     hand-maintained, separately-drifting copy of the company list.
     Deliberately no caching: this is cheap, pure, and called at most
     once per editorial-matching pass."""
+    native_by_name = {c.name: c.native_name for c in get_tracked_companies()}
     return tuple(
         CompanyAliasEntry(
             company_name=name, aliases=_aliases_for(name), brand_aliases=_BRAND_ALIAS_OVERLAY.get(name, ()),
+            native_aliases=_native_aliases_for(name, native_by_name),
         )
         for name in daily_news_company_names()
     )
+
+
+def _native_aliases_for(name: str, native_by_name: dict[str, str]) -> tuple[str, ...]:
+    guard = _FULLER_FORM_ONLY.get(name)
+    if guard is None or not guard[1]:
+        return ()
+    native = native_by_name.get(name, "")
+    return (native,) if native else ()
