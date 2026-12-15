@@ -169,8 +169,12 @@ def test_hourly_scanning_of_every_dart_issuer_stays_well_inside_the_opendart_lim
     issuers = len(get_tracked_companies_for_source(DART))
     typical = (issuers + _documents_per_tick()) * HOURLY_TICKS_PER_DAY
     capped = (issuers * scan_service.MAX_PAGES_PER_COMPANY + _documents_per_tick()) * HOURLY_TICKS_PER_DAY
-    assert typical <= OPENDART_REQUEST_LIMIT * 0.10, typical
-    assert capped <= OPENDART_REQUEST_LIMIT * 0.50, capped
+    # Korea batch 2 (2026-12-16, design/DECISIONS.md) raised the ceilings
+    # from 10% / 50% only as far as 86 issuers need: typical 2,592
+    # (13.0%), capped 10,848 (54.2%). The next DART issuer fails this
+    # test on purpose, so the budget is looked at again first.
+    assert typical <= OPENDART_REQUEST_LIMIT * 0.13, typical
+    assert capped <= OPENDART_REQUEST_LIMIT * 0.55, capped
 
 
 # --- short-alias guard -------------------------------------------------------------
