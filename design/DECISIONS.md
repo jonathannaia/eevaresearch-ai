@@ -5602,3 +5602,127 @@ script prints both rebuilt headlines side by side.
      says what was replaced, as V31 and V32 did for reasons and themes.
    - `--apply` refuses to run below V33, and it reads the result back on a
      fresh connection.
+
+## Japan: seven IR feeds in the issuer-release lane (2026-12-15)
+
+TDnet is paid-only for commercial use, so Japan's timely disclosures come
+from companies' own IR feeds, through the same lane as the NVIDIA and
+Samsung newsrooms. Of the 27 tracked Japanese issuers, seven publish a
+working English IR feed (research of 2026-12-15). Those seven are added:
+SoftBank Group, Shin-Etsu Chemical, Mitsubishi Electric, TOWA, Nabtesco,
+Yaskawa and Murata. The other 20 need an HTML list parser (15) or are
+skipped for now (5: the list is only on an IR vendor's host, or the site
+blocked us). The parser is not built here.
+
+1. **English feeds only.** The lane's tiering vocabulary and issuer-name
+   check are English. Japanese feeds exist for the same issuers and are
+   not added.
+2. **Per-source content policy, with a recorded reason.** New field
+   `DailyNewsSourceEntry.content_policy` (`source_policies.py`):
+   `excerpt_allowed` (default, today's behavior) or
+   `headline_link_date_only`, which needs a `content_policy_reason`.
+   - Headline-only stories store and show the item's headline, link and
+     date only: no excerpt, no summary (not even the fallback sentence),
+     no image. They are tiered on the headline alone, so the stored tier
+     can be reproduced from stored text.
+   - Applied where the site terms bar commercial use without written
+     permission: SoftBank Group (legal notice) and Mitsubishi Electric
+     (English terms of use). The research table had labeled Mitsubishi
+     "copy limit"; its English terms meet the stricter bar, so it is
+     headline-only.
+   - Not applied to Shin-Etsu, TOWA, Yaskawa or Murata. Their terms
+     restrict copying without permission but name neither commercial use
+     nor written permission. Of those four, only Shin-Etsu's feed carries
+     excerpts at all. Changing one is a one-line registry edit.
+3. **IR items only, dropped before tiering.** New field
+   `DailyNewsSourceEntry.item_filter` (`SourceItemFilter`): link-path
+   prefixes, title include patterns and title exclude patterns, each
+   declared per source with a reason. An item outside the filter is
+   suppressed as "Not an IR item: …", never tiered as Background.
+   - Shared exclusions for supporting material published alongside an
+     announcement: videos, webcasts, presentation materials, slides, data
+     sheets, Q&A, transcripts, call summaries, results supplementary
+     information. Each came from a real title in these feeds.
+   - Murata's corporate newsroom feed: keep `/en-global/newsroom/news/irnews/`
+     only. This drops company news (capex, partnerships) as well as
+     product news, as asked; company news is a possible later addition.
+   - SoftBank: keep `/en/news/press/` and `/en/news/info/` (the earnings
+     release lives there), drop `/en/news/ir/` (slides, data sheets).
+   - Yaskawa: keep `/ir/news/` (drops the integrated report).
+   - Nabtesco's feed has no IR tag or IR path, so an item is kept only
+     when its title uses timely-disclosure vocabulary (results, dividends,
+     forecasts, treasury or own shares, directors, officers, audit &
+     supervisory board, reorganization, mergers, acquisitions, securities
+     reports and similar). Checked against Nabtesco's own IR list on
+     2026-12-15: it agrees on all 10 live items.
+   - Rejected: fetching Nabtesco's IR list page to classify feed items.
+     That is page parsing, deferred.
+4. **Replaced, not edited.** `murata-newsroom-rss` (product news only)
+   and `yaskawa-newsroom-rss` (site-wide feed) are retired and stay in the
+   registry for provenance, so their scan history stays attached to what
+   they were. 39 entries, 37 polled.
+5. **Mitsubishi's feed URL is exact.** The site serves it only as
+   `?tag=financial&cnt=5&lang=en`. No `cnt`, other counts or a reordered
+   query return 403. Five items is enough at a 30-minute poll.
+
+6. **Issuer-bound sources skip "issuer not named".** A new per-source
+   flag, `issuer_bound`, marks a feed that carries one issuer's own
+   disclosures and nothing else; only an `official_ir` entry may set it,
+   and the seven feeds here do. Their headlines rarely repeat the company
+   name ("Financial Results for the Second Quarter of FY2026") and most
+   have no description, so before this the check sent 24 of the first 35
+   items to Background. Newsrooms keep the check, because they also carry
+   partners' releases.
+7. **Timely-disclosure phrasing in the tiering vocabulary** (issuer
+   lane, headline only), each pattern taken from one of the 35 live
+   items:
+   - High: consolidated results / consolidated financial report;
+     revision or adjustment of an earnings or dividend forecast; change
+     of representative directors, new management structure; merger,
+     absorption-type merger, company split, share exchange,
+     reorganization.
+   - Early: a decision to repurchase or acquire own shares; a dividend
+     payout; early redemption of notes or bonds.
+   - Background, before any gate: own-share status, results and
+     completion reports, cancellation of treasury shares, a scheduled
+     date for results. They follow up an event already disclosed, so a
+     share count in the body must not lift them.
+   "Acquisition" needs "own" or "treasury": SoftBank's "Acquisition of
+   Shares of Consolidated Subsidiary LINE MAN" buys another company's
+   shares. And Gate G no longer reads an "Audit & Supervisory Board
+   Member" as a board change: the kansayaku board is a statutory audit
+   body, and without this Nabtesco's auditor resignation went High.
+   Checked against production read-only: none of the 828 stored issuer
+   stories changes tier (two US "Dividend Payment" items keep Early with
+   a more specific reason), and no stored issuer or editorial headline
+   contains "supervisory".
+8. **"(PDF: 66.5KB)" is deleted from titles.** Only a trailing
+   "(PDF: <size>)" label, half- or full-width; the stored headline is
+   always a prefix of the feed's own title.
+9. **Title dedup for issuer-bound feeds is windowed (7 days).** The
+   issuer lane's title dedup is per company and never expires. IR feeds
+   reuse titles for every recurring notice ("Notice Concerning
+   Decisions Relating to Repurchase of Shares", "Dividend Payout
+   (Interim Dividend)", Murata's monthly status report once its size
+   label is gone), so every repeat after the first would have been
+   dropped as a "duplicate" for good. For issuer-bound sources a
+   matching title counts only if the earlier story is within 7 days;
+   the link-derived story id still blocks the same item twice. Other
+   sources are unchanged. This was not part of the request; it is here
+   because stories are append-only and the loss would start at merge.
+
+Result on the same 35 items: before, 2 High, 5 Early, 28 Background
+(24 `issuer_not_named`). After, 13 High, 5 Early, 17 Background (0
+`issuer_not_named`). Of the 17, 8 are the routine reports above. The
+other 9 match no rule and were left Background on purpose, for review:
+SoftBank's ABB acquisition update and LINE MAN completion-timing
+change; Shin-Etsu's first-half "Financial Data" sheet; Mitsubishi
+Electric's treasury-stock disposal for a stock trust and its expected
+extraordinary gains; TOWA's change in major shareholder, its "Business
+Results" (a second document for the same quarter's results) and a
+restricted-stock payment; Nabtesco's auditor resignation.
+
+Known gaps, not addressed here:
+- Murata's IR items mostly have a date-only pubDate (00:00 JST).
+- Murata company news ("Murata to Invest Approximately 6.2 Billion
+  Yen ...") stays dropped by the IR-only filter, by decision.

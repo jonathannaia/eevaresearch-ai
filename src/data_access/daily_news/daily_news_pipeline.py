@@ -18,7 +18,7 @@ import hashlib
 import html
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING
 from src.data_access.daily_news import canonical_url, daily_news_store, dedup, localization_dedup, rss_atom_client
 from src.data_access.daily_news.feed_registry import DailyNewsFeedSource, PILOT_FEEDS, tracked_company_for
 from src.data_access.daily_news.materiality_classification import classify_issuer_story, issuer_name_forms
+from src.data_access.daily_news.source_policies import SourceContentPolicy
 from src.data_access.daily_news.summary_grounding import generate_summary
 from src.data_access.translation import translation_service
 from src.models.daily_news_models import (
@@ -129,6 +130,58 @@ def _story_id(company_name: str, canonical_link: str) -> str:
 # deliberate, separate re-implementation, not a shared import.
 _FRESHNESS_WINDOW_SECONDS = 7 * 24 * 3600
 _PER_SOURCE_CAP = 5
+
+# Japan IR feeds (2026-12-15, design/DECISIONS.md): some IR feeds append
+# the linked file's size to the title, e.g. Murata's "Notice regarding
+# Status of Acquisition of Treasury Shares (PDF: 66.5KB)" or "...March
+# 31, 2027(PDF: 95.5KB)". That trailing label is removed, and nothing
+# else: the stored headline is always a prefix of the feed's own title
+# (deletion only, never rewritten). Only a trailing "(PDF: <size>)" or
+# full-width equivalent matches, so a title that mentions a PDF in its
+# own words is untouched.
+_ATTACHMENT_SIZE_SUFFIX_RE = re.compile(
+    r"\s*[(\uff08]\s*PDF\s*[:\uff1a]?\s*\d[\d.,]*\s*[KMG]?B\s*[)\uff09]\s*$", re.IGNORECASE,
+)
+
+
+def _issuer_bound_title_is_duplicate(
+    store: dict[str, NewsStory], queued: list[tuple[str, str, datetime]],
+    company_name: str, title: str, published_dt: datetime,
+) -> bool:
+    """Title dedup for an issuer-bound source (its own IR feed). An IR
+    feed reuses the same title for each recurring notice ("Notice
+    Concerning Decisions Relating to Repurchase of Shares", "Dividend
+    Payout (Interim Dividend)"), each a new disclosure at its own link.
+    So a matching title counts as a duplicate only when the earlier
+    story was published within the freshness window of this one; the
+    link-derived story id still blocks the same item from publishing
+    twice. Other sources keep the unbounded check."""
+    window = _FRESHNESS_WINDOW_SECONDS
+    nearby: list[tuple[str, str]] = []
+    for story in store.values():
+        if story.company_name != company_name or not story.sources:
+            continue
+        story_dt = _parse_utc_datetime(story.sources[0].published_at)
+        if story_dt is None or abs((story_dt - published_dt).total_seconds()) <= window:
+            # An unparsable stored date counts as nearby: fail toward
+            # treating it as a duplicate, today's behavior.
+            nearby.append((story.company_name, story.headline))
+    nearby.extend(
+        (queued_company, queued_title) for queued_company, queued_title, queued_dt in queued
+        if abs((queued_dt - published_dt).total_seconds()) <= window
+    )
+    return dedup.is_duplicate_title(nearby, company_name, title)
+
+
+def strip_attachment_size_suffix(title: str) -> str:
+    """Pure. The title without a trailing "(PDF: 66.5KB)"-style label.
+    Deletion only: the result is always a prefix of `title`, and a title
+    that would be left empty is returned unchanged."""
+    match = _ATTACHMENT_SIZE_SUFFIX_RE.search(title or "")
+    if match is None:
+        return title
+    stripped = title[:match.start()].rstrip()
+    return stripped if stripped else title
 
 # Content-boundary fix (Signals precision follow-up, design/SIGNALS_
 # PRECISION_FOLLOWUP_RETAIL_BOILERPLATE_GUIDANCE_2026_09_16.md) — a
@@ -580,30 +633,44 @@ def run_discovery(
         # touched for this source's entries.
         qualifying: list[_IssuerCandidate] = []
         queued_headlines_this_source: list[tuple[str, str]] = []
+        queued_dated_headlines_this_source: list[tuple[str, str, datetime]] = []
 
         for original_index, entry in enumerate(fetch_result.entries):
             items_discovered += 1
             if not entry.title:
                 suppressed_items.append((source.company_name, "(no title)", "Missing title"))
                 continue
+            entry = replace(entry, title=strip_attachment_size_suffix(entry.title))
 
             if not canonical_url.validate_canonical_url(entry.link, source.canonical_domains, source.feed_url):
                 suppressed_items.append((source.company_name, entry.title, "No valid canonical source URL"))
                 continue
+
+            # Per-source scope (source_policies.SourceItemFilter): an item
+            # outside it (a video, a slide deck, product news in a mixed
+            # IR feed) is dropped here, before it is ever tiered.
+            if source.item_filter is not None:
+                rejection = source.item_filter.rejection(entry.link, entry.title)
+                if rejection is not None:
+                    suppressed_items.append((source.company_name, entry.title, f"Not an IR item: {rejection}"))
+                    continue
 
             story_id = _story_id(source.company_name, entry.link)
             if story_id in store:
                 items_already_seen += 1
                 continue  # already-seen item on a prior run — idempotent no-op
 
-            if dedup.is_duplicate_title(existing_headlines, source.company_name, entry.title):
-                items_deduplicated += 1
-                suppressed_items.append((source.company_name, entry.title, "Duplicate of an existing story"))
-                continue
-            if dedup.is_duplicate_title(queued_headlines_this_source, source.company_name, entry.title):
-                items_deduplicated += 1
-                suppressed_items.append((source.company_name, entry.title, "Duplicate of an existing story"))
-                continue
+            # An issuer-bound source's title dedup needs the item's date,
+            # so it runs after the date checks below.
+            if not source.issuer_bound:
+                if dedup.is_duplicate_title(existing_headlines, source.company_name, entry.title):
+                    items_deduplicated += 1
+                    suppressed_items.append((source.company_name, entry.title, "Duplicate of an existing story"))
+                    continue
+                if dedup.is_duplicate_title(queued_headlines_this_source, source.company_name, entry.title):
+                    items_deduplicated += 1
+                    suppressed_items.append((source.company_name, entry.title, "Duplicate of an existing story"))
+                    continue
 
             if not entry.published_at:
                 items_missing_published_at += 1
@@ -617,6 +684,12 @@ def run_discovery(
             if not _is_fresh(published_dt, now):
                 items_stale += 1
                 suppressed_items.append((source.company_name, entry.title, "Older than the 7x24h freshness window"))
+                continue
+            if source.issuer_bound and _issuer_bound_title_is_duplicate(
+                store, queued_dated_headlines_this_source, source.company_name, entry.title, published_dt,
+            ):
+                items_deduplicated += 1
+                suppressed_items.append((source.company_name, entry.title, "Duplicate of an existing story"))
                 continue
 
             # Dashboard/Signals quality fix (design/
@@ -658,6 +731,7 @@ def run_discovery(
                     continue
 
             queued_headlines_this_source.append((source.company_name, entry.title))
+            queued_dated_headlines_this_source.append((source.company_name, entry.title, published_dt))
             qualifying.append(_IssuerCandidate(entry=entry, story_id=story_id, published_dt=published_dt, original_index=original_index))
 
         # Deterministic selection: newest published_dt first; for an
@@ -668,14 +742,24 @@ def run_discovery(
         capped = qualifying[:_PER_SOURCE_CAP]
         items_capped += len(qualifying) - len(capped)
 
+        # Per-source content policy (source_policies.SourceContentPolicy):
+        # a headline/link/date-only source never stores or shows anything
+        # else from the item — no excerpt, no summary (not even the
+        # fallback sentence), no image — and is tiered on its headline
+        # alone, so the stored tier is reproducible from stored text.
+        headline_only = source.content_policy == SourceContentPolicy.HEADLINE_LINK_DATE_ONLY
+
         for candidate in capped:
             entry = candidate.entry
-            summary_result = generate_summary(entry.title, entry.summary, has_valid_source_url=True)
+            item_excerpt = None if headline_only else entry.summary
+            summary_result = generate_summary(entry.title, item_excerpt, has_valid_source_url=True)
+            if headline_only and summary_result.is_fallback:
+                summary_result = replace(summary_result, eeva_summary=None, is_fallback=False)
             retrieved_at = datetime.now(timezone.utc).isoformat()
 
             image_url = None
             image_alt = None
-            if canonical_url.validate_image_url(entry.image_url, source.image_host):
+            if not headline_only and canonical_url.validate_image_url(entry.image_url, source.image_host):
                 image_url = entry.image_url
                 image_alt = entry.image_alt or entry.title
 
@@ -694,7 +778,7 @@ def run_discovery(
                 # unrelated non-Latin-script summary-extraction fallback)
                 # are untouched by this change.
                 original_language=source.language,
-                excerpt_original=entry.summary,
+                excerpt_original=item_excerpt,
                 image_url=image_url, image_alt=image_alt,
                 # Set once, at this exact construction site only — an
                 # already-known story_id short-circuits above (`if
@@ -718,8 +802,9 @@ def run_discovery(
             # (which stays untouched for excerpt_original/summary_result,
             # both display-only concerns).
             materiality_tier, materiality_reasons = classify_issuer_story(
-                entry.title, _classification_text(entry.summary), SourceClass.OFFICIAL_COMPANY,
+                entry.title, _classification_text(item_excerpt), SourceClass.OFFICIAL_COMPANY,
                 issuer_names=issuer_name_forms(source.company_name, company.krx_code),
+                source_is_issuer_bound=source.issuer_bound,
             )
 
             story = NewsStory(

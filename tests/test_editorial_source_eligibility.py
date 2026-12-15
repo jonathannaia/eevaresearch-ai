@@ -327,7 +327,9 @@ def test_lane_a_feed_registry_is_unchanged_by_this_patch():
         if entry.enabled and entry.format == SourceFormat.RSS_ATOM
     )
     assert tuple(feed.source_id for feed in feed_registry.PILOT_FEEDS) == expected
-    assert len(feed_registry.PILOT_FEEDS) == len(RUNTIME_SOURCE_REGISTRY)
+    # Retired entries (enabled=False) stay in the registry for provenance
+    # but are not polled, so PILOT_FEEDS is the enabled subset.
+    assert len(feed_registry.PILOT_FEEDS) == sum(1 for entry in RUNTIME_SOURCE_REGISTRY if entry.enabled)
 
 
 def test_lane_a_still_polls_its_pending_review_entry():

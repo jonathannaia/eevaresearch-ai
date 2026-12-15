@@ -462,8 +462,11 @@ def test_pilot_feeds_now_has_exactly_twenty_sources():
     # Expansion batch 5 (2026-09-13) then appended 1 more entry, a
     # genuinely new company (27 + 1 = 28). The Daily News Cohort 1 batch
     # (2026-09-15) then appended 4 more entries, each a genuinely new
-    # company (28 + 4 = 32).
-    assert len(PILOT_FEEDS) == 32
+    # company (28 + 4 = 32). The Japan IR feeds batch (2026-12-15) then
+    # added 7 entries and retired 2 (murata-newsroom-rss and
+    # yaskawa-newsroom-rss, replaced by IR feeds for the same companies),
+    # so 32 + 7 - 2 = 37, with 5 genuinely new companies.
+    assert len(PILOT_FEEDS) == 37
     assert {s.company_name for s in PILOT_FEEDS} == {
         "NVIDIA", "Intel Corp.", "Advanced Micro Devices", "Bloom Energy Corp",
         "Marvell Technology, Inc.", "MaxLinear, Inc.", "Rockwell Automation", "SK Hynix",
@@ -475,6 +478,8 @@ def test_pilot_feeds_now_has_exactly_twenty_sources():
         "Hewlett Packard Enterprise Company",
         "Equinix, Inc.", "L3Harris Technologies, Inc.", "Firefly Aerospace Inc.",
         "YASKAWA Electric Corporation",
+        "SoftBank Group Corp.", "Shin-Etsu Chemical Co., Ltd.", "Mitsubishi Electric Corporation",
+        "TOWA Corporation", "Nabtesco Corporation",
     }
 
 
@@ -667,8 +672,11 @@ def _yaskawa_source():
 
 
 def test_yaskawa_is_registered_with_the_exact_approved_fields():
+    # The Japan IR feeds batch (2026-12-15) replaced the site-wide feed
+    # (https://www.yaskawa-global.com/feed/) with Yaskawa's IR-news feed.
     source = _yaskawa_source()
-    assert source.feed_url == "https://www.yaskawa-global.com/feed/"
+    assert source.source_id == "yaskawa-ir-rss"
+    assert source.feed_url == "https://www.yaskawa-global.com/feed?post_type=ir-news"
     assert source.feed_format == "rss"
     assert source.canonical_domains == ("www.yaskawa-global.com",)
 
@@ -693,9 +701,9 @@ def test_yaskawa_resolves_to_the_real_tracked_company():
 
 
 def test_yaskawa_item_urls_validate_across_its_multiple_real_subpaths():
-    # The feed mixes /newsrelease/product/, /newsrelease/news/, and
-    # /ir/news/ item paths — all on the same www.yaskawa-global.com
-    # domain, so a single-domain allowlist correctly covers all three.
+    # The domain allowlist still covers every on-domain path; it is the
+    # IR item filter (yaskawa-ir-rss, 2026-12-15), not the canonical-URL
+    # check, that keeps only /ir/news/ items.
     source = _yaskawa_source()
     for url in (
         "https://www.yaskawa-global.com/newsrelease/product/179972",

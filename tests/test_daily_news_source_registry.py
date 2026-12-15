@@ -24,6 +24,7 @@ from src.data_access.daily_news.source_registry import (
     EXPANSION_BATCH_4_SOURCE_REGISTRY,
     EXPANSION_BATCH_5_SOURCE_REGISTRY,
     EXPANSION_BATCH_6_SOURCE_REGISTRY,
+    JAPAN_IR_SOURCE_REGISTRY,
     PILOT_SOURCE_REGISTRY,
     RUNTIME_SOURCE_REGISTRY,
     DailyNewsSourceEntry,
@@ -465,15 +466,17 @@ def test_runtime_source_registry_is_the_twelve_then_the_seven_then_the_one_in_or
     # (2026-09-13) appended exactly three more (24 + 3 = 27); batch 5
     # (2026-09-13) appended exactly one more (27 + 1 = 28); the Daily
     # News Cohort 1 batch (2026-09-15) appended exactly four more
-    # (28 + 4 = 32).
-    assert len(RUNTIME_SOURCE_REGISTRY) == 32
+    # (28 + 4 = 32); the Japan IR feeds batch (2026-12-15) appended
+    # seven (32 + 7 = 39).
+    assert len(RUNTIME_SOURCE_REGISTRY) == 39
     assert RUNTIME_SOURCE_REGISTRY[:12] == PILOT_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[12:19] == EXPANSION_BATCH_1_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[19:20] == EXPANSION_BATCH_2_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[20:24] == EXPANSION_BATCH_3_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[24:27] == EXPANSION_BATCH_4_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[27:28] == EXPANSION_BATCH_5_SOURCE_REGISTRY
-    assert RUNTIME_SOURCE_REGISTRY[28:] == EXPANSION_BATCH_6_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[28:32] == EXPANSION_BATCH_6_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[32:] == JAPAN_IR_SOURCE_REGISTRY
 
 
 def test_pilot_source_registry_has_zero_validation_violations():
@@ -491,7 +494,7 @@ def test_runtime_source_registry_has_zero_validation_violations():
 
 def test_runtime_source_registry_source_ids_are_all_unique():
     ids = [e.source_id for e in RUNTIME_SOURCE_REGISTRY]
-    assert len(ids) == len(set(ids)) == 32
+    assert len(ids) == len(set(ids)) == 39
 
 
 def test_pilot_source_registry_covers_the_same_twelve_companies_as_pilot_feeds():
@@ -507,7 +510,7 @@ def test_adapted_original_twelve_pilot_feeds_are_unchanged_and_first_in_order():
     field-for-field equal to adapting PILOT_SOURCE_REGISTRY directly,
     and are the first 12 entries of the real, live PILOT_FEEDS."""
     adapted_original_twelve = tuple(to_daily_news_feed_source(e) for e in PILOT_SOURCE_REGISTRY)
-    assert len(feed_registry.PILOT_FEEDS) == 32
+    assert len(feed_registry.PILOT_FEEDS) == 37
     assert feed_registry.PILOT_FEEDS[:12] == adapted_original_twelve
     assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[:12]) == _EXPECTED_ORIGINAL_TWELVE_COMPANY_ORDER
 
@@ -519,8 +522,10 @@ def test_final_runtime_feed_list_has_exactly_twenty_entries():
     # (2026-09-13) appended exactly three more (24 + 3 = 27); batch 5
     # (2026-09-13) appended exactly one more (27 + 1 = 28); the Daily
     # News Cohort 1 batch (2026-09-15) appended exactly four more
-    # (28 + 4 = 32).
-    assert len(feed_registry.PILOT_FEEDS) == 32
+    # (28 + 4 = 32). The Japan IR feeds batch (2026-12-15) added seven
+    # and retired two (murata-newsroom-rss, yaskawa-newsroom-rss), which
+    # are no longer polled (32 + 7 - 2 = 37).
+    assert len(feed_registry.PILOT_FEEDS) == 37
 
 
 def test_final_runtime_feed_list_appends_expansion_batch_1_after_the_original_twelve():
@@ -544,38 +549,58 @@ _EXPECTED_EXPANSION_BATCH_4_COMPANY_ORDER = (
 )
 
 
+def _adapted_polled(entries):
+    return tuple(to_daily_news_feed_source(e) for e in entries if e.enabled)
+
+
 def test_final_runtime_feed_list_appends_expansion_batch_4_after_batch_3():
-    adapted_expansion = tuple(to_daily_news_feed_source(e) for e in EXPANSION_BATCH_4_SOURCE_REGISTRY)
-    assert feed_registry.PILOT_FEEDS[24:27] == adapted_expansion
-    assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[24:27]) == _EXPECTED_EXPANSION_BATCH_4_COMPANY_ORDER
+    # murata-newsroom-rss was retired by the Japan IR feeds batch
+    # (2026-12-15): it stays in the registry but is no longer polled.
+    adapted_expansion = _adapted_polled(EXPANSION_BATCH_4_SOURCE_REGISTRY)
+    assert feed_registry.PILOT_FEEDS[24:26] == adapted_expansion
+    assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[24:26]) == (
+        "Samsung Electronics", "Microchip Technology Incorporated",
+    )
 
 
 def test_final_runtime_feed_list_appends_expansion_batch_5_after_batch_4():
     adapted_expansion = tuple(to_daily_news_feed_source(e) for e in EXPANSION_BATCH_5_SOURCE_REGISTRY)
-    assert feed_registry.PILOT_FEEDS[27:28] == adapted_expansion
-    assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[27:28]) == (
+    assert feed_registry.PILOT_FEEDS[26:27] == adapted_expansion
+    assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[26:27]) == (
         "Hewlett Packard Enterprise Company",
     )
 
 
 def test_final_runtime_feed_list_appends_daily_news_cohort1_batch_after_batch_5():
-    adapted_expansion = tuple(to_daily_news_feed_source(e) for e in EXPANSION_BATCH_6_SOURCE_REGISTRY)
-    assert feed_registry.PILOT_FEEDS[28:] == adapted_expansion
-    assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[28:]) == (
+    # yaskawa-newsroom-rss was retired by the Japan IR feeds batch
+    # (2026-12-15) and replaced by yaskawa-ir-rss.
+    adapted_expansion = _adapted_polled(EXPANSION_BATCH_6_SOURCE_REGISTRY)
+    assert feed_registry.PILOT_FEEDS[27:30] == adapted_expansion
+    assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[27:30]) == (
         "Equinix, Inc.", "L3Harris Technologies, Inc.", "Firefly Aerospace Inc.",
-        "YASKAWA Electric Corporation",
     )
+
+
+_EXPECTED_JAPAN_IR_COMPANY_ORDER = (
+    "SoftBank Group Corp.", "Shin-Etsu Chemical Co., Ltd.", "Mitsubishi Electric Corporation",
+    "TOWA Corporation", "Nabtesco Corporation", "YASKAWA Electric Corporation",
+    "Murata Manufacturing Co., Ltd.",
+)
+
+
+def test_final_runtime_feed_list_appends_japan_ir_batch_last():
+    assert feed_registry.PILOT_FEEDS[30:] == _adapted_polled(JAPAN_IR_SOURCE_REGISTRY)
+    assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[30:]) == _EXPECTED_JAPAN_IR_COMPANY_ORDER
 
 
 def test_final_runtime_feed_list_company_order_is_exactly_the_twenty_expected():
     assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS) == (
         _EXPECTED_ORIGINAL_TWELVE_COMPANY_ORDER + _EXPECTED_EXPANSION_BATCH_1_COMPANY_ORDER
         + ("Meta Platforms, Inc.",) + _EXPECTED_EXPANSION_BATCH_3_COMPANY_ORDER
-        + _EXPECTED_EXPANSION_BATCH_4_COMPANY_ORDER + ("Hewlett Packard Enterprise Company",)
-        + (
-            "Equinix, Inc.", "L3Harris Technologies, Inc.", "Firefly Aerospace Inc.",
-            "YASKAWA Electric Corporation",
-        )
+        + ("Samsung Electronics", "Microchip Technology Incorporated")
+        + ("Hewlett Packard Enterprise Company",)
+        + ("Equinix, Inc.", "L3Harris Technologies, Inc.", "Firefly Aerospace Inc.")
+        + _EXPECTED_JAPAN_IR_COMPANY_ORDER
     )
 
 
@@ -681,14 +706,15 @@ def test_meta_ir_rss_remains_present_enabled_and_unchanged():
 
 
 def test_runtime_source_registry_is_nineteen_then_the_one_new_entry():
-    assert len(RUNTIME_SOURCE_REGISTRY) == 32
+    assert len(RUNTIME_SOURCE_REGISTRY) == 39
     assert RUNTIME_SOURCE_REGISTRY[:12] == PILOT_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[12:19] == EXPANSION_BATCH_1_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[19:20] == EXPANSION_BATCH_2_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[20:24] == EXPANSION_BATCH_3_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[24:27] == EXPANSION_BATCH_4_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[27:28] == EXPANSION_BATCH_5_SOURCE_REGISTRY
-    assert RUNTIME_SOURCE_REGISTRY[28:] == EXPANSION_BATCH_6_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[28:32] == EXPANSION_BATCH_6_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[32:] == JAPAN_IR_SOURCE_REGISTRY
 
 
 def test_runtime_source_registry_has_zero_violations_after_batch_2():
@@ -845,8 +871,14 @@ def test_expansion_batch_4_entries_have_the_exact_verified_fields():
         assert entry.jurisdiction == expected["jurisdiction"]
         assert entry.category == SourceCategory.OFFICIAL_NEWSROOM
         assert entry.format == SourceFormat.RSS_ATOM
-        assert entry.enabled is True
-        _assert_verified_or_documented_regression(entry)
+        if entry.source_id == "murata-newsroom-rss":
+            # Retired 2026-12-15 (Japan IR feeds): product news only,
+            # replaced by murata-ir-rss. Kept for provenance, not polled.
+            assert entry.enabled is False and entry.health_state == SourceHealthState.RETIRED
+            assert "murata-ir-rss" in entry.notes
+        else:
+            assert entry.enabled is True
+            _assert_verified_or_documented_regression(entry)
         assert entry.priority == 1
         assert entry.issuer_agnostic is False
         assert entry.last_verified_at == "2026-09-13"
@@ -1112,10 +1144,11 @@ def test_editorial_source_registry_never_appears_in_runtime_source_registry():
     assert not (editorial_ids & runtime_ids)
     # Daily News source-expansion batch 5 (2026-09-13) added 1 more
     # issuer-lane entry (27 -> 28); the Daily News Cohort 1 batch
-    # (2026-09-15) added 4 more (28 -> 32) — this test's own point
+    # (2026-09-15) added 4 more (28 -> 32); the Japan IR feeds batch
+    # (2026-12-15) added 7 more (32 -> 39) — this test's own point
     # (editorial and runtime source_ids never collide) is unaffected by
     # that count.
-    assert len(RUNTIME_SOURCE_REGISTRY) == 32
+    assert len(RUNTIME_SOURCE_REGISTRY) == 39
 
 
 # ============================================================
@@ -1452,6 +1485,11 @@ def test_expansion_batch_6_source_classes_and_domains_match_the_approved_design(
     assert by_id["yaskawa-newsroom-rss"].jurisdiction == "Japan"
     for entry in EXPANSION_BATCH_6_SOURCE_REGISTRY:
         assert entry.format == SourceFormat.RSS_ATOM
+        if entry.source_id == "yaskawa-newsroom-rss":
+            # Retired 2026-12-15 (Japan IR feeds): replaced by yaskawa-ir-rss.
+            assert entry.enabled is False and entry.health_state == SourceHealthState.RETIRED
+            assert "yaskawa-ir-rss" in entry.notes
+            continue
         assert entry.enabled is True
         _assert_verified_or_documented_regression(entry)
 
@@ -1550,8 +1588,13 @@ def test_cohort1_hold_candidates_never_added_to_any_registry():
     all_entries = RUNTIME_SOURCE_REGISTRY + EDITORIAL_SOURCE_REGISTRY
     labels = {e.attribution_label.lower() for e in all_entries}
     issuer_names = {(e.issuer_name or "").lower() for e in all_entries}
+    # Nabtesco was held only because no feed had been found ("revisit
+    # only if the company's own site later adds one"). The Japan IR feeds
+    # batch (2026-12-15) found its WordPress feed and added it on
+    # purpose, so it is no longer a hold candidate. Harmonic Drive still
+    # has no feed (its IR list loads from a vendor host).
     hold_fragments = (
-        "ge vernova", "digital realty", "nabtesco", "harmonic drive",
+        "ge vernova", "digital realty", "harmonic drive",
         "hanmi semiconductor", "hd hyundai electric", "korea exchange", "krx",
     )
     for fragment in hold_fragments:

@@ -196,7 +196,30 @@ classify_issuer_story() accepts the assigned issuer's name forms; when
 supplied and neither the headline nor the excerpt names the issuer, the
 item is BACKGROUND ("issuer_not_named") regardless of any gate — an
 official feed occasionally carries a partner's or a third party's
-release that is not about the issuer at all.
+release that is not about the issuer at all. A source bound to one
+issuer (its own IR feed, source_registry.DailyNewsSourceEntry.
+issuer_bound) carries nothing else, and its headlines rarely repeat the
+company's name ("Notice Regarding Revisions to Earnings Forecast"), so
+for those sources alone the check is skipped (source_is_issuer_bound).
+
+--- Timely-disclosure phrasing (issuer lane only, headline only,
+2026-12-15) ---
+Japanese companies title their English timely disclosures in a fixed
+house style the gates above mostly miss ("Consolidated Results for the
+First Half ...", "Notice Regarding Revisions to Earnings Forecast",
+"Announcement of Changes in Representative Directors"). Grounded in
+the first 35 items of the seven Japan IR feeds (design/DECISIONS.md):
+  - HIGH_SIGNAL: consolidated results / consolidated financial report;
+    revision of an earnings or dividend forecast; change of
+    representative directors or a new management structure; merger,
+    absorption-type merger, company split, share exchange,
+    reorganization.
+  - WATCHLIST: a decision to repurchase or acquire own shares; a
+    dividend payout; early redemption of notes or bonds.
+  - BACKGROUND, before any gate: a status or results report on an own-
+    share acquisition, a completion or cancellation of treasury shares,
+    and a scheduled date for a results announcement. These are routine
+    follow-ups to an event already disclosed (or still to come).
 """
 from __future__ import annotations
 
@@ -768,6 +791,105 @@ def _issuer_is_named(text: str, forms: IssuerNameForms) -> bool:
         return True
     return any(re.search(r"\b" + re.escape(symbol) + r"\b", text) for symbol in forms.symbols)
 
+# --- Timely-disclosure phrasing (see "Timely-disclosure phrasing" in
+# the module docstring). Issuer lane only, headline only. Each pattern is
+# grounded in a real item from the seven Japan IR feeds; the comment on
+# each names it. ---
+_TIMELY_DISCLOSURE_ROUTINE_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
+    # "Notice regarding Status of Acquisition of Treasury Shares" (Murata),
+    # "Notice Concerning Results of Acquisition of Own Shares Through
+    # Off-Auction Own Share Repurchase Trading System (ToSTNeT-3)"
+    # (Shin-Etsu), "Notice Regarding the Completion of the Cancellation of
+    # Treasury Shares" (Nabtesco), "Notice of the Completion of Ex Post
+    # Facto Adjustment for the Fully Committed Share Repurchase (FCSR)"
+    # (Shin-Etsu). The share context is required in every pattern, so
+    # "Completion of Early Redemption of ... Notes" is not caught.
+    "own_share_status_report": (
+        re.compile(r"\bstatus of\b.{0,40}\b(?:own|treasury) shares?\b", re.IGNORECASE),
+        re.compile(r"\bstatus of\b.{0,20}\bshare (?:repurchases?|buybacks?)\b", re.IGNORECASE),
+        re.compile(r"\bresults? of\b.{0,20}\b(?:acquisitions?|repurchases?)\b.{0,10}\b(?:own|treasury) shares?\b", re.IGNORECASE),
+        re.compile(r"\bcompletion of\b.{0,80}\b(?:share repurchases?|own shares?|treasury shares?)\b", re.IGNORECASE),
+    ),
+    # The noun form only: "Cancellation of Treasury Shares". The verb in
+    # "to Repurchase Company Shares and Cancel Treasury Shares"
+    # (Mitsubishi Electric) is part of a new repurchase decision.
+    "treasury_share_cancellation": (
+        re.compile(r"\bcancellation of (?:its |own )?treasury (?:shares?|stock)\b", re.IGNORECASE),
+    ),
+    # "Scheduled Date for FY26 3Q Results Announcement" (Yaskawa).
+    "results_date_notice": (
+        re.compile(r"\bscheduled date\b.{0,60}\bresults\b", re.IGNORECASE),
+    ),
+}
+_TIMELY_DISCLOSURE_HIGH_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
+    # "Consolidated Results for the First Half of the Fiscal Year ..."
+    # (Yaskawa), "Earnings Results Briefing for Q2 FY2026 (Consolidated
+    # Financial Report)" (SoftBank Group). "Financial results" is already
+    # Gate A2's.
+    "results": (
+        re.compile(r"\bconsolidated (?:financial )?results\b", re.IGNORECASE),
+        re.compile(r"\bconsolidated financial (?:report|statements)\b", re.IGNORECASE),
+    ),
+    # "Notice Regarding Revisions to Earnings Forecast and Dividend
+    # Forecast ..." (TOWA), "... Announces Makes Adjustment to the
+    # Projected Finance Results ..." (Murata).
+    "forecast_revision": (
+        re.compile(r"\b(?:revis(?:ion|ions|es|ed|ing)|adjust(?:ment|ments|s|ed|ing)?)\b.{0,50}\b(?:forecasts?|projected|projections?)\b", re.IGNORECASE),
+    ),
+    # "Announcement of Changes in Representative Directors and Board of
+    # Directors ..." and "New Management Structure and Changes in
+    # Officers" (Nabtesco).
+    "representative_director_change": (
+        re.compile(r"\b(?:changes?|appointment|appointments)\s+(?:in|of|to)\s+(?:the\s+|a\s+)?representative\s+directors?\b", re.IGNORECASE),
+        re.compile(r"\bnew management structure\b", re.IGNORECASE),
+    ),
+    # "Announcement Concerning Absorption-type Merger with a Wholly Owned
+    # Subsidiary ..." (Murata), "Notice of Reorganization of
+    # Headquarters" (Nabtesco).
+    "merger_or_reorganization": (
+        re.compile(r"\b(?:absorption-type\s+)?mergers?\b", re.IGNORECASE),
+        re.compile(r"\b(?:company split|share exchange|reorgani[sz]ation)\b", re.IGNORECASE),
+    ),
+}
+_TIMELY_DISCLOSURE_WATCHLIST_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
+    # "Notice Concerning Decisions Relating to Repurchase of Shares",
+    # "Notice Concerning Repurchase of Shares Based on Off-Auction ..."
+    # (Shin-Etsu), "Mitsubishi Electric to Repurchase Company Shares and
+    # Cancel Treasury Shares". A status report is caught earlier.
+    # "Acquisition" needs "own" or "treasury": "Change to Completion
+    # Timing for the Acquisition of Shares of Consolidated Subsidiary LINE
+    # MAN ..." (SoftBank Group) buys another company's shares. Neither
+    # pattern matches "shares of <another company>".
+    "own_share_repurchase": (
+        re.compile(r"\b(?:repurchases?|buy-?backs?) of (?:its |own |company )?(?:own )?shares\b(?!\s+of\b)", re.IGNORECASE),
+        re.compile(r"\bacquisitions? of (?:its )?(?:own|treasury) shares\b", re.IGNORECASE),
+        re.compile(r"\bto (?:repurchase|buy back) (?:its |own |company )?(?:own )?shares\b(?!\s+of\b)", re.IGNORECASE),
+    ),
+    # "Dividend Payout (Interim Dividend)" (SoftBank Group).
+    "dividend_payout": (
+        re.compile(r"\bdividend (?:payouts?|payments?)\b", re.IGNORECASE),
+        re.compile(r"\b(?:payment|payout) of (?:an? )?(?:interim |year-end )?dividends?\b", re.IGNORECASE),
+        re.compile(r"\b(?:interim|year-end) dividends?\b", re.IGNORECASE),
+    ),
+    # "Completion of Early Redemption of EUR-denominated Senior Notes
+    # Issued in 2021" (SoftBank Group).
+    "early_redemption": (
+        re.compile(r"\bearly redemption\b", re.IGNORECASE),
+        re.compile(r"\bredemption of\b.{0,50}\b(?:notes|bonds|debentures)\b", re.IGNORECASE),
+    ),
+}
+
+
+def _timely_disclosure_hit(headline: str, table: dict[str, tuple[re.Pattern[str], ...]]) -> str | None:
+    """The first matching kind in `table` for this headline, or None."""
+    if not headline:
+        return None
+    for kind, patterns in table.items():
+        if any(pattern.search(headline) for pattern in patterns):
+            return kind
+    return None
+
+
 # --- Gate D: fact-attribution language — a deterministic proxy for "new
 # attributable facts," not true NLP fact extraction (see module
 # docstring). ---
@@ -1105,6 +1227,16 @@ _GOVERNANCE_AGGREGATE_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _GOVERNANCE_PROXIMITY_CHARS = 60
+# A Japanese company's Audit & Supervisory Board (kansayaku-kai) is a
+# statutory audit body, not its board of directors or executive team.
+# "Notice regarding the Resignation of an Audit & Supervisory Board
+# Member" (Nabtesco, 2026-12-15 Japan IR batch) is not a change at the
+# top of the company, so the phrase is removed before the role search.
+# A change of representative directors is caught by the timely-
+# disclosure vocabulary instead.
+_AUDIT_SUPERVISORY_BOARD_PATTERN = re.compile(
+    r"\baudit\s*(?:&|and)\s*supervisory\s+board(?:\s+members?)?\b", re.IGNORECASE,
+)
 
 
 def _governance_change_hit(headline: str) -> tuple[str, str] | None:
@@ -1117,6 +1249,8 @@ def _governance_change_hit(headline: str) -> tuple[str, str] | None:
         return None
     if _GOVERNANCE_AGGREGATE_PATTERN.search(headline) and _has_numeric_magnitude(headline):
         return None
+    # Same-length blanking keeps every other match position unchanged.
+    headline = _AUDIT_SUPERVISORY_BOARD_PATTERN.sub(lambda m: " " * len(m.group(0)), headline)
     for role in _GOVERNANCE_ROLE_PATTERN.finditer(headline):
         for change in _GOVERNANCE_CHANGE_PATTERN.finditer(headline):
             if role.start() <= change.start():
@@ -1138,6 +1272,14 @@ def _classify_core(
     disqualifying_format = _disqualifying_format_hit(headline)
     if disqualifying_format is not None:
         return NewsMaterialityTier.BACKGROUND, (f"disqualifying_format:{disqualifying_format}",)
+    # Issuer lane: a routine follow-up disclosure (an own-share status
+    # report, a treasury-share cancellation, a results-date notice) is
+    # Background before any gate, so a share count or percentage in its
+    # body can never lift it.
+    if issuer_lane:
+        routine = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_ROUTINE_PATTERNS)
+        if routine is not None:
+            return NewsMaterialityTier.BACKGROUND, (f"timely_disclosure_routine:{routine}",)
 
     reasons: list[str] = []
     survey_content = _is_survey_or_research_content(text)
@@ -1228,6 +1370,9 @@ def _classify_core(
         commitment_hit = _quantified_commitment_hit(headline)
         if commitment_hit and not survey_content:
             reasons.append(f"quantified_commitment:{commitment_hit}")
+        disclosure_hit = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_HIGH_PATTERNS)
+        if disclosure_hit:
+            reasons.append(f"timely_disclosure:{disclosure_hit}")
 
     if reasons:
         return NewsMaterialityTier.HIGH_SIGNAL, tuple(reasons)
@@ -1243,6 +1388,10 @@ def _classify_core(
     # reaches HIGH_SIGNAL above, before this fallback is ever reached.
     if taxonomy_hits and not uncertain_reporting and not low_signal_format:
         return NewsMaterialityTier.WATCHLIST, (f"on_taxonomy_no_anchor:{taxonomy_hits[0]}",)
+    if recall_allowed:
+        disclosure_watch = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_WATCHLIST_PATTERNS)
+        if disclosure_watch:
+            return NewsMaterialityTier.WATCHLIST, (f"timely_disclosure:{disclosure_watch}",)
     capital_return_mention_hit = _contains_any(text, _CAPITAL_RETURN_MENTION_KEYWORDS)
     if capital_return_mention_hit:
         return NewsMaterialityTier.WATCHLIST, (f"capital_return_mention_no_qualifying_action:{capital_return_mention_hit[0]}",)
@@ -1617,7 +1766,7 @@ def flag_vague_headline(headline: str, reasons: tuple[str, ...]) -> tuple[str, .
 
 def classify_issuer_story(
     headline: str | None, excerpt: str | None, source_class: SourceClass,
-    *, issuer_names: IssuerNameForms | None = None,
+    *, issuer_names: IssuerNameForms | None = None, source_is_issuer_bound: bool = False,
 ) -> tuple[NewsMaterialityTier, tuple[str, ...]]:
     """Issuer-lane classification (daily_news_pipeline.py). SourceClass is
     always OFFICIAL_COMPANY in this pipeline today (see SourceClass's own
@@ -1630,10 +1779,13 @@ def classify_issuer_story(
     `issuer_names` is optional (Signals quality pass): when supplied, an
     item that names the issuer in neither its headline nor its excerpt
     is BACKGROUND ("issuer_not_named"). Omitted, that check is off.
+    `source_is_issuer_bound` (the item's source is one issuer's own IR
+    feed) also turns it off: such a feed names its issuer by being that
+    issuer's feed.
     Issuer-lane essay headlines are recognised either way (see "Low-
     signal formats" in the module docstring)."""
     text = _combined_text(headline, excerpt)
-    if issuer_names is not None and not _issuer_is_named(text, issuer_names):
+    if issuer_names is not None and not source_is_issuer_bound and not _issuer_is_named(text, issuer_names):
         return NewsMaterialityTier.BACKGROUND, ("issuer_not_named",)
     # No headline ceiling here — see its own comment above for why a
     # first-party issuer disclosure is exempt.

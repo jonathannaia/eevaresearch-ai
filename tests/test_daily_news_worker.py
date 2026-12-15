@@ -1189,11 +1189,14 @@ _MICROCHIP_SOURCE = next(f for f in _REAL_PILOT_FEEDS if f.company_name == "Micr
 def test_samsung_murata_microchip_participate_in_the_normal_issuer_loop_with_failure_isolation(
     tmp_path, monkeypatch,
 ):
-    article_url = "https://www.murata.com/en-global/news/emc/emifil/2026/0910"
+    # Murata's source is murata-ir-rss since the Japan IR feeds batch
+    # (2026-12-15), so the fixture item is an IR-section link.
+    article_url = "https://corporate.murata.com/en-global/newsroom/news/irnews/irnews/2026/1207"
     _mock_fetch({
         _SAMSUNG_SOURCE.feed_url: FeedFetchResult(entries=(), failure_code="HTTPError:503"),
         _MURATA_SOURCE.feed_url: FeedFetchResult(
-            entries=(_entry("Murata Launches Common Mode Choke Coils", article_url),), failure_code=None,
+            entries=(_entry("Notice Regarding Status of Acquisition of Treasury Shares", article_url),),
+            failure_code=None,
         ),
         # Microchip left unmocked -> zero entries, zero failure (same _mock_fetch default every other test uses).
     }, monkeypatch)
