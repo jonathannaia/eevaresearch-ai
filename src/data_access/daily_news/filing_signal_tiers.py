@@ -26,9 +26,11 @@ it. Adding a document type is a deliberate edit to this file."""
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 from src.data_access.daily_news.dart_structured_fields import (
     CASH_DIVIDEND,
+    DERIVATIVES_LOSS,
     FACILITY_INVESTMENT,
     DividendChange,
     PROVISIONAL_RESULTS,
@@ -81,6 +83,12 @@ FILING_CATEGORY_TIERS: dict[str, NewsMaterialityTier] = {
     # A bonus issue moves no money. 유무상증자 (with a rights issue)
     # stays `financing`.
     "bonus_issue": NewsMaterialityTier.WATCHLIST,
+    # 연결재무제표기준영업실적등에대한전망(공정공시): an issuer's own
+    # forecast, not results (Korea batch 2, 2026-12-16). Early: no
+    # forecast excerpt has been read yet, so no figure is taken from one,
+    # and a forecast without figures is never High (see
+    # tier_without_figures below).
+    "results_forecast": NewsMaterialityTier.WATCHLIST,
 
     # --- EDINET (edinet_rules.DEFAULT_CODE_CATEGORY_MAP), tiers as
     #     approved 2026-11-24 after the triplet verification pass.
@@ -124,6 +132,51 @@ DART_DOCUMENT_DEPENDENT_CATEGORIES: frozenset[str] = frozenset({
     "treasury_stock_activity",
     "equity_or_jv_investment",
 })
+
+#: DART report names whose card is only worth High WITH the filing's own
+#: figures (Korea batch 2, 2026-12-16). Compared with whitespace removed.
+#:   (잠정)실적   provisional results, consolidated or not:
+#:               연결재무제표기준영업(잠정)실적(공정공시), 영업(잠정)실적(공정공시)
+#:   영업실적등에대한전망   the issuer's own forecast
+#:   파생상품거래손실       a derivatives trading loss
+#: The annual 사업보고서 is not here: it is the full report, High as a
+#: document type, and carries no field table to read.
+DART_FIGURES_REQUIRED_TITLE_MARKERS: tuple[str, ...] = (
+    "(\uc7a0\uc815)\uc2e4\uc801",                              # (잠정)실적
+    "\uc601\uc5c5\uc2e4\uc801\ub4f1\uc5d0\ub300\ud55c\uc804\ub9dd",  # 영업실적등에대한전망
+    "\ud30c\uc0dd\uc0c1\ud488\uac70\ub798\uc190\uc2e4",          # 파생상품거래손실
+)
+
+
+def dart_title_requires_figures(report_nm: str) -> bool:
+    compact = "".join((report_nm or "").split())
+    return any(marker in compact for marker in DART_FIGURES_REQUIRED_TITLE_MARKERS)
+
+
+def tier_without_figures(
+    tier: NewsMaterialityTier | None, report_nm: str, facts: StructuredFilingFacts | None,
+) -> NewsMaterialityTier | None:
+    """Never High for a results, forecast or derivatives-loss filing
+    whose own figures were not read.
+
+    Without them the card can only say "Earnings or Results Report —
+    영업(잠정)실적(공정공시)": the document type, which tells a reader
+    nothing a High card promises. Korea batch 2's backtest put four such
+    cards at High (TCK, Sanil Electric, Solus, FADU) with the document
+    fetched and nothing parsed.
+
+    Early, not held. A hold already waits for the document
+    (DART_DOCUMENT_DEPENDENT_CATEGORIES and the title test in
+    filing_signal_bridge.document_hold_decision); this is what happens
+    once the document is read and yields nothing, or never arrives.
+    Holding past that would hide a real filing indefinitely, and stories
+    are insert-only, so the honest choice is to show it, below High,
+    under its document type."""
+    if tier is None or not dart_title_requires_figures(report_nm):
+        return tier
+    if facts is not None and facts.template in (PROVISIONAL_RESULTS, DERIVATIVES_LOSS) and facts.has_headline_numbers:
+        return tier
+    return _at_most(tier, NewsMaterialityTier.WATCHLIST)
 
 
 #: A parent company's filing about a subsidiary's own event. DART
@@ -178,6 +231,7 @@ CATEGORY_CARD_LABELS: dict[str, str] = {
     "shelf_registration": "Financing",
     "shelf_registration_supplement": "Financing",
     "parent_company_status": "Routine",
+    "results_forecast": "Forecast",
 }
 AMENDMENT_CARD_LABEL = "Amendment"
 
@@ -273,16 +327,32 @@ def tier_for_amendment(category: str, title: str, *, previous_title: str | None 
 # states the size, the size decides.
 #
 # This runs BEFORE the document-type table and overrides it, and only
-# for the templates named below — a supply contract and a facility
-# investment keep their category tier, because nobody asked for those
-# to move and a threshold nobody has reviewed is worse than a
-# consistent rule.
+# for the templates named below. A facility investment keeps its
+# category tier. A supply contract keeps it too, except under the
+# reviewed ₩5bn floor (Korea batch 2, 2026-12-16), and a derivatives
+# loss is tiered on its share of equity against KRX's own line.
 
 #: "A meaningful amount". One trillion won is roughly where a Korean
 #: large-cap's treasury action stops being housekeeping: Samsung's
 #: ₩15.0tn buyback and SK Hynix's ₩40.0tn clear it, Hanwha
 #: Aerospace's ₩149.6bn does not.
 LARGE_TREASURY_ACTION_WON = 1_000_000_000_000
+
+#: A supply contract below this is Early whatever its share of revenue
+#: (Korea batch 2, 2026-12-16): Contec's ₩4.5bn, Openedges' ₩2.3bn and
+#: ROBOTIS' ₩4.0bn were High on share of revenue alone, which for a
+#: small issuer is a large share of a small number.
+SUPPLY_CONTRACT_HIGH_FLOOR_WON = 5_000_000_000
+
+#: A derivatives loss at or above this share of equity is High; below it
+#: Early. Tied to KRX's own line: the KOSPI disclosure rules
+#: (유가증권시장 공시규정) require this filing at 5% of equity, or 2.5%
+#: for a large corporation (대규모법인). A large corporation's loss
+#: between 2.5% and 5% is filed early because of its size, not because
+#: the loss crosses the market's ordinary line: SK Hynix's 2026-08-14
+#: ₩4.0tn was 3.3% of equity, an accounting loss with no cash outflow.
+#: The ratio is the filing's own 자기자본대비(%), never computed.
+DERIVATIVES_LOSS_HIGH_PERCENT_OF_EQUITY = Decimal("5")
 
 #: Deliberately absent: "≥1% of shares outstanding", which the brief
 #: also offered. A Korean treasury filing does NOT state the action as
@@ -306,8 +376,25 @@ def tier_for_structured_facts(
     None rather than a default for the two templates not covered, and
     None whenever the figure the rule needs was withheld — a rule that
     cannot be evaluated must not quietly pick a side."""
-    if facts is None or facts.template in (SUPPLY_CONTRACT, FACILITY_INVESTMENT):
+    if facts is None or facts.template == FACILITY_INVESTMENT:
         return None
+
+    if facts.template == SUPPLY_CONTRACT:
+        # Only the floor: at or above it, the document type decides as
+        # before. A withheld value cannot be measured, so it does not
+        # pick a side either.
+        if facts.amount_won is not None and facts.amount_won < SUPPLY_CONTRACT_HIGH_FLOOR_WON:
+            return NewsMaterialityTier.WATCHLIST
+        return None
+
+    if facts.template == DERIVATIVES_LOSS:
+        if facts.ratio_percent is None:
+            # Without the filing's own share of equity the threshold
+            # cannot be tested: not High.
+            return NewsMaterialityTier.WATCHLIST
+        if facts.ratio_percent >= DERIVATIVES_LOSS_HIGH_PERCENT_OF_EQUITY:
+            return NewsMaterialityTier.HIGH_SIGNAL
+        return NewsMaterialityTier.WATCHLIST
 
     if facts.template == PROVISIONAL_RESULTS:
         return NewsMaterialityTier.HIGH_SIGNAL

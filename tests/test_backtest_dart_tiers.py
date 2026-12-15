@@ -339,14 +339,35 @@ def test_report_sections():
 def test_high_lines_carry_the_contract_amount_and_revenue_share():
     client, outcomes, notes = _run()
     report = bt.format_report(outcomes, notes, _companies(PSK, TES), client.requests)
-    high = report.split("High filings (3)\n", 1)[1].splitlines()
+    high = report.split("High filings (3)\n", 1)[1].split("\n\n", 1)[0].splitlines()
     assert len(high) == 3
-    assert high[0].startswith("  2026-10-15  TES Co., Ltd.  [supply_or_sales_contract]")
+    # Each line carries the receipt number, so a filing can be looked up.
+    assert high[0].startswith("  2026-10-15  20261015000007  TES Co., Ltd.  [supply_or_sales_contract]")
     assert high[0].endswith("| amount withheld, % of revenue withheld")
-    assert high[1].startswith("  2026-11-01  TES Co., Ltd.  [financing]")
+    assert high[1].startswith("  2026-11-01  20261101000008  TES Co., Ltd.  [financing]")
     assert "|" not in high[1]
-    assert high[2].startswith("  2026-11-03  PSK INC.  [supply_or_sales_contract]")
+    assert high[2].startswith("  2026-11-03  20261103000001  PSK INC.  [supply_or_sales_contract]")
     assert high[2].endswith("| ₩48,213,000,000, 11.69% of revenue")
+
+
+def test_excerpts_are_printed_only_when_asked():
+    client, outcomes, notes = _run()
+    plain = bt.format_report(outcomes, notes, _companies(PSK, TES), client.requests)
+    shown = bt.format_report(outcomes, notes, _companies(PSK, TES), client.requests, show_excerpts=True)
+    assert "excerpt:" not in plain
+    high = shown.split("High filings (3)\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    # Every High line is followed by its excerpt: the filing's own text.
+    assert [line.startswith("      excerpt: ") for line in high] == [False, True] * 3
+    assert "48,213,000,000" in high[5]
+
+
+def test_all_tracked_selects_every_active_dart_issuer():
+    from src.config.tracked_companies import get_tracked_companies_for_source
+
+    companies, unknown = bt.select_companies(None, all_tracked=True)
+    assert unknown == []
+    assert companies == list(get_tracked_companies_for_source("OpenDART / DART"))
+    assert len(companies) == 86
 
 
 # --- writes nothing ---------------------------------------------------

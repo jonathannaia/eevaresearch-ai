@@ -42,12 +42,14 @@ from src.data_access.daily_news.filing_signal_tiers import (
     DART_SUBSIDIARY_MARKERS,
     SUBSIDIARY_CARD_LABEL,
     base_category_of,
+    dart_title_requires_figures,
     is_amendment_category,
     is_dart_subsidiary_filing,
     tier_for_amendment,
     tier_for_filing_category,
     tier_for_structured_facts,
     tier_for_subsidiary_filing,
+    tier_without_figures,
 )
 from src.data_access.daily_news import dart_structured_fields, filing_event_headline
 from src.data_access.dart import retry_policy
@@ -575,6 +577,11 @@ def build_filing_signal_story(
         # An unmapped category is not guessed at. See
         # filing_signal_tiers for why there is no default.
         return None
+    if filing.source_name == _DART_SOURCE:
+        # A results, forecast or derivatives-loss filing whose figures
+        # were not read is never High: its card would be the document
+        # type alone. See filing_signal_tiers.tier_without_figures.
+        tier = tier_without_figures(tier, filing.report_nm or "", facts)
 
     reasons = [f"filing_event:{category}"]
     label = SUBSIDIARY_CARD_LABEL if subsidiary_copy else card_label_for(category)
@@ -771,6 +778,67 @@ def subsidiary_copy_decisions(
     return decisions
 
 
+# --- Two results filings on one day -----------------------------------
+# Korea batch 2's backtest: Sanil Electric filed two provisional-results
+# disclosures on 2026-11-04. One was read into figures; the other parsed
+# to nothing and would have been a second card for the same quarter
+# under the bare document type. When an issuer files more than one
+# provisional-results disclosure on the same day and at least one of
+# them yields figures, the ones that yield none are not published. Both
+# are published when both yield figures (a consolidated and a
+# non-consolidated result are different numbers), and both when neither
+# does (each then at Early, see tier_without_figures).
+#
+# A sibling whose document has not been read yet is not decided here:
+# the document hold covers it, and the projection re-runs every tick.
+RESULTS_SIBLING_WITHOUT_FIGURES = "same-day results filing with figures published instead"
+_PROVISIONAL_RESULTS_MARKER = "(\uc7a0\uc815)\uc2e4\uc801"  # (잠정)실적
+
+
+def _is_provisional_results_filing(filing: FilingEvent) -> bool:
+    compact = "".join((filing.report_nm or "").split())
+    return (
+        filing.source_name == _DART_SOURCE
+        and _PROVISIONAL_RESULTS_MARKER in compact
+        and _DART_AMENDMENT_MARKER not in compact
+    )
+
+
+def _has_results_figures(excerpt: str | None) -> bool:
+    facts = dart_structured_fields.parse_structured_fields(excerpt)
+    return (
+        facts is not None
+        and facts.template == dart_structured_fields.PROVISIONAL_RESULTS
+        and facts.has_headline_numbers
+    )
+
+
+def results_sibling_decisions(
+    filings, excerpts_by_story_id: dict[str, str | None],
+) -> dict[str, str]:
+    """story id -> RESULTS_SIBLING_WITHOUT_FIGURES for each provisional-
+    results filing that yielded no figures while a same-issuer, same-day
+    sibling did. Pure."""
+    groups: dict[tuple[str, str], list[FilingEvent]] = {}
+    for filing in filings:
+        if _is_provisional_results_filing(filing):
+            day = "".join(ch for ch in (filing.rcept_dt or "") if ch.isdigit())
+            groups.setdefault((filing.corp_code, day), []).append(filing)
+    decisions: dict[str, str] = {}
+    for siblings in groups.values():
+        if len(siblings) < 2:
+            continue
+        parsed = {story_id_for(f): _has_results_figures(excerpts_by_story_id.get(story_id_for(f))) for f in siblings}
+        if not any(parsed.values()):
+            continue
+        for filing in siblings:
+            story_id = story_id_for(filing)
+            read = bool((excerpts_by_story_id.get(story_id) or "").strip())
+            if read and not parsed[story_id]:
+                decisions[story_id] = RESULTS_SIBLING_WITHOUT_FIGURES
+    return decisions
+
+
 # --- Held until the document is read ----------------------------------
 # Live, 2026-12-15 08:52 UTC: the first tick after the 44 Korea-expansion
 # issuers were resolved published five DART stories as "Facility
@@ -788,6 +856,18 @@ def subsidiary_copy_decisions(
 # measured, or DOCUMENT_WAIT_MAX_HOURS have passed since it was first
 # detected. Each of those is a named reason the worker logs.
 DOCUMENT_WAIT_MAX_HOURS = 48
+
+
+def needs_document_for_feed(category: str, report_nm: str | None) -> bool:
+    """Whether a DART filing's card is read from its document: its
+    category is document-dependent, or its title is one whose figures
+    decide the tier (a derivatives loss sits under risk_disclosure, a
+    forecast under results_forecast — neither was held before Korea
+    batch 2)."""
+    return (
+        base_category_of(category or "") in DART_DOCUMENT_DEPENDENT_CATEGORIES
+        or dart_title_requires_figures(report_nm or "")
+    )
 
 HELD_AWAITING_DOCUMENT = "held until its document is read"
 FALLBACK_DOCUMENT_FAILED = "document failed permanently"
@@ -809,7 +889,7 @@ def document_hold_decision(
     if filing.source_name != _DART_SOURCE or (document.excerpt or "").strip():
         return False, None
     candidate = _resolve_candidate(filing, matched_rules)
-    if candidate is None or base_category_of(candidate.event_category) not in DART_DOCUMENT_DEPENDENT_CATEGORIES:
+    if candidate is None or not needs_document_for_feed(candidate.event_category, filing.report_nm):
         return False, None
     if document.document_status == DOCUMENT_FAILED:
         return False, FALLBACK_DOCUMENT_FAILED
@@ -879,11 +959,11 @@ def project_filing_signals_with_report(
     third party's account of it, and showing both is the point."""
     seen_ids: set[str] = set()
     stories: list[EditorialStory] = []
-    withheld = subsidiary_copy_decisions(
-        [filing for filing, _rules in filings_with_rules],
-        {sid: doc.excerpt for sid, doc in (documents_by_story_id or {}).items()},
-        now=retrieved_at,
-    )
+    excerpts_by_story_id = {sid: doc.excerpt for sid, doc in (documents_by_story_id or {}).items()}
+    batch = [filing for filing, _rules in filings_with_rules]
+    withheld = subsidiary_copy_decisions(batch, excerpts_by_story_id, now=retrieved_at)
+    for story_id, reason in results_sibling_decisions(batch, excerpts_by_story_id).items():
+        withheld.setdefault(story_id, reason)
     without_document: dict[str, str] = {}
     for filing, matched_rules in filings_with_rules:
         story_id = story_id_for(filing)

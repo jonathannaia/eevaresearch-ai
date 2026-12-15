@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-LEXICON_VERSION = "v2-2026-12"
+LEXICON_VERSION = "v3-2026-12"
 
 # Routine, high-frequency filings that are procedurally required and
 # essentially never material on their own — confirmed by volume in the
@@ -136,6 +136,12 @@ KOREAN_KEYWORD_LEXICON: dict[str, tuple[str, tuple[str, ...]]] = {
         "bonus_issue_decision",
         ("무상증자결정",),  # "주요사항보고서(무상증자결정)"
     ),
+    # --- v3 (2026-12-16, Korea batch 2 backtest). The issuer's own
+    # forecast, which 실적 put under `earnings` with the results.
+    "results_forecast": (
+        "results_or_business_forecast",
+        ("영업실적등에대한전망",),  # "연결재무제표기준영업실적등에대한전망(공정공시)"
+    ),
 }
 
 #: Category -> report-name substrings that VETO it even when one of its
@@ -146,7 +152,7 @@ KOREAN_KEYWORD_LEXICON: dict[str, tuple[str, tuple[str, ...]]] = {
 #: registration's own title. Each veto is a document name, never a
 #: topic word.
 CATEGORY_TITLE_EXCLUSIONS: dict[str, tuple[str, ...]] = {
-    "earnings": ("결산실적공시예고", "증권발행실적보고서"),
+    "earnings": ("결산실적공시예고", "증권발행실적보고서", "영업실적등에대한전망"),
     "financing": ("증권신고서(채무증권)",),
     "bonus_issue": ("유무상증자",),
 }

@@ -65,6 +65,7 @@ CASH_DIVIDEND = "cash_dividend"
 TREASURY_ACQUISITION = "treasury_acquisition"
 TREASURY_DISPOSAL = "treasury_disposal"
 PROVISIONAL_RESULTS = "provisional_results"
+DERIVATIVES_LOSS = "derivatives_loss"
 
 #: field key -> the statutory label(s) DART prints, longest first so a
 #: label that contains another ("자기자본대비" vs "자기자본") cannot be
@@ -107,6 +108,19 @@ _TEMPLATES[TREASURY_ACQUISITION] = {
     "start_date": ("\uc2dc\uc791\uc77c",),
     "end_date": ("\uc885\ub8cc\uc77c",),
 }
+#: 파생상품거래손실발생 (a derivatives trading loss). Observed live on
+#: SK Hynix's 2026-08-14 filing (KOSPI form):
+#:   2. 손실발생내역 손실발생금액(원) (기신고분 제외) 3,977,121,095,025
+#:      자기자본(원) 120,666,750,890,698 자기자본대비(%) 3.3
+#: "(기신고분 제외)" ("excluding amounts already reported") sits between
+#: the label and the figure, and is skipped before the figure is read.
+_TEMPLATES[DERIVATIVES_LOSS] = {
+    "amount": ("\uc190\uc2e4\ubc1c\uc0dd\uae08\uc561",),          # 손실발생금액
+    "equity": ("\uc790\uae30\uc790\ubcf8",),                      # 자기자본
+    "ratio": ("\uc790\uae30\uc790\ubcf8\ub300\ube44",),          # 자기자본대비
+    "large_corporation": ("\ub300\uaddc\ubaa8\ubc95\uc778\uc5ec\ubd80",),
+}
+_ALREADY_REPORTED_EXCLUDED_RE = re.compile(r"^\(\s*\uae30\uc2e0\uace0\ubd84\s*\uc81c\uc678\s*\)\s*")  # (기신고분 제외)
 _TEMPLATES[TREASURY_DISPOSAL] = {
     "shares": ("\ucc98\ubd84\uc608\uc815\uc8fc\uc2dd",),              # 처분예정주식
     "amount": ("\ucc98\ubd84\uc608\uc815\uae08\uc561",),              # 처분예정금액
@@ -128,6 +142,7 @@ _TEMPLATE_SIGNATURES: tuple[tuple[str, str], ...] = (
     (CASH_DIVIDEND, "\ubc30\ub2f9\uae08\ucd1d\uc561(\uc6d0)"),
     (TREASURY_ACQUISITION, "\ucde8\ub4dd\uc608\uc815\uae08\uc561(\uc6d0)"),
     (TREASURY_DISPOSAL, "\ucc98\ubd84\uc608\uc815\uae08\uc561(\uc6d0)"),
+    (DERIVATIVES_LOSS, "\uc190\uc2e4\ubc1c\uc0dd\uae08\uc561(\uc6d0)"),  # 손실발생금액(원)
 )
 
 # ------------------------------------------------------------
@@ -173,6 +188,45 @@ _KOSDAQ_COUNTERPARTY_STOPS: tuple[str, ...] = (
 )
 
 
+#: Words a filing uses to say WHO the counterparty is will be disclosed
+#: later, not who it is. Korea batch 2's backtest printed Sanil
+#: Electric's counterparty field into three headlines as "...상호 보안
+#: 유지 계약 규정에 의해 공시유보기한 이후 공개될 예정입니다...": a
+#: confidentiality sentence, not a name. Such a counterparty is recorded
+#: as withheld, exactly like one filed as "-".
+_WITHHELD_COUNTERPARTY_MARKERS: tuple[str, ...] = (
+    "\ubcf4\uc548\uc720\uc9c0",          # 보안유지 confidentiality
+    "\ube44\ubc00\uc720\uc9c0",          # 비밀유지 secrecy
+    "\uacf5\uc2dc\uc720\ubcf4",          # 공시유보 disclosure deferred
+    "\uc720\ubcf4\uae30\ud55c",          # 유보기한 deferral deadline
+    "\ube44\uacf5\uac1c",                # 비공개 not disclosed
+    "\uacf5\uac1c\ub420 \uc608\uc815",    # 공개될 예정 to be disclosed
+    "\uacf5\uac1c \uc608\uc815",          # 공개 예정
+    "\ubbf8\uacf5\uac1c",                # 미공개
+)
+
+#: A name is not a sentence. Korean prose ends its sentences in
+#: "-니다"/"-ㅂ니다" or "-함"/"-임"; a counterparty value carrying any of
+#: these, or longer than any real name, is body text that ran into the
+#: field, and is never shown. Checked after the withheld markers, so a
+#: confidentiality sentence is still reported as withheld.
+_PROSE_ENDINGS: tuple[str, ...] = ("\ub2c8\ub2e4", "\uc608\uc815")  # 니다, 예정
+_MAX_COUNTERPARTY_CHARS = 120
+
+
+def counterparty_is_withheld(value: str | None) -> bool:
+    """True when the counterparty field says the name is confidential
+    or will be disclosed later, rather than naming anyone."""
+    compact = value or ""
+    return any(marker in compact for marker in _WITHHELD_COUNTERPARTY_MARKERS)
+
+
+def counterparty_is_prose(value: str | None) -> bool:
+    """True when the field holds a sentence rather than a name."""
+    text = (value or "").strip()
+    return len(text) > _MAX_COUNTERPARTY_CHARS or any(ending in text for ending in _PROSE_ENDINGS)
+
+
 def _cut_at_first(value: str, stops: tuple[str, ...]) -> str:
     cut = min((i for i in (value.find(stop) for stop in stops) if i >= 0), default=-1)
     value = value[:cut] if cut >= 0 else value
@@ -190,12 +244,14 @@ AMOUNT_LABELS: dict[str, str] = {
     TREASURY_ACQUISITION: "buyback",
     TREASURY_DISPOSAL: "disposal",
     PROVISIONAL_RESULTS: "revenue",
+    DERIVATIVES_LOSS: "loss",
 }
 RATIO_LABELS: dict[str, str] = {
     SUPPLY_CONTRACT: "of recent revenue",
     FACILITY_INVESTMENT: "of equity",
     CASH_DIVIDEND: "dividend yield",
     PROVISIONAL_RESULTS: "year on year",
+    DERIVATIVES_LOSS: "of equity",
 }
 
 #: "(원)" won, "(%)" percent, "(주)" shares — the unit DART prints
@@ -391,12 +447,24 @@ def parse_structured_fields(excerpt: str | None) -> StructuredFilingFacts | None
         values[key] = _value_after(text, end, next_start)
     if kosdaq_form and "counterparty" in values:
         values["counterparty"] = _cut_at_first(values["counterparty"], _KOSDAQ_COUNTERPARTY_STOPS)
+    if template == DERIVATIVES_LOSS and "amount" in values:
+        values["amount"] = _ALREADY_REPORTED_EXCLUDED_RE.sub("", values["amount"])
 
-    withheld = tuple(
+    withheld = [
         key for key in ("amount", "ratio", "counterparty", "detail")
         if key in values
         and (_first_numeric_token(values[key]) or values[key].strip()) in _WITHHELD_VALUES
-    )
+    ]
+    # A counterparty field holding a confidentiality sentence names no
+    # one: withheld. One holding any other sentence is not shown at all.
+    # Neither ever reaches a headline.
+    if "counterparty" in values and "counterparty" not in withheld:
+        if counterparty_is_withheld(values["counterparty"]):
+            withheld.append("counterparty")
+            values["counterparty"] = "-"
+        elif counterparty_is_prose(values["counterparty"]):
+            values["counterparty"] = "-"
+    withheld = tuple(withheld)
 
     def present(key: str) -> str | None:
         value = values.get(key, "").strip()
@@ -560,6 +628,7 @@ EVENT_LABELS: dict[str, str] = {
     TREASURY_ACQUISITION: "treasury share buyback",
     TREASURY_DISPOSAL: "treasury share disposal",
     PROVISIONAL_RESULTS: "provisional revenue",
+    DERIVATIVES_LOSS: "derivatives trading loss",
 }
 
 AS_FILED_SUFFIX = " (as filed)"
@@ -577,7 +646,12 @@ _WITHHELD_NOTES: dict[str, str] = {
     CASH_DIVIDEND: "dividend total withheld",
     TREASURY_ACQUISITION: "buyback value withheld",
     TREASURY_DISPOSAL: "disposal value withheld",
+    DERIVATIVES_LOSS: "loss amount withheld",
 }
+
+#: How a headline names a counterparty the filing withheld — filed as
+#: "-", or as a sentence saying the name will be disclosed later.
+UNDISCLOSED_COUNTERPARTY = "an undisclosed counterparty"
 
 
 def structured_headline(
@@ -606,7 +680,8 @@ def structured_headline(
     counterparty = counterparty_for_display(facts.counterparty)
     if facts.amount_won is None and facts.ratio_percent is None and counterparty is None:
         # No figures and nobody named: the field table said nothing the
-        # document type has not already said.
+        # document type has not already said. A withheld counterparty is
+        # not a name, so it does not make a headline on its own.
         return None
 
     lead = f"{rounded_won(facts.amount_won)} {event}" if facts.amount_won is not None else event
@@ -614,6 +689,10 @@ def structured_headline(
     if counterparty is not None:
         name = counterparty.text + (AS_FILED_SUFFIX if counterparty.as_filed else "")
         lead = f"{lead} with {name}"
+    elif "counterparty" in facts.withheld:
+        # Curated English, never the filing's own sentence: the field
+        # said only that the name is confidential.
+        lead = f"{lead} with {UNDISCLOSED_COUNTERPARTY}"
 
     # Per-share and share-count sit next to the total rather than
     # replacing it: a dividend reader wants both the cheque and the
@@ -665,6 +744,7 @@ EXACT_NOTE_LABELS: dict[str, str] = {
     TREASURY_ACQUISITION: "Buyback value",
     TREASURY_DISPOSAL: "Disposal value",
     PROVISIONAL_RESULTS: "Revenue",
+    DERIVATIVES_LOSS: "Loss",
 }
 
 
@@ -729,12 +809,46 @@ def exact_figure_note(facts: StructuredFilingFacts) -> str | None:
 # unit, or none, is skipped rather than scaled by a guess — a wrong
 # multiplier here is a thousand-fold error in a headline.
 
-_RESULTS_TABLE_HEADING = "연결실적내용"      # 연결실적내용
-_RESULTS_UNIT_MILLIONS = "백만원"                        # 백만원
+#
+# EVERY UNIT DART PRINTS, NOT ONE. The first version read 백만원 only,
+# and the rest returned nothing — which the bridge then published at
+# High under the generic "Earnings or Results Report" headline. Observed
+# live: Samsung Electronics files in 억원 (2026-10-29) and in 조원 with
+# two decimals (2026-10-08); Hanwha Aerospace and KAI in 억원. Each unit
+# is matched as DART prints it after "단위 :" and the figure is scaled
+# by exactly that unit. A figure that does not come out as a whole
+# number of won is skipped rather than rounded.
+#
+# CONSOLIDATED OR NOT. The consolidated form's heading is "연결실적내용";
+# 영업(잠정)실적(공정공시), the non-consolidated form, heads the same table
+# "실적내용". Both end in 실적내용, which is what is required.
+
+_RESULTS_TABLE_HEADING = "\uc2e4\uc801\ub0b4\uc6a9"   # 실적내용 (연결실적내용 too)
+_RESULTS_UNIT_RE = re.compile(
+    "\ub2e8\uc704\\s*:\\s*(\uc870\uc6d0|\uc5b5\uc6d0|\ubc31\ub9cc\uc6d0|\ucc9c\uc6d0|\uc6d0)"  # 단위 : 조원|억원|백만원|천원|원
+)
+_RESULTS_UNIT_MULTIPLIERS: dict[str, int] = {
+    "\uc870\uc6d0": 1_000_000_000_000,   # 조원
+    "\uc5b5\uc6d0": 100_000_000,         # 억원
+    "\ubc31\ub9cc\uc6d0": 1_000_000,     # 백만원
+    "\ucc9c\uc6d0": 1_000,               # 천원
+    "\uc6d0": 1,                         # 원
+}
 _RESULTS_REVENUE_ROW = "매출액"                          # 매출액
 _RESULTS_THIS_PERIOD = "당해실적"                    # 당해실적
 _RESULTS_OPERATING_ROW = "\uc601\uc5c5\uc774\uc775"   # 영업이익
-_MILLION = 1_000_000
+
+
+def _scaled_won(token: str, multiplier: int) -> int | None:
+    """A table cell in won, or None when it is not a number or does not
+    scale to a whole number of won."""
+    value = _as_decimal(token)
+    if value is None:
+        return None
+    won = value * multiplier
+    if won != won.to_integral_value():
+        return None
+    return int(won)
 
 
 def parse_provisional_results(excerpt: str | None) -> StructuredFilingFacts | None:
@@ -747,10 +861,16 @@ def parse_provisional_results(excerpt: str | None) -> StructuredFilingFacts | No
     text = _normalise(excerpt or "")
     if not text or is_amendment_body(text):
         return None
-    if _RESULTS_TABLE_HEADING not in text or _RESULTS_UNIT_MILLIONS not in text:
+    heading = text.find(_RESULTS_TABLE_HEADING)
+    if heading < 0:
         return None
+    # The unit declared for THIS table: the first after its heading.
+    unit = _RESULTS_UNIT_RE.search(text, heading)
+    if unit is None:
+        return None
+    multiplier = _RESULTS_UNIT_MULTIPLIERS[unit.group(1)]
 
-    row = text.find(_RESULTS_REVENUE_ROW)
+    row = text.find(_RESULTS_REVENUE_ROW, unit.end())
     if row < 0:
         return None
     marker = text.find(_RESULTS_THIS_PERIOD, row)
@@ -759,21 +879,21 @@ def parse_provisional_results(excerpt: str | None) -> StructuredFilingFacts | No
     token = _first_numeric_token(text[marker + len(_RESULTS_THIS_PERIOD):])
     if token is None or token in _WITHHELD_VALUES:
         return None
-    millions = _as_int(token)
-    if millions is None:
+    revenue = _scaled_won(token, multiplier)
+    if revenue is None:
         return None
 
-    operating, operating_yoy = _operating_profit(text)
+    operating, operating_yoy = _operating_profit(text, multiplier, start=row)
     return StructuredFilingFacts(
         template=PROVISIONAL_RESULTS,
-        amount_won=millions * _MILLION,
+        amount_won=revenue,
         ratio_percent=_year_on_year_percent(text[marker + len(_RESULTS_THIS_PERIOD):]),
         operating_profit_won=operating,
         operating_profit_yoy=operating_yoy,
     )
 
 
-def _operating_profit(text: str) -> tuple[int | None, Decimal | None]:
+def _operating_profit(text: str, multiplier: int, start: int = 0) -> tuple[int | None, Decimal | None]:
     """The 영업이익 row, read with the same contract as the revenue
     row. (None, None) when the row is absent or truncated — the
     excerpt is capped and this row sits below the revenue one, so it
@@ -783,7 +903,7 @@ def _operating_profit(text: str) -> tuple[int | None, Decimal | None]:
     The figure is signed: 두산로보틱스 filed -13,404 for the quarter,
     which is an operating LOSS, and dropping the sign would turn it
     into a profit."""
-    row = text.find(_RESULTS_OPERATING_ROW)
+    row = text.find(_RESULTS_OPERATING_ROW, start)
     if row < 0:
         return None, None
     marker = text.find(_RESULTS_THIS_PERIOD, row)
@@ -793,10 +913,10 @@ def _operating_profit(text: str) -> tuple[int | None, Decimal | None]:
     token = _first_numeric_token(rest)
     if token is None or token in _WITHHELD_VALUES:
         return None, None
-    millions = _as_int(token)
-    if millions is None:
+    won = _scaled_won(token, multiplier)
+    if won is None:
         return None, None
-    return millions * _MILLION, _year_on_year_percent(rest)
+    return won, _year_on_year_percent(rest)
 
 
 #: this | prior quarter | QoQ% | swing flag | year-ago | YoY% | swing flag

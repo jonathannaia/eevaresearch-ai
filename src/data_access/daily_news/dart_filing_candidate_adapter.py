@@ -67,6 +67,8 @@ _INCLUDED_CATEGORIES: frozenset[str] = frozenset({
     # Tiered in filing_signal_tiers.FILING_CATEGORY_TIERS.
     "interim_report", "results_date_notice", "securities_issuance_report",
     "debt_securities_registration", "bonus_issue",
+    # v3 (2026-12-16): the issuer's own forecast, split out of `earnings`.
+    "results_forecast",
 })
 
 

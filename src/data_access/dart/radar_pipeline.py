@@ -36,7 +36,10 @@ from src.data_access.dart.candidate_store import CandidatePersistence
 from src.data_access.dart.client import DartClient
 from src.data_access.daily_news.dart_filing_candidate_adapter import map_dart_filing_to_candidate
 from src.data_access.daily_news.filing_event_models import FilingDerivedNewsCandidate
-from src.data_access.daily_news.filing_signal_tiers import DART_DOCUMENT_DEPENDENT_CATEGORIES
+from src.data_access.daily_news.filing_signal_tiers import (
+    DART_DOCUMENT_DEPENDENT_CATEGORIES,
+    dart_title_requires_figures,
+)
 from src.data_access.dart.document_extractor import assess_excerpt_quality
 from src.data_access.translation import translation_service
 from src.data_access.translation.interfaces import TranslationProvider
@@ -82,7 +85,7 @@ def _needs_document_for_feed(candidate: CandidateSignal) -> bool:
     return any(
         (rule or "").split(":", 1)[0] in DART_DOCUMENT_DEPENDENT_CATEGORIES
         for rule in candidate.matched_rules
-    )
+    ) or dart_title_requires_figures(candidate.filing.report_nm or "")
 
 
 def processing_order(candidates) -> list[CandidateSignal]:

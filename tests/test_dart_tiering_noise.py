@@ -91,13 +91,22 @@ def test_a_results_date_notice_is_background(report_nm):
     assert _tier(report_nm) is B
 
 
-@pytest.mark.parametrize("report_nm", [
-    "연결재무제표기준영업(잠정)실적(공정공시)",
-    "연결재무제표기준영업실적등에대한전망(공정공시)",
-])
-def test_the_results_themselves_stay_high(report_nm):
-    assert "earnings" in _categories(report_nm) or "guidance" in _categories(report_nm)
-    assert _tier(report_nm) is H
+def test_the_results_themselves_stay_high_with_their_figures():
+    # Korea batch 2 (2026-12-16): High needs the filing's own figures. The
+    # real LG Innotek excerpt yields them; without a document the same
+    # filing is Early (tests/test_dart_headline_gaps.py).
+    from tests.dart_real_excerpts import LG_INNOTEK_RESULTS
+
+    report_nm = "연결재무제표기준영업(잠정)실적(공정공시)"
+    assert _categories(report_nm) == {"earnings"}
+    assert _tier(report_nm, LG_INNOTEK_RESULTS) is H
+    assert _tier(report_nm) is E
+
+
+def test_a_forecast_is_its_own_category_and_early_without_figures():
+    report_nm = "연결재무제표기준영업실적등에대한전망(공정공시)"
+    assert _categories(report_nm) == {"results_forecast"}
+    assert _tier(report_nm) is E
 
 
 def test_an_amendment_never_lifts_a_background_document_to_early():
@@ -143,7 +152,7 @@ def test_a_rights_and_bonus_issue_stays_financing():
 
 @pytest.mark.parametrize("category", [
     "interim_report", "results_date_notice", "securities_issuance_report",
-    "debt_securities_registration", "bonus_issue",
+    "debt_securities_registration", "bonus_issue", "results_forecast",
 ])
 def test_every_new_category_reaches_the_bridge(category):
     assert category in FILING_CATEGORY_TIERS

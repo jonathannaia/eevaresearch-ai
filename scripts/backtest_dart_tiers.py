@@ -91,6 +91,7 @@ from src.data_access.daily_news import dart_structured_fields as D
 from src.data_access.daily_news.dart_filing_candidate_adapter import map_dart_filing_to_candidate
 from src.data_access.daily_news.filing_signal_bridge import (
     build_filing_signal_story,
+    results_sibling_decisions,
     story_id_for,
     subsidiary_copy_decisions,
 )
@@ -181,11 +182,18 @@ class FilingOutcome:
     facts: D.StructuredFilingFacts | None
     #: "fetched", "failed", "not needed" or "over cap".
     document: str
+    #: The 600-character excerpt the live candidate would hold, or None.
+    excerpt: str | None = None
 
 
-def select_companies(tickers: list[str] | None) -> tuple[list[TrackedCompany], list[str]]:
+def select_companies(
+    tickers: list[str] | None, *, all_tracked: bool = False,
+) -> tuple[list[TrackedCompany], list[str]]:
     """The tracked DART companies for these KRX codes, in the order
-    given, and any code that is not a tracked DART issuer."""
+    given, and any code that is not a tracked DART issuer. With
+    all_tracked, every active DART issuer in registry order."""
+    if all_tracked:
+        return list(get_tracked_companies_for_source(DART_SOURCE)), []
     wanted = list(dict.fromkeys(tickers or KOREA_EXPANSION_TICKERS))
     by_code = {c.krx_code: c for c in get_tracked_companies_for_source(DART_SOURCE, active_only=False)}
     unknown = [code for code in wanted if code not in by_code]
@@ -313,10 +321,12 @@ def run_backtest(
     # A parent's copy of a tracked subsidiary's own filing is withheld
     # across the whole batch, as project_filing_signals() withholds it.
     all_filings = [filing for _company, filings in filings_by_company for filing in filings]
-    withheld = subsidiary_copy_decisions(
-        all_filings, {story_id_for(f): excerpts.get(f.rcept_no) for f in all_filings},
-        now=retrieved_at,
-    )
+    excerpts_by_story_id = {story_id_for(f): excerpts.get(f.rcept_no) for f in all_filings}
+    withheld = subsidiary_copy_decisions(all_filings, excerpts_by_story_id, now=retrieved_at)
+    # A second same-day results filing with no figures, as the
+    # projection withholds it.
+    for story_id, reason in results_sibling_decisions(all_filings, excerpts_by_story_id).items():
+        withheld.setdefault(story_id, reason)
 
     outcomes: list[FilingOutcome] = []
     for company, filings in filings_by_company:
@@ -329,6 +339,7 @@ def run_backtest(
                     unpublished_reason=withheld_reason,
                     facts=D.parse_structured_fields(excerpt),
                     document=document_state.get(filing.rcept_no, "not needed"),
+                    excerpt=excerpt,
                 ))
                 continue
             story = build_filing_signal_story(
@@ -357,6 +368,7 @@ def run_backtest(
                 unpublished_reason="" if story is not None else _unpublished_reason(filing, adapter_accepted),
                 facts=D.parse_structured_fields(excerpt),
                 document=document_state.get(filing.rcept_no, "not needed"),
+                excerpt=excerpt,
             ))
     return outcomes, notes
 
@@ -375,7 +387,33 @@ def _contract_note(facts: D.StructuredFilingFacts | None) -> str:
     return f" | {amount}, {ratio}"
 
 
-def format_report(outcomes: list[FilingOutcome], notes: dict, companies: list[TrackedCompany], requests: int) -> str:
+#: Categories whose Early filings are listed too: the ones the figure
+#: rules move between High and Early (results, forecasts, derivatives
+#: losses, contracts under the floor), so a re-run shows where each went.
+EARLY_LISTED_CATEGORIES: frozenset[str] = frozenset({
+    "earnings", "results_forecast", "risk_disclosure", "supply_or_sales_contract",
+})
+
+
+def _filing_line(o: FilingOutcome) -> str:
+    return (
+        f"  {o.filing.rcept_dt}  {o.filing.rcept_no}  {o.company.name}  [{o.category}]  "
+        f"{o.headline}{_contract_note(o.facts)}"
+    )
+
+
+def _excerpt_lines(o: FilingOutcome) -> list[str]:
+    """The excerpt the tier and headline were read from: filing text
+    only, never anything from the request."""
+    if not o.excerpt:
+        return [f"      excerpt: none ({o.document})"]
+    return [f"      excerpt: {' '.join(o.excerpt.split())}"]
+
+
+def format_report(
+    outcomes: list[FilingOutcome], notes: dict, companies: list[TrackedCompany], requests: int,
+    *, show_excerpts: bool = False,
+) -> str:
     lines: list[str] = []
     bgn_de, end_de = notes["window"]
     lines.append(f"DART tier backtest — {len(companies)} issuers, {bgn_de}..{end_de}, read-only")
@@ -424,9 +462,22 @@ def format_report(outcomes: list[FilingOutcome], notes: dict, companies: list[Tr
     if not high:
         lines.append("  (none)")
     for o in sorted(high, key=lambda o: (o.filing.rcept_dt, o.company.name, o.filing.rcept_no)):
-        lines.append(
-            f"  {o.filing.rcept_dt}  {o.company.name}  [{o.category}]  {o.headline}{_contract_note(o.facts)}"
-        )
+        lines.append(_filing_line(o))
+        if show_excerpts:
+            lines.extend(_excerpt_lines(o))
+    lines.append("")
+
+    early = [
+        o for o in outcomes
+        if o.tier == NewsMaterialityTier.WATCHLIST and (o.category or "") in EARLY_LISTED_CATEGORIES
+    ]
+    lines.append(f"Early results, forecasts, derivatives losses and contracts ({len(early)})")
+    if not early:
+        lines.append("  (none)")
+    for o in sorted(early, key=lambda o: (o.filing.rcept_dt, o.company.name, o.filing.rcept_no)):
+        lines.append(_filing_line(o))
+        if show_excerpts:
+            lines.extend(_excerpt_lines(o))
     return "\n".join(lines)
 
 
@@ -440,6 +491,10 @@ def main(argv: list[str] | None = None, *, client_factory=DartClient, sleep=time
                         help=f"wait before every DART request (default {DEFAULT_PAUSE_SECONDS})")
     parser.add_argument("--max-documents", type=int, default=DEFAULT_MAX_DOCUMENTS,
                         help=f"cap on document.xml fetches (default {DEFAULT_MAX_DOCUMENTS})")
+    parser.add_argument("--all-tracked", action="store_true",
+                        help="every active tracked DART issuer instead of --ticker")
+    parser.add_argument("--show-excerpts", action="store_true",
+                        help="print the document excerpt under every listed filing")
     parser.add_argument("--api-key-env", default=DEFAULT_API_KEY_ENV,
                         help=f"environment variable holding the OpenDART key (default {DEFAULT_API_KEY_ENV})")
     args = parser.parse_args(argv)
@@ -450,7 +505,10 @@ def main(argv: list[str] | None = None, *, client_factory=DartClient, sleep=time
     if args.max_documents < 0:
         print("ERROR: --max-documents cannot be negative.", file=sys.stderr)
         return 2
-    companies, unknown = select_companies(args.ticker)
+    if args.all_tracked and args.ticker:
+        print("ERROR: --all-tracked and --ticker cannot be combined.", file=sys.stderr)
+        return 2
+    companies, unknown = select_companies(args.ticker, all_tracked=args.all_tracked)
     if unknown:
         print(f"ERROR: not tracked DART issuers: {', '.join(unknown)}", file=sys.stderr)
         return 2
@@ -467,7 +525,7 @@ def main(argv: list[str] | None = None, *, client_factory=DartClient, sleep=time
         # failures are reported and skipped.
         print(f"ERROR: DART corp code list could not be fetched: {safe_error(exc)}", file=sys.stderr)
         return 1
-    print(format_report(outcomes, notes, companies, client.requests))
+    print(format_report(outcomes, notes, companies, client.requests, show_excerpts=args.show_excerpts))
     return 0
 
 
