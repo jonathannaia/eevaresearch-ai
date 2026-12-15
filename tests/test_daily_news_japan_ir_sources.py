@@ -1,5 +1,7 @@
-"""Japan IR feeds (2026-12-15): seven English IR feeds, two per-source
-settings (content policy, IR item filter), and two retired feeds.
+"""Japan IR feeds (2026-12-15): seven English IR feeds, three per-source
+settings (content policy, IR item filter, issuer-bound), two retired
+feeds, the timely-disclosure tiering vocabulary, the "(PDF: 66.5KB)"
+title strip, and windowed title dedup for issuer-bound feeds.
 
 The title/link fixtures below are real items from the live feeds on
 2026-12-15, so the filters are pinned against what the publishers
@@ -12,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from src.data_access.daily_news import daily_news_pipeline, daily_news_store, rss_atom_client
+from src.data_access.daily_news.materiality_classification import classify_issuer_story, issuer_name_forms
 from src.data_access.daily_news.feed_registry import PILOT_FEEDS, DailyNewsFeedSource
 from src.data_access.daily_news.source_policies import (
     SourceContentPolicy,
@@ -26,6 +29,7 @@ from src.data_access.daily_news.source_registry import (
     find_registry_violations,
     validate_source_entry,
 )
+from src.models.daily_news_models import NewsMaterialityTier, SourceClass
 
 _NEW_IDS = (
     "softbank-group-ir-rss", "shin-etsu-ir-rss", "mitsubishi-electric-ir-rss", "towa-ir-rss",
@@ -59,6 +63,7 @@ def test_seven_japan_ir_sources_are_registered_valid_and_polled():
         assert entry.jurisdiction == "Japan" and entry.language == "English"
         assert entry.canonical_url.startswith("https://")
         assert entry.item_filter is not None and entry.item_filter.reason.strip()
+        assert entry.issuer_bound is True and _feed(entry.source_id).issuer_bound is True
         assert entry.source_id in polled
 
 
@@ -90,6 +95,9 @@ def test_existing_sources_keep_todays_defaults():
             continue
         assert entry.content_policy == SourceContentPolicy.EXCERPT_ALLOWED
         assert entry.item_filter is None
+        # Newsrooms carry partners' releases too, so they keep the
+        # "issuer not named" check.
+        assert entry.issuer_bound is False
 
 
 def test_mitsubishi_feed_url_keeps_the_only_query_form_the_site_serves():
@@ -106,6 +114,12 @@ def test_validation_requires_a_reason_for_headline_only_and_for_a_filter():
     assert item_filter_violations(SourceItemFilter(reason="r"))
     assert item_filter_violations(SourceItemFilter(reason="r", title_exclude_patterns=("(unclosed",)))
     assert item_filter_violations(SourceItemFilter(reason="r", link_path_prefixes=("ir/",)))
+
+
+def test_only_an_official_ir_source_may_be_issuer_bound():
+    newsroom = _entry("samsung-newsroom-rss")
+    assert newsroom.category != SourceCategory.OFFICIAL_IR
+    assert any("issuer_bound" in v for v in validate_source_entry(replace(newsroom, issuer_bound=True)))
 
 
 # --- IR item filters, pinned to live items ------------------------------
@@ -207,7 +221,7 @@ def _now_iso() -> str:
 
 def test_headline_only_source_stores_no_excerpt_summary_or_image(monkeypatch, tmp_path):
     source = _feed("softbank-group-ir-rss")
-    excerpt = "SoftBank Group Corp. announces that its Board of Directors resolved to pay an interim dividend."
+    excerpt = "SoftBank Group Corp. announces its financial results and an interim dividend."
     report, stories = _run(monkeypatch, tmp_path, source, [
         _raw("Dividend Payout (Interim Dividend)", "https://group.softbank/en/news/press/20261023_0", excerpt, _now_iso(),
              image_url="https://group.softbank/img/x.png"),
@@ -220,8 +234,10 @@ def test_headline_only_source_stores_no_excerpt_summary_or_image(monkeypatch, tm
     assert ref.excerpt_original is None and ref.image_url is None
     assert story.eeva_summary is None and not story.is_fallback_summary
     # Tiered on the headline alone, so the stored tier can be reproduced
-    # from stored text: the excerpt named SoftBank, the headline doesn't.
-    assert story.materiality_reasons == ("issuer_not_named",)
+    # from stored text: the excerpt would have made it High Signal.
+    assert (story.materiality_tier, story.materiality_reasons) == (
+        NewsMaterialityTier.WATCHLIST, ("timely_disclosure:dividend_payout",),
+    )
 
 
 def test_excerpt_allowed_source_behaves_as_before(monkeypatch, tmp_path):
@@ -246,12 +262,14 @@ def test_non_ir_items_are_dropped_before_tiering(monkeypatch, tmp_path):
         _raw("[Earnings Release Conference] Presentation Material for Second Quarter of FY2026 (PDF: 2.4MB)",
              "https://corporate.murata.com/en-global/newsroom/news/irnews/irnews/2026/1030b", None, now),
     ])
-    assert [s.headline for s in stories.values()] == ["Notice regarding Status of Acquisition of Treasury Shares (PDF: 66.5KB)"]
+    assert [s.headline for s in stories.values()] == ["Notice regarding Status of Acquisition of Treasury Shares"]
     reasons = {title: why for _, title, why in report.suppressed_items}
     assert reasons["Murata to Expand Production Capacity of Multilayer Ceramic Capacitors Going Forward"] == (
         "Not an IR item: link outside the IR section"
     )
-    assert reasons["[Earnings Release Conference] Presentation Material for Second Quarter of FY2026 (PDF: 2.4MB)"].startswith(
+    # The size label is stripped before the filter, so the report shows
+    # the stored form of the title.
+    assert reasons["[Earnings Release Conference] Presentation Material for Second Quarter of FY2026"].startswith(
         "Not an IR item: supporting material"
     )
 
@@ -274,3 +292,188 @@ def test_every_new_feed_url_is_on_one_of_its_own_domains(source_id):
     entry = _entry(source_id)
     host = entry.canonical_url.split("/")[2]
     assert host in entry.domains
+
+
+# --- Tiering: issuer-bound feeds and timely-disclosure phrasing --------
+#
+# The first five items each feed would have published on 2026-12-15
+# (35 in all), after the "(PDF: ...)" strip, with the tier and first
+# reason each now gets. Before this change 28 of the 35 were Background,
+# 24 of them only because the headline did not name the issuer. Tiered
+# on the headline alone here; for these items the excerpt, where the
+# feed has one, changes nothing (checked against the live run).
+
+HIGH, EARLY, BACKGROUND = (
+    NewsMaterialityTier.HIGH_SIGNAL, NewsMaterialityTier.WATCHLIST, NewsMaterialityTier.BACKGROUND,
+)
+_LIVE_35 = (
+    ('softbank-group-ir-rss', 'Earnings Results Briefing for Q2 FY2026（Consolidated Financial Report）', HIGH, 'timely_disclosure:results'),
+    ('softbank-group-ir-rss', 'Update on Acquisition of ABB Ltd’s Robotics Business', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('softbank-group-ir-rss', '(Update of Disclosed Matters) Change to Completion Timing for the Acquisition of Shares of Consolidated Subsidiary LINE MAN CORPORATION PTE. LTD.', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('softbank-group-ir-rss', 'Dividend Payout (Interim Dividend)', EARLY, 'timely_disclosure:dividend_payout'),
+    ('softbank-group-ir-rss', 'Completion of Early Redemption of EUR-denominated Senior Notes Issued in 2021', EARLY, 'timely_disclosure:early_redemption'),
+    ('shin-etsu-ir-rss', 'Notice Concerning Results of Acquisition of Own Shares Through Off-Auction Own Share Repurchase Trading System (ToSTNeT-3)', BACKGROUND, 'timely_disclosure_routine:own_share_status_report'),
+    ('shin-etsu-ir-rss', 'Notice Concerning Repurchase of Shares Based on Off-Auction Own Share Repurchase Trading System (ToSTNeT-3)', EARLY, 'timely_disclosure:own_share_repurchase'),
+    ('shin-etsu-ir-rss', 'Notice Concerning Decisions Relating to Repurchase of Shares', EARLY, 'timely_disclosure:own_share_repurchase'),
+    ('shin-etsu-ir-rss', 'Notice of the Completion of Ex Post Facto Adjustment for the Fully Committed Share Repurchase (FCSR)', BACKGROUND, 'timely_disclosure_routine:own_share_status_report'),
+    ('shin-etsu-ir-rss', 'Financial Data for the First Half Ended September 30, 2026', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('mitsubishi-electric-ir-rss', 'Mitsubishi Electric Announces Consolidated Financial Results for  the Second Quarter (First Half) of Fiscal 2027', HIGH, 'formal_earnings_materials:financial results'),
+    ('mitsubishi-electric-ir-rss', 'Mitsubishi Electric to Repurchase Company Shares and Cancel Treasury Shares', EARLY, 'timely_disclosure:own_share_repurchase'),
+    ('mitsubishi-electric-ir-rss', 'Mitsubishi Electric Announces Consolidated Financial Results for  the First Quarter of Fiscal 2027', HIGH, 'formal_earnings_materials:financial results'),
+    ('mitsubishi-electric-ir-rss', 'Mitsubishi Electric to Dispose of Treasury Stock in Connection with Extension of BIP Trust and Introduction of ESOP Trust', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('mitsubishi-electric-ir-rss', 'Mitsubishi Electric Expects Extraordinary Gains from Partial Return  of Retirement Benefit Trust Assets', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('towa-ir-rss', 'Notice Regarding Change in Major Shareholder and Largest Shareholder', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('towa-ir-rss', 'Financial Results for the Second Quarter of FY2026', HIGH, 'formal_earnings_materials:financial results'),
+    ('towa-ir-rss', 'Notice Regarding Revisions to Earnings Forecast and Dividend Forecast for the Fiscal Year Ending March 31, 2027', HIGH, 'timely_disclosure:forecast_revision'),
+    ('towa-ir-rss', 'Business Results for the Second Quarter of FY2026', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('towa-ir-rss', 'Notice Regarding Completion of Payment for Issuance of New Shares as Restricted Stock Compensation', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('nabtesco-ir-rss', 'Notice Regarding the Completion of the Cancellation of Treasury Shares', BACKGROUND, 'timely_disclosure_routine:own_share_status_report'),
+    ('nabtesco-ir-rss', 'Notice regarding the Resignation of an Audit & Supervisory Board Member', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('nabtesco-ir-rss', 'Notice of Reorganization of Headquarters', HIGH, 'timely_disclosure:merger_or_reorganization'),
+    ('nabtesco-ir-rss', 'Announcement of Changes in Representative Directors and Board of Directors and Audit & Supervisory Board Members', HIGH, 'timely_disclosure:representative_director_change'),
+    ('nabtesco-ir-rss', 'New Management Structure and Changes in Officers', HIGH, 'timely_disclosure:representative_director_change'),
+    ('yaskawa-ir-rss', 'Scheduled Date for FY26 3Q Results Announcement', BACKGROUND, 'timely_disclosure_routine:results_date_notice'),
+    ('yaskawa-ir-rss', 'Consolidated Results for the First Half of the Fiscal Year Ending February 28, 2027', HIGH, 'timely_disclosure:results'),
+    ('yaskawa-ir-rss', 'Scheduled Date for FY26 2Q Results Announcement', BACKGROUND, 'timely_disclosure_routine:results_date_notice'),
+    ('yaskawa-ir-rss', 'Consolidated Results for the First Quarter of Fiscal Year Ending February 28, 2027 [IFRS]', HIGH, 'timely_disclosure:results'),
+    ('yaskawa-ir-rss', 'Scheduled Date for FY2026 1Q Results Announcement', BACKGROUND, 'timely_disclosure_routine:results_date_notice'),
+    ('murata-ir-rss', 'Notice regarding Status of Acquisition of Treasury Shares', BACKGROUND, 'timely_disclosure_routine:own_share_status_report'),
+    ('murata-ir-rss', 'Murata Manufacturing Co., Ltd Announces Makes Adjustment to the Projected Finance Results for the Full Year Ending March 31, 2027', HIGH, 'timely_disclosure:forecast_revision'),
+    ('murata-ir-rss', '[Financial Results] Second Quarter of FY2026', HIGH, 'formal_earnings_materials:financial results'),
+    ('murata-ir-rss', 'Announcement Concerning Absorption-type Merger with a Wholly Owned Subsidiary and Closure of its Business Site', HIGH, 'timely_disclosure:merger_or_reorganization'),
+    ('murata-ir-rss', 'Notice regarding Status of Acquisition of Treasury Shares', BACKGROUND, 'timely_disclosure_routine:own_share_status_report'),
+)
+
+
+def _tier(source_id: str, headline: str, *, issuer_bound: bool | None = None):
+    feed = _feed(source_id)
+    bound = feed.issuer_bound if issuer_bound is None else issuer_bound
+    return classify_issuer_story(
+        headline, None, SourceClass.OFFICIAL_COMPANY,
+        issuer_names=issuer_name_forms(feed.company_name), source_is_issuer_bound=bound,
+    )
+
+
+def test_the_35_live_items_get_their_reviewed_tiers():
+    assert len(_LIVE_35) == 35
+    for source_id, headline, tier, reason in _LIVE_35:
+        assert _tier(source_id, headline)[0] == tier, headline
+        assert _tier(source_id, headline)[1][0] == reason, headline
+
+
+def test_live_35_tier_counts():
+    counts = {t: sum(1 for *_, tier, _ in _LIVE_35 if tier == t) for t in (HIGH, EARLY, BACKGROUND)}
+    assert counts == {HIGH: 13, EARLY: 5, BACKGROUND: 17}
+    assert not any(reason == "issuer_not_named" for *_, reason in _LIVE_35)
+
+
+def test_issuer_not_named_is_skipped_only_for_an_issuer_bound_source():
+    headline = "Notice Regarding Revisions to Earnings Forecast and Dividend Forecast"
+    assert _tier("towa-ir-rss", headline) == (HIGH, ("timely_disclosure:forecast_revision",))
+    # The same headline through a source that is not issuer-bound (a
+    # newsroom) keeps the check.
+    assert _tier("towa-ir-rss", headline, issuer_bound=False) == (BACKGROUND, ("issuer_not_named",))
+
+
+@pytest.mark.parametrize("headline, expected", [
+    # Own-share decisions are Early; status, results, completion and
+    # cancellation reports are Background, before any gate.
+    ("Notice Concerning Decisions Relating to Repurchase of Shares", (EARLY, "timely_disclosure:own_share_repurchase")),
+    ("Notice Regarding Acquisition of Own Shares", (EARLY, "timely_disclosure:own_share_repurchase")),
+    ("Notice Regarding Cancellation of Treasury Shares", (BACKGROUND, "timely_disclosure_routine:treasury_share_cancellation")),
+    ("Notice regarding Status of Acquisition of Treasury Shares", (BACKGROUND, "timely_disclosure_routine:own_share_status_report")),
+    # Buying another company's shares is not an own-share buyback.
+    ("Change to Completion Timing for the Acquisition of Shares of Consolidated Subsidiary LINE MAN CORPORATION PTE. LTD.",
+     (BACKGROUND, "off_taxonomy_no_anchor")),
+    # Early redemption of notes is not a share completion report.
+    ("Completion of Early Redemption of EUR-denominated Senior Notes Issued in 2021", (EARLY, "timely_disclosure:early_redemption")),
+    # A statutory auditor's resignation is not a change at the top.
+    ("Notice regarding the Resignation of an Audit & Supervisory Board Member", (BACKGROUND, "off_taxonomy_no_anchor")),
+])
+def test_timely_disclosure_edges(headline, expected):
+    tier, reasons = _tier("nabtesco-ir-rss", headline)
+    assert (tier, reasons[0]) == expected
+
+
+def test_routine_reports_stay_background_even_with_a_number_in_the_excerpt():
+    tier, reasons = classify_issuer_story(
+        "Notice regarding Status of Acquisition of Treasury Shares",
+        "Murata Manufacturing Co., Ltd. acquired 4,000,000 shares, 0.2% of shares outstanding, under its share repurchase.",
+        SourceClass.OFFICIAL_COMPANY, issuer_names=issuer_name_forms("Murata Manufacturing Co., Ltd."),
+        source_is_issuer_bound=True,
+    )
+    assert (tier, reasons) == (BACKGROUND, ("timely_disclosure_routine:own_share_status_report",))
+
+
+def test_audit_board_exclusion_leaves_real_board_changes_alone():
+    tier, reasons = _tier("nabtesco-ir-rss", "Nabtesco Announces Resignation of Chairman of the Board of Directors")
+    assert tier == HIGH and reasons[0].startswith("governance_change:")
+
+
+# --- "(PDF: 66.5KB)" title strip ----------------------------------------
+
+@pytest.mark.parametrize("title, expected", [
+    ("Notice regarding Status of Acquisition of Treasury Shares (PDF: 66.5KB)",
+     "Notice regarding Status of Acquisition of Treasury Shares"),
+    ("Murata Manufacturing Co., Ltd Announces Makes Adjustment to the Projected Finance Results for the Full Year Ending "
+     "March 31, 2027(PDF: 95.5KB)",
+     "Murata Manufacturing Co., Ltd Announces Makes Adjustment to the Projected Finance Results for the Full Year Ending "
+     "March 31, 2027"),
+    ("Annual Securities Report 2025 (PDF: 4.76MB)", "Annual Securities Report 2025"),
+    ("Notice（PDF：120KB）", "Notice"),
+    # Not a trailing size label: untouched.
+    ("How to Read Our PDF (Guide)", "How to Read Our PDF (Guide)"),
+    ("Results (PDF: 66.5KB) and Briefing", "Results (PDF: 66.5KB) and Briefing"),
+    ("(PDF: 66.5KB)", "(PDF: 66.5KB)"),
+])
+def test_attachment_size_suffix_is_deleted_and_nothing_else(title, expected):
+    stripped = daily_news_pipeline.strip_attachment_size_suffix(title)
+    assert stripped == expected
+    assert title.startswith(stripped)  # deletion only
+
+
+# --- Title dedup for issuer-bound feeds ----------------------------------
+
+def _iso_days_ago(days: float) -> str:
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0).isoformat()
+
+
+def test_a_recurring_ir_title_publishes_again_once_outside_the_window(monkeypatch, tmp_path):
+    # Murata's monthly status report has the same title every month once
+    # the size label is gone; each is a new disclosure at its own link.
+    source = _feed("murata-ir-rss")
+    title = "Notice regarding Status of Acquisition of Treasury Shares (PDF: 66.5KB)"
+    base = "https://corporate.murata.com/en-global/newsroom/news/irnews/irnews/2026/"
+    monkeypatch.setattr(daily_news_pipeline, "_is_fresh", lambda published_dt, now: True)
+    _, stories = _run(monkeypatch, tmp_path, source, [
+        _raw(title, base + "1207", None, _iso_days_ago(1)),
+        _raw(title, base + "1109", None, _iso_days_ago(30)),
+    ])
+    assert len(stories) == 2
+    # A later run sees both links as already published, not as new.
+    report, stories = _run(monkeypatch, tmp_path, source, [_raw(title, base + "1207", None, _iso_days_ago(1))])
+    assert report.items_already_seen == 1 and len(stories) == 2
+
+
+def test_the_same_ir_title_within_the_window_is_still_a_duplicate(monkeypatch, tmp_path):
+    source = _feed("murata-ir-rss")
+    title = "Notice regarding Status of Acquisition of Treasury Shares"
+    base = "https://corporate.murata.com/en-global/newsroom/news/irnews/irnews/2026/"
+    report, stories = _run(monkeypatch, tmp_path, source, [
+        _raw(title, base + "1207", None, _iso_days_ago(1)),
+        _raw(title, base + "1207b", None, _iso_days_ago(2)),
+    ])
+    assert len(stories) == 1 and report.items_deduplicated == 1
+
+
+def test_a_source_that_is_not_issuer_bound_keeps_unbounded_title_dedup(monkeypatch, tmp_path):
+    source = replace(_feed("murata-ir-rss"), issuer_bound=False)
+    title = "Notice regarding Status of Acquisition of Treasury Shares"
+    base = "https://corporate.murata.com/en-global/newsroom/news/irnews/irnews/2026/"
+    monkeypatch.setattr(daily_news_pipeline, "_is_fresh", lambda published_dt, now: True)
+    report, stories = _run(monkeypatch, tmp_path, source, [
+        _raw(title, base + "1207", None, _iso_days_ago(1)),
+        _raw(title, base + "1109", None, _iso_days_ago(30)),
+    ])
+    assert len(stories) == 1 and report.items_deduplicated == 1

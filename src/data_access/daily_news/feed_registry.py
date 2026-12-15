@@ -86,6 +86,9 @@ class DailyNewsFeedSource:
     # existing construction's behavior unchanged.
     content_policy: SourceContentPolicy = SourceContentPolicy.EXCERPT_ALLOWED
     item_filter: SourceItemFilter | None = None
+    # Mirrors DailyNewsSourceEntry.issuer_bound: the source is one
+    # issuer's own IR feed, so tiering skips the "issuer not named" check.
+    issuer_bound: bool = False
 
 
 # Derived from source_registry.RUNTIME_SOURCE_REGISTRY — see this

@@ -233,6 +233,13 @@ class DailyNewsSourceEntry:
     # Which items of the feed are in scope (e.g. IR items only of a
     # mixed IR/corporate feed). None = every item, today's behavior.
     item_filter: SourceItemFilter | None = None
+    # True only for a feed that carries one issuer's own disclosures and
+    # nothing else (its own IR feed). Tiering then treats every item as
+    # naming that issuer: such headlines rarely repeat the company name
+    # ("Notice Regarding Revisions to Earnings Forecast"). False (the
+    # default) keeps the "issuer not named" check — a newsroom also
+    # carries partners' releases. Only an OFFICIAL_IR entry may set it.
+    issuer_bound: bool = False
 
 
 def normalize_source_url(url: str) -> str:
@@ -367,6 +374,8 @@ def validate_source_entry(entry: DailyNewsSourceEntry) -> tuple[str, ...]:
             violations.append("content_policy headline_link_date_only requires a content_policy_reason")
     if entry.item_filter is not None:
         violations.extend(item_filter_violations(entry.item_filter))
+    if entry.issuer_bound and entry.category != SourceCategory.OFFICIAL_IR:
+        violations.append("issuer_bound is only allowed on an official_ir source (one issuer's own IR feed)")
 
     return tuple(violations)
 
@@ -498,6 +507,7 @@ def to_daily_news_feed_source(entry: DailyNewsSourceEntry) -> DailyNewsFeedSourc
         language=entry.language,
         content_policy=entry.content_policy,
         item_filter=entry.item_filter,
+        issuer_bound=entry.issuer_bound,
     )
 
 
@@ -1094,6 +1104,9 @@ EXPANSION_BATCH_6_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
 # - item_filter: IR items only. Supporting material (videos, slide
 #   decks, data sheets, call summaries) and non-IR posts are dropped
 #   before tiering.
+# - issuer_bound: each is the company's own IR feed, so its items count
+#   as naming the issuer (headlines like "Notice Regarding Revisions to
+#   Earnings Forecast" rarely repeat the company name).
 #
 # Replaces two earlier Japan feeds, both retired above rather than
 # edited, so their scan history stays attached to what they were:
@@ -1117,7 +1130,7 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         domains=("group.softbank",),
         jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
         attribution_label="SoftBank Group Corp.", licensing_classification=_JAPAN_IR_HEADLINE_ONLY_LICENSING_CLASSIFICATION,
-        priority=1, issuer_name="SoftBank Group Corp.", last_verified_at="2026-12-15",
+        priority=1, issuer_name="SoftBank Group Corp.", last_verified_at="2026-12-15", issuer_bound=True,
         content_policy=SourceContentPolicy.HEADLINE_LINK_DATE_ONLY,
         content_policy_reason=(
             "group.softbank/en/legalnotice: content is for personal, non-commercial use; visitors may "
@@ -1143,7 +1156,7 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         domains=("www.shinetsu.co.jp",),
         jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
         attribution_label="Shin-Etsu Chemical Co., Ltd.", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
-        priority=1, issuer_name="Shin-Etsu Chemical Co., Ltd.", last_verified_at="2026-12-15",
+        priority=1, issuer_name="Shin-Etsu Chemical Co., Ltd.", last_verified_at="2026-12-15", issuer_bound=True,
         item_filter=SourceItemFilter(
             reason="IR-category feed; drops supporting material such as conference-call summaries.",
             title_exclude_patterns=IR_SUPPORTING_MATERIAL_TITLE_PATTERNS,
@@ -1164,7 +1177,7 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         domains=("www.mitsubishielectric.com",),
         jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
         attribution_label="Mitsubishi Electric Corporation", licensing_classification=_JAPAN_IR_HEADLINE_ONLY_LICENSING_CLASSIFICATION,
-        priority=1, issuer_name="Mitsubishi Electric Corporation", last_verified_at="2026-12-15",
+        priority=1, issuer_name="Mitsubishi Electric Corporation", last_verified_at="2026-12-15", issuer_bound=True,
         content_policy=SourceContentPolicy.HEADLINE_LINK_DATE_ONLY,
         content_policy_reason=(
             "mitsubishielectric.com/en/terms/: no commercial use of the materials without specific "
@@ -1187,7 +1200,7 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         domains=("www.towajapan.co.jp",),
         jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
         attribution_label="TOWA Corporation", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
-        priority=1, issuer_name="TOWA Corporation", last_verified_at="2026-12-15",
+        priority=1, issuer_name="TOWA Corporation", last_verified_at="2026-12-15", issuer_bound=True,
         item_filter=SourceItemFilter(
             reason="IR-genre feed; drops supporting material such as supplementary results decks.",
             title_exclude_patterns=IR_SUPPORTING_MATERIAL_TITLE_PATTERNS,
@@ -1204,7 +1217,7 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         domains=("www.nabtesco.com",),
         jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
         attribution_label="Nabtesco Corporation", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
-        priority=1, issuer_name="Nabtesco Corporation", last_verified_at="2026-12-15",
+        priority=1, issuer_name="Nabtesco Corporation", last_verified_at="2026-12-15", issuer_bound=True,
         item_filter=SourceItemFilter(
             reason=(
                 "The feed mixes IR and corporate news with no category tag or IR-specific link path "
@@ -1234,7 +1247,7 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         domains=("www.yaskawa-global.com",),
         jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
         attribution_label="YASKAWA Electric Corporation", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
-        priority=1, issuer_name="YASKAWA Electric Corporation", last_verified_at="2026-12-15",
+        priority=1, issuer_name="YASKAWA Electric Corporation", last_verified_at="2026-12-15", issuer_bound=True,
         item_filter=SourceItemFilter(
             reason=(
                 "IR-news feed that also links publications outside the news section (e.g. the "
@@ -1255,7 +1268,7 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         domains=("corporate.murata.com",),
         jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
         attribution_label="Murata Manufacturing Co., Ltd.", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
-        priority=1, issuer_name="Murata Manufacturing Co., Ltd.", last_verified_at="2026-12-15",
+        priority=1, issuer_name="Murata Manufacturing Co., Ltd.", last_verified_at="2026-12-15", issuer_bound=True,
         item_filter=SourceItemFilter(
             reason=(
                 "The corporate newsroom feed mixes IR news, company news and product news (some on "

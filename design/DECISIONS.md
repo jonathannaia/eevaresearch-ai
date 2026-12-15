@@ -5665,16 +5665,64 @@ blocked us). The parser is not built here.
    `?tag=financial&cnt=5&lang=en`. No `cnt`, other counts or a reordered
    query return 403. Five items is enough at a 30-minute poll.
 
+6. **Issuer-bound sources skip "issuer not named".** A new per-source
+   flag, `issuer_bound`, marks a feed that carries one issuer's own
+   disclosures and nothing else; only an `official_ir` entry may set it,
+   and the seven feeds here do. Their headlines rarely repeat the company
+   name ("Financial Results for the Second Quarter of FY2026") and most
+   have no description, so before this the check sent 24 of the first 35
+   items to Background. Newsrooms keep the check, because they also carry
+   partners' releases.
+7. **Timely-disclosure phrasing in the tiering vocabulary** (issuer
+   lane, headline only), each pattern taken from one of the 35 live
+   items:
+   - High: consolidated results / consolidated financial report;
+     revision or adjustment of an earnings or dividend forecast; change
+     of representative directors, new management structure; merger,
+     absorption-type merger, company split, share exchange,
+     reorganization.
+   - Early: a decision to repurchase or acquire own shares; a dividend
+     payout; early redemption of notes or bonds.
+   - Background, before any gate: own-share status, results and
+     completion reports, cancellation of treasury shares, a scheduled
+     date for results. They follow up an event already disclosed, so a
+     share count in the body must not lift them.
+   "Acquisition" needs "own" or "treasury": SoftBank's "Acquisition of
+   Shares of Consolidated Subsidiary LINE MAN" buys another company's
+   shares. And Gate G no longer reads an "Audit & Supervisory Board
+   Member" as a board change: the kansayaku board is a statutory audit
+   body, and without this Nabtesco's auditor resignation went High.
+   Checked against production read-only: none of the 828 stored issuer
+   stories changes tier (two US "Dividend Payment" items keep Early with
+   a more specific reason), and no stored issuer or editorial headline
+   contains "supervisory".
+8. **"(PDF: 66.5KB)" is deleted from titles.** Only a trailing
+   "(PDF: <size>)" label, half- or full-width; the stored headline is
+   always a prefix of the feed's own title.
+9. **Title dedup for issuer-bound feeds is windowed (7 days).** The
+   issuer lane's title dedup is per company and never expires. IR feeds
+   reuse titles for every recurring notice ("Notice Concerning
+   Decisions Relating to Repurchase of Shares", "Dividend Payout
+   (Interim Dividend)", Murata's monthly status report once its size
+   label is gone), so every repeat after the first would have been
+   dropped as a "duplicate" for good. For issuer-bound sources a
+   matching title counts only if the earlier story is within 7 days;
+   the link-derived story id still blocks the same item twice. Other
+   sources are unchanged. This was not part of the request; it is here
+   because stories are append-only and the loss would start at merge.
+
+Result on the same 35 items: before, 2 High, 5 Early, 28 Background
+(24 `issuer_not_named`). After, 13 High, 5 Early, 17 Background (0
+`issuer_not_named`). Of the 17, 8 are the routine reports above. The
+other 9 match no rule and were left Background on purpose, for review:
+SoftBank's ABB acquisition update and LINE MAN completion-timing
+change; Shin-Etsu's first-half "Financial Data" sheet; Mitsubishi
+Electric's treasury-stock disposal for a stock trust and its expected
+extraordinary gains; TOWA's change in major shareholder, its "Business
+Results" (a second document for the same quarter's results) and a
+restricted-stock payment; Nabtesco's auditor resignation.
+
 Known gaps, not addressed here:
-- **Most of these items tier Background.** Japanese IR titles rarely
-  name the issuer ("Financial Results for the Second Quarter of
-  FY2026"), and most of these feeds have no description, so the
-  issuer-name check returns `issuer_not_named`. In the live preview (the
-  first 5 items each source would publish, 35 in all), 28 tiered
-  Background, 24 of them `issuer_not_named`: every TOWA, Nabtesco,
-  Yaskawa and SoftBank item, and 4 of Murata's 5. Separately,
-  standard Japanese IR phrasings ("Consolidated Results for the First
-  Half…", "Acquisition of Treasury Shares", "Change in Major
-  Shareholder") are outside the tiering vocabulary.
-- Murata's IR items mostly have a date-only pubDate (00:00 JST), and
-  their titles carry the file size ("(PDF: 66.5KB)").
+- Murata's IR items mostly have a date-only pubDate (00:00 JST).
+- Murata company news ("Murata to Invest Approximately 6.2 Billion
+  Yen ...") stays dropped by the IR-only filter, by decision.
