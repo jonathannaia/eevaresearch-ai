@@ -43,6 +43,13 @@ from enum import Enum
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
+from src.data_access.daily_news.source_policies import (
+    IR_SUPPORTING_MATERIAL_TITLE_PATTERNS,
+    SourceContentPolicy,
+    SourceItemFilter,
+    item_filter_violations,
+)
+
 if TYPE_CHECKING:  # avoids the circular import at runtime; see module docstring
     from src.data_access.daily_news.feed_registry import DailyNewsFeedSource
 
@@ -216,6 +223,16 @@ class DailyNewsSourceEntry:
     # non-Latin-script check) can only ever detect CJK/Hangul script,
     # never a Latin-script language.
     language: str = "English"
+    # Japan IR feeds (2026-12-15, design/DECISIONS.md) — what of an item
+    # this source's stories may store and show, and why. Default keeps
+    # today's behavior (headline, extractive excerpt, link) for every
+    # existing entry. HEADLINE_LINK_DATE_ONLY requires a recorded reason
+    # (the publisher's site-terms clause) — see validate_source_entry.
+    content_policy: SourceContentPolicy = SourceContentPolicy.EXCERPT_ALLOWED
+    content_policy_reason: str = ""
+    # Which items of the feed are in scope (e.g. IR items only of a
+    # mixed IR/corporate feed). None = every item, today's behavior.
+    item_filter: SourceItemFilter | None = None
 
 
 def normalize_source_url(url: str) -> str:
@@ -340,6 +357,16 @@ def validate_source_entry(entry: DailyNewsSourceEntry) -> tuple[str, ...]:
     # category — allowlisted=True must also be set.
     if entry.category == SourceCategory.INDEPENDENT_NEWS and not entry.allowlisted:
         violations.append("independent_news sources must be explicitly allowlisted (allowlisted=True)")
+
+    try:
+        policy = SourceContentPolicy(entry.content_policy)
+    except ValueError:
+        violations.append(f"unsupported content_policy: {entry.content_policy!r}")
+    else:
+        if policy == SourceContentPolicy.HEADLINE_LINK_DATE_ONLY and not (entry.content_policy_reason or "").strip():
+            violations.append("content_policy headline_link_date_only requires a content_policy_reason")
+    if entry.item_filter is not None:
+        violations.extend(item_filter_violations(entry.item_filter))
 
     return tuple(violations)
 
@@ -469,6 +496,8 @@ def to_daily_news_feed_source(entry: DailyNewsSourceEntry) -> DailyNewsFeedSourc
         image_host=entry.image_host,
         source_id=entry.source_id,
         language=entry.language,
+        content_policy=entry.content_policy,
+        item_filter=entry.item_filter,
     )
 
 
@@ -909,13 +938,15 @@ EXPANSION_BATCH_4_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         source_id="murata-newsroom-rss", category=SourceCategory.OFFICIAL_NEWSROOM, format=SourceFormat.RSS_ATOM,
         canonical_url="https://www.murata.com/en-global/news/rssfeed",
         domains=("www.murata.com",),
-        jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
+        jurisdiction="Japan", enabled=False, health_state=SourceHealthState.RETIRED,
         attribution_label="Murata Manufacturing Co., Ltd.", licensing_classification=_PILOT_LICENSING_CLASSIFICATION,
         priority=1, issuer_name="Murata Manufacturing Co., Ltd.", last_verified_at="2026-09-13",
         notes=(
             "Daily News source-expansion batch 4 (2026-09-13) — live-verified official newsroom "
             "RSS feed (\"Product News\"), HTTP 200, dated items (newest 2026-09-10), each with a "
-            "real per-article www.murata.com/en-global/news/... link, on-domain."
+            "real per-article www.murata.com/en-global/news/... link, on-domain. "
+            "RETIRED 2026-12-15 (Japan IR feeds, design/DECISIONS.md): product news only, no IR "
+            "items; replaced by murata-ir-rss."
         ),
     ),
     DailyNewsSourceEntry(
@@ -1027,7 +1058,7 @@ EXPANSION_BATCH_6_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         source_id="yaskawa-newsroom-rss", category=SourceCategory.OFFICIAL_NEWSROOM, format=SourceFormat.RSS_ATOM,
         canonical_url="https://www.yaskawa-global.com/feed/",
         domains=("www.yaskawa-global.com",),
-        jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
+        jurisdiction="Japan", enabled=False, health_state=SourceHealthState.RETIRED,
         attribution_label="YASKAWA Electric Corporation", licensing_classification=_PILOT_LICENSING_CLASSIFICATION,
         priority=1, issuer_name="YASKAWA Electric Corporation", last_verified_at="2026-09-15",
         language="English",
@@ -1041,7 +1072,203 @@ EXPANSION_BATCH_6_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
             "observed item's real title/content is plain English (Yaskawa's own English-"
             "language global site); per DailyNewsSourceEntry.language's own field discipline "
             "('a human-verified fact about the source, never derived from text'), the curated "
-            "value reflects observed content, never blindly-copied feed metadata."
+            "value reflects observed content, never blindly-copied feed metadata. "
+            "RETIRED 2026-12-15 (Japan IR feeds, design/DECISIONS.md): the site-wide feed mixes "
+            "IR with corporate and product posts; replaced by yaskawa-ir-rss, Yaskawa's own IR-news feed."
+        ),
+    ),
+)
+
+# Japan IR feeds batch (2026-12-15, design/DECISIONS.md) — seven official
+# English-language IR feeds for tracked Japanese issuers, each live-
+# verified this batch with this app's own fetch client
+# (rss_atom_client.fetch_entries: HTTP 200, parseable, dated items, item
+# links on the issuer's own domain). English feeds so the existing
+# issuer-lane tiering applies unchanged.
+#
+# Two per-source settings, both declared here with their reason (see
+# src/data_access/daily_news/source_policies.py):
+# - content_policy: HEADLINE_LINK_DATE_ONLY where the site's terms bar
+#   commercial use without written permission (SoftBank Group,
+#   Mitsubishi Electric). Those stories keep headline, link and date only.
+# - item_filter: IR items only. Supporting material (videos, slide
+#   decks, data sheets, call summaries) and non-IR posts are dropped
+#   before tiering.
+#
+# Replaces two earlier Japan feeds, both retired above rather than
+# edited, so their scan history stays attached to what they were:
+# murata-newsroom-rss (product news only) and yaskawa-newsroom-rss
+# (site-wide feed).
+_JAPAN_IR_LICENSING_CLASSIFICATION = (
+    "Official company source (investor-relations RSS feed) — public IR announcements; "
+    "headline, extractive excerpt and direct link only, per this project's existing "
+    "no-full-article-reproduction policy, unless the entry's content_policy narrows it further."
+)
+_JAPAN_IR_HEADLINE_ONLY_LICENSING_CLASSIFICATION = (
+    "Official company source (investor-relations RSS feed) — the site's terms restrict "
+    "reproduction and commercial use; headline, direct link and publication date only "
+    "(content_policy=headline_link_date_only)."
+)
+
+JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
+    DailyNewsSourceEntry(
+        source_id="softbank-group-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,
+        canonical_url="https://group.softbank/en/ir/news/index.rdf",
+        domains=("group.softbank",),
+        jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
+        attribution_label="SoftBank Group Corp.", licensing_classification=_JAPAN_IR_HEADLINE_ONLY_LICENSING_CLASSIFICATION,
+        priority=1, issuer_name="SoftBank Group Corp.", last_verified_at="2026-12-15",
+        content_policy=SourceContentPolicy.HEADLINE_LINK_DATE_ONLY,
+        content_policy_reason=(
+            "group.softbank/en/legalnotice: content is for personal, non-commercial use; visitors may "
+            "not copy, reproduce, republish or transmit it without express written permission."
+        ),
+        item_filter=SourceItemFilter(
+            reason=(
+                "The IR feed mixes announcements (/en/news/press/, and the earnings release under "
+                "/en/news/info/) with supporting material: slide decks and data sheets under "
+                "/en/news/ir/, and briefing videos and webcasts under /en/news/info/."
+            ),
+            link_path_prefixes=("/en/news/press/", "/en/news/info/"),
+            title_exclude_patterns=IR_SUPPORTING_MATERIAL_TITLE_PATTERNS + (r"\bhighlights\b",),
+        ),
+        notes=(
+            "Japan IR feeds (2026-12-15) — live-verified: HTTP 200, RSS (RDF), 20 dated items, "
+            "every link on group.softbank. Timely-disclosure items carry 15:30 JST pubDates."
+        ),
+    ),
+    DailyNewsSourceEntry(
+        source_id="shin-etsu-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,
+        canonical_url="https://www.shinetsu.co.jp/en/category/news/ir/feed/",
+        domains=("www.shinetsu.co.jp",),
+        jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
+        attribution_label="Shin-Etsu Chemical Co., Ltd.", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
+        priority=1, issuer_name="Shin-Etsu Chemical Co., Ltd.", last_verified_at="2026-12-15",
+        item_filter=SourceItemFilter(
+            reason="IR-category feed; drops supporting material such as conference-call summaries.",
+            title_exclude_patterns=IR_SUPPORTING_MATERIAL_TITLE_PATTERNS,
+        ),
+        notes=(
+            "Japan IR feeds (2026-12-15) — live-verified: HTTP 200, WordPress RSS 2.0, 10 dated items, "
+            "every link under www.shinetsu.co.jp/en/news/ir/. Timely-disclosure items carry 15:30 JST "
+            "pubDates. Site policy forbids copying or resale without permission (not a written-permission "
+            "or commercial-use clause), so excerpts are kept like every other issuer feed."
+        ),
+    ),
+    DailyNewsSourceEntry(
+        source_id="mitsubishi-electric-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,
+        # The exact query string matters: the site serves this feed only
+        # for this parameter set and order (tag, cnt=5, lang). Any other
+        # form, including no cnt or cnt=10/20, returns 403 — checked live.
+        canonical_url="https://www.mitsubishielectric.com/bin/feed/news.xml?tag=financial&cnt=5&lang=en",
+        domains=("www.mitsubishielectric.com",),
+        jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
+        attribution_label="Mitsubishi Electric Corporation", licensing_classification=_JAPAN_IR_HEADLINE_ONLY_LICENSING_CLASSIFICATION,
+        priority=1, issuer_name="Mitsubishi Electric Corporation", last_verified_at="2026-12-15",
+        content_policy=SourceContentPolicy.HEADLINE_LINK_DATE_ONLY,
+        content_policy_reason=(
+            "mitsubishielectric.com/en/terms/: no commercial use of the materials without specific "
+            "written permission; reposting, republishing or retransmission not expressly permitted is "
+            "prohibited."
+        ),
+        item_filter=SourceItemFilter(
+            reason="Financial-tag feed; drops supporting material if any appears.",
+            title_exclude_patterns=IR_SUPPORTING_MATERIAL_TITLE_PATTERNS,
+        ),
+        notes=(
+            "Japan IR feeds (2026-12-15) — live-verified: HTTP 200, RSS 2.0 with ISO-8601 pubDates, "
+            "5 dated items (results, buybacks), every link on www.mitsubishielectric.com. Capped at 5 "
+            "items by the site; enough at a 30-minute poll."
+        ),
+    ),
+    DailyNewsSourceEntry(
+        source_id="towa-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,
+        canonical_url="https://www.towajapan.co.jp/en/?feed=rss2&post_type=news&genre=ir",
+        domains=("www.towajapan.co.jp",),
+        jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
+        attribution_label="TOWA Corporation", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
+        priority=1, issuer_name="TOWA Corporation", last_verified_at="2026-12-15",
+        item_filter=SourceItemFilter(
+            reason="IR-genre feed; drops supporting material such as supplementary results decks.",
+            title_exclude_patterns=IR_SUPPORTING_MATERIAL_TITLE_PATTERNS,
+        ),
+        notes=(
+            "Japan IR feeds (2026-12-15) — live-verified: HTTP 200, WordPress RSS 2.0, 10 dated items, "
+            "every link under www.towajapan.co.jp/en/news/. Not linked from the English site (the "
+            "Japanese /jp/rss/ page links the JP equivalent); items carry 15:00–16:00 JST pubDates."
+        ),
+    ),
+    DailyNewsSourceEntry(
+        source_id="nabtesco-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,
+        canonical_url="https://www.nabtesco.com/en/news/feed/",
+        domains=("www.nabtesco.com",),
+        jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
+        attribution_label="Nabtesco Corporation", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
+        priority=1, issuer_name="Nabtesco Corporation", last_verified_at="2026-12-15",
+        item_filter=SourceItemFilter(
+            reason=(
+                "The feed mixes IR and corporate news with no category tag or IR-specific link path "
+                "(every item is /en/news/<date>-<id>/), so an item is kept only when its title uses "
+                "timely-disclosure vocabulary. Checked against Nabtesco's own IR list "
+                "(/en/news/?category[]=cat_ir_all) on 2026-12-15: agrees on all 10 live items."
+            ),
+            title_include_patterns=(
+                r"\bfinancial (?:results|statements)\b", r"\bresults\b", r"\bdividends?\b", r"\bforecasts?\b",
+                r"\b(?:treasury|own) shares?\b", r"\bshare (?:repurchase|buyback)s?\b",
+                r"\bdirectors?\b", r"\bofficers?\b", r"\baudit & supervisory\b", r"\bmanagement structure\b",
+                r"\breorganization\b", r"\bmergers?\b", r"\bacquisitions?\b", r"\btender offer\b",
+                r"\bshareholders?\b", r"\bsecurities report\b", r"\bsemiannual report\b",
+                r"\bextraordinary (?:income|loss|losses|gains?)\b", r"\bimpairment\b",
+            ),
+            title_exclude_patterns=IR_SUPPORTING_MATERIAL_TITLE_PATTERNS,
+        ),
+        notes=(
+            "Japan IR feeds (2026-12-15) — live-verified: HTTP 200, WordPress RSS 2.0, 10 dated items, "
+            "every link on www.nabtesco.com. Not advertised in the page HTML (standard WordPress path). "
+            "No terms-of-use page found on the site."
+        ),
+    ),
+    DailyNewsSourceEntry(
+        source_id="yaskawa-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,
+        canonical_url="https://www.yaskawa-global.com/feed?post_type=ir-news",
+        domains=("www.yaskawa-global.com",),
+        jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
+        attribution_label="YASKAWA Electric Corporation", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
+        priority=1, issuer_name="YASKAWA Electric Corporation", last_verified_at="2026-12-15",
+        item_filter=SourceItemFilter(
+            reason=(
+                "IR-news feed that also links publications outside the news section (e.g. the "
+                "integrated report under /ir/materials/) and results-briefing decks."
+            ),
+            link_path_prefixes=("/ir/news/",),
+            title_exclude_patterns=IR_SUPPORTING_MATERIAL_TITLE_PATTERNS + (r"^\s*results briefing\b",),
+        ),
+        notes=(
+            "Japan IR feeds (2026-12-15) — live-verified: HTTP 200, WordPress RSS 2.0, 10 dated items, "
+            "links on www.yaskawa-global.com. Replaces yaskawa-newsroom-rss. Results items carry "
+            "16:00 JST pubDates."
+        ),
+    ),
+    DailyNewsSourceEntry(
+        source_id="murata-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,
+        canonical_url="https://corporate.murata.com/en-global/newsroom/news/rssfeed",
+        domains=("corporate.murata.com",),
+        jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
+        attribution_label="Murata Manufacturing Co., Ltd.", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
+        priority=1, issuer_name="Murata Manufacturing Co., Ltd.", last_verified_at="2026-12-15",
+        item_filter=SourceItemFilter(
+            reason=(
+                "The corporate newsroom feed mixes IR news, company news and product news (some on "
+                "www.murata.com); IR items are the ones under /en-global/newsroom/news/irnews/. "
+                "Presentation decks there are dropped as supporting material."
+            ),
+            link_path_prefixes=("/en-global/newsroom/news/irnews/",),
+            title_exclude_patterns=IR_SUPPORTING_MATERIAL_TITLE_PATTERNS,
+        ),
+        notes=(
+            "Japan IR feeds (2026-12-15) — live-verified: HTTP 200, RSS 2.0, 50 dated items. Replaces "
+            "murata-newsroom-rss (product news only). Most IR items carry a date-only pubDate "
+            "(00:00 +0900), so their displayed time is midnight JST, not the release time."
         ),
     ),
 )
@@ -1051,13 +1278,17 @@ EXPANSION_BATCH_6_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
 # then expansion batch 2's 1 source, then expansion batch 3's 4
 # sources, then expansion batch 4's 3 sources, then expansion batch 5's
 # 1 source, then the Daily News Cohort 1 batch's 4 sources, in the
-# exact order given (19 + 1 + 4 + 3 + 1 + 4 = 32).
+# exact order given (19 + 1 + 4 + 3 + 1 + 4 = 32), then the Japan IR
+# feeds batch's 7 (2026-12-15). That batch retired two earlier entries
+# (murata-newsroom-rss, yaskawa-newsroom-rss), which stay here for
+# provenance but are no longer polled (PILOT_FEEDS keeps enabled
+# entries only): 39 entries, 37 polled.
 # feed_registry.PILOT_FEEDS is generated from this tuple via
 # to_daily_news_feed_source(); see that module's own updated docstring.
 RUNTIME_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
     PILOT_SOURCE_REGISTRY + EXPANSION_BATCH_1_SOURCE_REGISTRY + EXPANSION_BATCH_2_SOURCE_REGISTRY
     + EXPANSION_BATCH_3_SOURCE_REGISTRY + EXPANSION_BATCH_4_SOURCE_REGISTRY + EXPANSION_BATCH_5_SOURCE_REGISTRY
-    + EXPANSION_BATCH_6_SOURCE_REGISTRY
+    + EXPANSION_BATCH_6_SOURCE_REGISTRY + JAPAN_IR_SOURCE_REGISTRY
 )
 
 _EDITORIAL_LICENSING_CLASSIFICATION = (

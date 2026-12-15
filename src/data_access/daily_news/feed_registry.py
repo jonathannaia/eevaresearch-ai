@@ -41,6 +41,7 @@ from dataclasses import dataclass
 
 from src.config.issuer_registry import DISCOVERY_STUBS
 from src.config.tracked_companies import TrackedCompany, get_tracked_companies
+from src.data_access.daily_news.source_policies import SourceContentPolicy, SourceItemFilter
 from src.data_access.daily_news.source_registry import (
     RUNTIME_SOURCE_REGISTRY,
     SourceFormat,
@@ -79,6 +80,12 @@ class DailyNewsFeedSource:
     # existing direct construction of this dataclass (tests, prior
     # fixtures) keeps working unchanged, defaulting to "English".
     language: str = "English"
+    # Japan IR feeds (2026-12-15) — mirror source_registry.
+    # DailyNewsSourceEntry.content_policy / item_filter exactly (see
+    # src/data_access/daily_news/source_policies.py). Defaults keep every
+    # existing construction's behavior unchanged.
+    content_policy: SourceContentPolicy = SourceContentPolicy.EXCERPT_ALLOWED
+    item_filter: SourceItemFilter | None = None
 
 
 # Derived from source_registry.RUNTIME_SOURCE_REGISTRY — see this

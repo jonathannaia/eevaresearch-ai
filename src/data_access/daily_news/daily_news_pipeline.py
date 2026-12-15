@@ -18,7 +18,7 @@ import hashlib
 import html
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING
 from src.data_access.daily_news import canonical_url, daily_news_store, dedup, localization_dedup, rss_atom_client
 from src.data_access.daily_news.feed_registry import DailyNewsFeedSource, PILOT_FEEDS, tracked_company_for
 from src.data_access.daily_news.materiality_classification import classify_issuer_story, issuer_name_forms
+from src.data_access.daily_news.source_policies import SourceContentPolicy
 from src.data_access.daily_news.summary_grounding import generate_summary
 from src.data_access.translation import translation_service
 from src.models.daily_news_models import (
@@ -591,6 +592,15 @@ def run_discovery(
                 suppressed_items.append((source.company_name, entry.title, "No valid canonical source URL"))
                 continue
 
+            # Per-source scope (source_policies.SourceItemFilter): an item
+            # outside it (a video, a slide deck, product news in a mixed
+            # IR feed) is dropped here, before it is ever tiered.
+            if source.item_filter is not None:
+                rejection = source.item_filter.rejection(entry.link, entry.title)
+                if rejection is not None:
+                    suppressed_items.append((source.company_name, entry.title, f"Not an IR item: {rejection}"))
+                    continue
+
             story_id = _story_id(source.company_name, entry.link)
             if story_id in store:
                 items_already_seen += 1
@@ -668,14 +678,24 @@ def run_discovery(
         capped = qualifying[:_PER_SOURCE_CAP]
         items_capped += len(qualifying) - len(capped)
 
+        # Per-source content policy (source_policies.SourceContentPolicy):
+        # a headline/link/date-only source never stores or shows anything
+        # else from the item — no excerpt, no summary (not even the
+        # fallback sentence), no image — and is tiered on its headline
+        # alone, so the stored tier is reproducible from stored text.
+        headline_only = source.content_policy == SourceContentPolicy.HEADLINE_LINK_DATE_ONLY
+
         for candidate in capped:
             entry = candidate.entry
-            summary_result = generate_summary(entry.title, entry.summary, has_valid_source_url=True)
+            item_excerpt = None if headline_only else entry.summary
+            summary_result = generate_summary(entry.title, item_excerpt, has_valid_source_url=True)
+            if headline_only and summary_result.is_fallback:
+                summary_result = replace(summary_result, eeva_summary=None, is_fallback=False)
             retrieved_at = datetime.now(timezone.utc).isoformat()
 
             image_url = None
             image_alt = None
-            if canonical_url.validate_image_url(entry.image_url, source.image_host):
+            if not headline_only and canonical_url.validate_image_url(entry.image_url, source.image_host):
                 image_url = entry.image_url
                 image_alt = entry.image_alt or entry.title
 
@@ -694,7 +714,7 @@ def run_discovery(
                 # unrelated non-Latin-script summary-extraction fallback)
                 # are untouched by this change.
                 original_language=source.language,
-                excerpt_original=entry.summary,
+                excerpt_original=item_excerpt,
                 image_url=image_url, image_alt=image_alt,
                 # Set once, at this exact construction site only — an
                 # already-known story_id short-circuits above (`if
@@ -718,7 +738,7 @@ def run_discovery(
             # (which stays untouched for excerpt_original/summary_result,
             # both display-only concerns).
             materiality_tier, materiality_reasons = classify_issuer_story(
-                entry.title, _classification_text(entry.summary), SourceClass.OFFICIAL_COMPANY,
+                entry.title, _classification_text(item_excerpt), SourceClass.OFFICIAL_COMPANY,
                 issuer_names=issuer_name_forms(source.company_name, company.krx_code),
             )
 
