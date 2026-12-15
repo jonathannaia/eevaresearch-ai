@@ -969,10 +969,11 @@ def test_samsung_fresh_valid_entry_publishes_with_correct_attribution_and_direct
 
 
 def test_murata_fresh_valid_entry_publishes_with_correct_attribution_and_direct_url(tmp_path, monkeypatch):
-    article_url = "https://www.murata.com/en-global/news/emc/emifil/2026/0910"
+    # murata-ir-rss since the Japan IR feeds batch (2026-12-15): IR-section link.
+    article_url = "https://corporate.murata.com/en-global/newsroom/news/irnews/irnews/2026/1207"
     _mock_fetch({
         _MURATA_SOURCE.feed_url: FeedFetchResult(
-            entries=(_entry("Murata Launches Common Mode Choke Coils", article_url),),
+            entries=(_entry("Notice Regarding Status of Acquisition of Treasury Shares", article_url),),
             failure_code=None,
         ),
     }, monkeypatch)
@@ -1032,8 +1033,8 @@ def test_murata_duplicate_title_entries_within_one_run_are_deduplicated(tmp_path
     _mock_fetch({
         _MURATA_SOURCE.feed_url: FeedFetchResult(
             entries=(
-                _entry("Murata Launches Something", "https://www.murata.com/en-global/news/a/2026/0910"),
-                _entry("Murata Launches Something", "https://www.murata.com/en-global/news/b/2026/0910"),
+                _entry("Notice Regarding Status of Acquisition of Treasury Shares", "https://corporate.murata.com/en-global/newsroom/news/irnews/irnews/2026/0906"),
+                _entry("Notice Regarding Status of Acquisition of Treasury Shares", "https://corporate.murata.com/en-global/newsroom/news/irnews/irnews/2026/1207"),
             ),
             failure_code=None,
         ),
@@ -1079,11 +1080,12 @@ def test_microchip_idempotent_rerun_creates_no_duplicate_already_seen(tmp_path, 
 
 
 def test_samsung_murata_microchip_one_source_failure_isolated_from_the_others(tmp_path, monkeypatch):
-    article_url = "https://www.murata.com/en-global/news/emc/emifil/2026/0910"
+    # murata-ir-rss since the Japan IR feeds batch (2026-12-15): IR-section link.
+    article_url = "https://corporate.murata.com/en-global/newsroom/news/irnews/irnews/2026/1207"
     _mock_fetch({
         _SAMSUNG_SOURCE.feed_url: FeedFetchResult(entries=(), failure_code="HTTPError:503"),
         _MURATA_SOURCE.feed_url: FeedFetchResult(
-            entries=(_entry("Murata Launches Common Mode Choke Coils", article_url),), failure_code=None,
+            entries=(_entry("Notice Regarding Status of Acquisition of Treasury Shares", article_url),), failure_code=None,
         ),
         # Microchip left unmocked -> zero entries, zero failure, same as _mock_fetch's own default.
     }, monkeypatch)

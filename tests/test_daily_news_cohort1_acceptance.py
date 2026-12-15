@@ -84,6 +84,14 @@ _L3HARRIS = _lane_a("L3Harris")
 _FIREFLY = _lane_a("Firefly")
 _YASKAWA = _lane_a("Yaskawa")
 
+# Yaskawa's Lane A source is yaskawa-ir-rss since the Japan IR feeds
+# batch (2026-12-15) replaced the site-wide newsroom feed. That feed
+# carries IR items only (its item filter drops anything outside
+# /ir/news/), so the shared Yaskawa event below is an IR release.
+_SHARED_HEADLINE = "Yaskawa Electric Revises Full-Year Earnings Forecast"
+_SHARED_SUMMARY = "Yaskawa Electric revised its full-year earnings forecast on robot demand."
+_YASKAWA_IR_URL = "https://www.yaskawa-global.com/ir/news/180123"
+
 _SPACENEWS = _lane_b("spacenews-rss")
 _ROBOT_REPORT = _lane_b("robot-report-rss")
 
@@ -270,14 +278,10 @@ def test_firefly_aerospace_real_registry_entry_publishes_with_attribution_and_di
 
 
 def test_yaskawa_published_story_declares_the_curated_english_language(tmp_path, monkeypatch):
-    article_url = "https://www.yaskawa-global.com/newsroom/2026/09/motoman-hc12"
+    article_url = _YASKAWA_IR_URL
     _mock_fetch({
         _YASKAWA.feed_url: FeedFetchResult(
-            entries=(_entry(
-                "Yaskawa Launches Collaborative Robot MOTOMAN-HC12",
-                article_url,
-                "Yaskawa Electric launched the MOTOMAN-HC12 collaborative robot with a 12 kg payload.",
-            ),),
+            entries=(_entry(_SHARED_HEADLINE, article_url, _SHARED_SUMMARY),),
             failure_code=None,
         ),
     }, monkeypatch)
@@ -295,14 +299,10 @@ def test_the_published_language_is_read_from_the_entry_not_assumed_english(tmp_p
     entry with its declared language changed proves the published value
     follows the registry field — which is what makes Yaskawa's curated
     `English` a real, load-bearing decision."""
-    article_url = "https://www.yaskawa-global.com/newsroom/2026/09/motoman-hc12"
+    article_url = _YASKAWA_IR_URL
     _mock_fetch({
         _YASKAWA.feed_url: FeedFetchResult(
-            entries=(_entry(
-                "Yaskawa Launches Collaborative Robot MOTOMAN-HC12",
-                article_url,
-                "Yaskawa Electric launched the MOTOMAN-HC12 collaborative robot with a 12 kg payload.",
-            ),),
+            entries=(_entry(_SHARED_HEADLINE, article_url, _SHARED_SUMMARY),),
             failure_code=None,
         ),
     }, monkeypatch)
@@ -592,8 +592,6 @@ def test_the_same_cohort1_item_dated_today_does_publish(tmp_path, monkeypatch):
 # ============================================================
 
 
-_SHARED_HEADLINE = "Yaskawa Launches Collaborative Robot MOTOMAN-HC12"
-_SHARED_SUMMARY = "Yaskawa Electric launched the MOTOMAN-HC12 collaborative robot with a 12 kg payload."
 
 
 def test_both_lanes_retain_separate_source_records_for_the_same_event(tmp_path, monkeypatch):
@@ -617,13 +615,13 @@ def test_both_lanes_retain_separate_source_records_for_the_same_event(tmp_path, 
     _mock_fetch({
         _YASKAWA.feed_url: FeedFetchResult(
             entries=(_entry(
-                _SHARED_HEADLINE, "https://www.yaskawa-global.com/newsroom/2026/09/motoman-hc12", _SHARED_SUMMARY,
+                _SHARED_HEADLINE, _YASKAWA_IR_URL, _SHARED_SUMMARY,
             ),),
             failure_code=None,
         ),
         _ROBOT_REPORT.canonical_url: FeedFetchResult(
             entries=(_entry(
-                _SHARED_HEADLINE, "https://www.therobotreport.com/yaskawa-launches-motoman-hc12/", _SHARED_SUMMARY,
+                _SHARED_HEADLINE, "https://www.therobotreport.com/yaskawa-revises-full-year-forecast/", _SHARED_SUMMARY,
             ),),
             failure_code=None,
         ),
@@ -652,7 +650,7 @@ def test_the_editorial_lane_does_dedup_the_same_event_within_its_own_store(tmp_p
     _mock_fetch({
         _ROBOT_REPORT.canonical_url: FeedFetchResult(
             entries=(_entry(
-                _SHARED_HEADLINE, "https://www.therobotreport.com/yaskawa-launches-motoman-hc12/", _SHARED_SUMMARY,
+                _SHARED_HEADLINE, "https://www.therobotreport.com/yaskawa-revises-full-year-forecast/", _SHARED_SUMMARY,
             ),),
             failure_code=None,
         ),

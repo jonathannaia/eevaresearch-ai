@@ -242,5 +242,8 @@ def test_runtime_source_registry_and_pilot_feeds_are_unaffected_by_this_batch():
     # reason that has nothing to do with filing-candidate adapters. The
     # scope-appropriate invariant is: the registry-to-feed derivation is
     # still internally consistent and clean, whatever its current size.
-    assert len(feed_registry.PILOT_FEEDS) == len(source_registry.RUNTIME_SOURCE_REGISTRY)
+    # Retired entries (enabled=False) stay in the registry but are not polled.
+    assert len(feed_registry.PILOT_FEEDS) == sum(
+        1 for entry in source_registry.RUNTIME_SOURCE_REGISTRY if entry.enabled
+    )
     assert source_registry.find_registry_violations(source_registry.RUNTIME_SOURCE_REGISTRY) == ()
