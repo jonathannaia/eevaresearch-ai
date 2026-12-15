@@ -335,7 +335,9 @@ def test_a_news_item_about_the_same_event_is_not_deduped_against():
     why this function no longer looks at news headlines at all."""
     import inspect
 
-    source = inspect.getsource(project_filing_signals)
+    from src.data_access.daily_news.filing_signal_bridge import project_filing_signals_with_report
+
+    source = inspect.getsource(project_filing_signals) + inspect.getsource(project_filing_signals_with_report)
     assert "existing_headlines" not in source, (
         "cross-checking against news headlines would suppress a primary source "
         "because a journalist wrote about it"

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import psycopg
 
-CURRENT_SCHEMA_VERSION = 32
+CURRENT_SCHEMA_VERSION = 33
 
 _V1_STATEMENTS: tuple[str, ...] = (
     """
@@ -1088,6 +1088,22 @@ _V32_STATEMENTS: tuple[str, ...] = (
 )
 
 
+_V33_STATEMENTS: tuple[str, ...] = (
+    # The headline and excerpt a story carried BEFORE a revision, for the
+    # same reason V31 and V32 added old reasons and old themes.
+    #
+    # Added for scripts/repair_dart_document_stories.py: on 2026-12-15
+    # the bridge published DART filings before their documents were read,
+    # with the generic fallback headline and no excerpt, and the repair
+    # rebuilds them from the documents. Without these columns its
+    # revision rows could not say what was replaced.
+    #
+    # Nullable: no revision row before this column existed recorded them.
+    "ALTER TABLE editorial_story_revisions ADD COLUMN old_headline TEXT",
+    "ALTER TABLE editorial_story_revisions ADD COLUMN old_excerpt TEXT",
+)
+
+
 _MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1_STATEMENTS),
     (2, _V2_STATEMENTS),
@@ -1121,6 +1137,7 @@ _MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (30, _V30_STATEMENTS),
     (31, _V31_STATEMENTS),
     (32, _V32_STATEMENTS),
+    (33, _V33_STATEMENTS),
 )
 
 

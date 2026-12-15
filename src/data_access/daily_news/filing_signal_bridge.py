@@ -38,8 +38,10 @@ from src.config.tracked_companies import get_tracked_companies_for_source
 from src.data_access.daily_news.filing_signal_tiers import (
     AMENDMENT_CARD_LABEL,
     CATEGORY_CARD_LABELS,
+    DART_DOCUMENT_DEPENDENT_CATEGORIES,
     DART_SUBSIDIARY_MARKERS,
     SUBSIDIARY_CARD_LABEL,
+    base_category_of,
     is_amendment_category,
     is_dart_subsidiary_filing,
     tier_for_amendment,
@@ -48,6 +50,7 @@ from src.data_access.daily_news.filing_signal_tiers import (
     tier_for_subsidiary_filing,
 )
 from src.data_access.daily_news import dart_structured_fields, filing_event_headline
+from src.data_access.dart import retry_policy
 from src.data_access.edgar import edgar_rules
 from src.logic.filing_display import (
     EDINET_SOURCE_NAME,
@@ -132,9 +135,77 @@ class FilingDocumentContext:
     excerpt: str | None = None
     excerpt_translated: str | None = None
     item_anchor: str | None = None
+    #: DOCUMENT_PENDING or DOCUMENT_FAILED when the excerpt is missing,
+    #: from candidate_document_status(); None when nothing is known (no
+    #: candidate, so no document will ever be fetched).
+    document_status: str | None = None
+    #: When the filing was first detected, the start of its wait.
+    awaiting_since: str | None = None
 
 
 _NO_DOCUMENT = FilingDocumentContext()
+
+DOCUMENT_READ = "read"
+DOCUMENT_PENDING = "pending"
+DOCUMENT_FAILED = "failed"
+
+
+def candidate_document_status(candidate) -> str:
+    """Where a DART candidate's document stands, from its own recorded
+    state. FAILED only when no automatic attempt is left: a parse
+    failure is never retried (the same bytes would fail the same way),
+    an unsupported format never changes, and a retrieval failure is
+    final once retry_policy.MAX_RETRY_ATTEMPTS attempts are used."""
+    from src.models.models import CandidateStatus, ExtractionState
+
+    if candidate.excerpt_original:
+        return DOCUMENT_READ
+    if candidate.extraction_state in (ExtractionState.PARSE_FAILED, ExtractionState.UNSUPPORTED_FORMAT):
+        return DOCUMENT_FAILED
+    if candidate.status == CandidateStatus.PARSE_FAILED:
+        return DOCUMENT_FAILED
+    if (
+        candidate.status == CandidateStatus.RETRIEVAL_FAILED
+        and retry_policy.attempts_used(candidate) >= retry_policy.MAX_RETRY_ATTEMPTS
+    ):
+        return DOCUMENT_FAILED
+    return DOCUMENT_PENDING
+
+
+def candidate_detected_at(candidate) -> str | None:
+    """The first recorded transition: when the candidate was created."""
+    history = getattr(candidate, "state_history", None) or []
+    return history[0].at if history else None
+
+
+def document_context_for(filing: FilingEvent, candidate) -> FilingDocumentContext:
+    """What a candidate knows about its filing's document, as the
+    projection takes it. One function, so the Daily News worker and
+    scripts/repair_dart_document_stories.py read a document the same
+    way. document_status is DART's alone: the other sources are never
+    held (document_hold_decision)."""
+    from src.logic.filing_display import item_anchor_label
+
+    return FilingDocumentContext(
+        excerpt=candidate.excerpt_original,
+        excerpt_translated=(
+            candidate.excerpt_translation.translated_text
+            if candidate.excerpt_translation is not None else None
+        ),
+        item_anchor=item_anchor_label(candidate.evidence_location),
+        document_status=candidate_document_status(candidate) if filing.source_name == _DART_SOURCE else None,
+        awaiting_since=candidate_detected_at(candidate),
+    )
+
+
+def dividend_entry_for(filing: FilingEvent, candidate) -> tuple[str, str, int] | None:
+    """(corp_code, record date, won per share) for a DART cash dividend
+    whose document has been read, else None: the input to
+    dart_structured_fields.build_dividend_history."""
+    facts = dart_structured_fields.parse_structured_fields(candidate.excerpt_original)
+    if facts is None or facts.template != dart_structured_fields.CASH_DIVIDEND or facts.per_share_won is None:
+        return None
+    return (filing.corp_code, facts.record_date or filing.rcept_dt, facts.per_share_won)
 
 
 def has_pending_items(matched_rules: tuple[str, ...] | None) -> bool:
@@ -700,6 +771,68 @@ def subsidiary_copy_decisions(
     return decisions
 
 
+# --- Held until the document is read ----------------------------------
+# Live, 2026-12-15 08:52 UTC: the first tick after the 44 Korea-expansion
+# issuers were resolved published five DART stories as "Facility
+# Investment — 신규시설투자등" and "Supply or Sales Contract — 단일판매ㆍ
+# 공급계약체결": no amount, counterparty or share of revenue. The radar
+# worker reads five documents per tick and 86 were queued, so the bridge
+# saw those filings before their documents, published the fallback, and
+# — stories being insert-only — would have shown it forever.
+#
+# A DART filing in DART_DOCUMENT_DEPENDENT_CATEGORIES whose document has
+# not been read is therefore HELD: not projected this tick, decided again
+# next tick. It is published with the fallback only when waiting cannot
+# help: the document failed permanently (candidate_document_status), no
+# document will ever be fetched (no candidate), its wait cannot be
+# measured, or DOCUMENT_WAIT_MAX_HOURS have passed since it was first
+# detected. Each of those is a named reason the worker logs.
+DOCUMENT_WAIT_MAX_HOURS = 48
+
+HELD_AWAITING_DOCUMENT = "held until its document is read"
+FALLBACK_DOCUMENT_FAILED = "document failed permanently"
+FALLBACK_NO_DOCUMENT_COMING = "no candidate, so no document will be fetched"
+FALLBACK_WAIT_EXPIRED = f"document not read within {DOCUMENT_WAIT_MAX_HOURS}h"
+FALLBACK_WAIT_UNMEASURABLE = "detection time unreadable, wait cannot be measured"
+
+
+def document_hold_decision(
+    filing: FilingEvent,
+    matched_rules: tuple[str, ...] | None,
+    document: FilingDocumentContext,
+    *,
+    now: str,
+) -> tuple[bool, str | None]:
+    """(hold, reason). (True, HELD_AWAITING_DOCUMENT) to hold; (False,
+    a FALLBACK_* reason) to publish without the document; (False, None)
+    when the document is read or does not matter. Pure."""
+    if filing.source_name != _DART_SOURCE or (document.excerpt or "").strip():
+        return False, None
+    candidate = _resolve_candidate(filing, matched_rules)
+    if candidate is None or base_category_of(candidate.event_category) not in DART_DOCUMENT_DEPENDENT_CATEGORIES:
+        return False, None
+    if document.document_status == DOCUMENT_FAILED:
+        return False, FALLBACK_DOCUMENT_FAILED
+    if document.document_status is None:
+        return False, FALLBACK_NO_DOCUMENT_COMING
+    waited = _days_between(document.awaiting_since or filing.retrieved_at or "", now)
+    if waited is None:
+        return False, FALLBACK_WAIT_UNMEASURABLE
+    if waited * 24 > DOCUMENT_WAIT_MAX_HOURS:
+        return False, FALLBACK_WAIT_EXPIRED
+    return True, HELD_AWAITING_DOCUMENT
+
+
+@dataclass(frozen=True)
+class FilingProjection:
+    stories: tuple[EditorialStory, ...]
+    #: story id -> why it was not projected this tick (held or a
+    #: subsidiary copy).
+    withheld: dict[str, str]
+    #: story id -> why it was projected without its document.
+    published_without_document: dict[str, str]
+
+
 def project_filing_signals(
     filings_with_rules: tuple[tuple[FilingEvent, tuple[str, ...]], ...],
     *,
@@ -707,6 +840,20 @@ def project_filing_signals(
     documents_by_story_id: dict[str, FilingDocumentContext] | None = None,
     dividend_history: dict[str, list[tuple[str, int]]] | None = None,
 ) -> tuple[EditorialStory, ...]:
+    """The stories alone; see project_filing_signals_with_report."""
+    return project_filing_signals_with_report(
+        filings_with_rules, retrieved_at=retrieved_at,
+        documents_by_story_id=documents_by_story_id, dividend_history=dividend_history,
+    ).stories
+
+
+def project_filing_signals_with_report(
+    filings_with_rules: tuple[tuple[FilingEvent, tuple[str, ...]], ...],
+    *,
+    retrieved_at: str,
+    documents_by_story_id: dict[str, FilingDocumentContext] | None = None,
+    dividend_history: dict[str, list[tuple[str, int]]] | None = None,
+) -> FilingProjection:
     """Every projectable filing, in input order, one story per filing.
 
     DEDUPLICATION IS BY STORY ID, NOT BY HEADLINE, and that correction
@@ -737,11 +884,16 @@ def project_filing_signals(
         {sid: doc.excerpt for sid, doc in (documents_by_story_id or {}).items()},
         now=retrieved_at,
     )
+    without_document: dict[str, str] = {}
     for filing, matched_rules in filings_with_rules:
         story_id = story_id_for(filing)
         if story_id in seen_ids or story_id in withheld:
             continue
         document = (documents_by_story_id or {}).get(story_id, _NO_DOCUMENT)
+        hold, reason = document_hold_decision(filing, matched_rules, document, now=retrieved_at)
+        if hold:
+            withheld[story_id] = reason
+            continue
         story = build_filing_signal_story(
             filing, matched_rules=matched_rules, retrieved_at=retrieved_at,
             excerpt=document.excerpt,
@@ -753,4 +905,6 @@ def project_filing_signals(
             continue
         seen_ids.add(story_id)
         stories.append(story)
-    return tuple(stories)
+        if reason is not None:
+            without_document[story_id] = reason
+    return FilingProjection(tuple(stories), withheld, without_document)

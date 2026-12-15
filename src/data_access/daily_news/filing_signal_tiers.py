@@ -106,6 +106,26 @@ _AMENDMENT_TIER = NewsMaterialityTier.WATCHLIST
 #: document's.
 DART_AMENDMENT_MARKER = "[기재정정]"
 
+#: DART categories whose published headline or tier is read from the
+#: filing's own document: the field table (dart_structured_fields:
+#: supply contract, facility investment, provisional results, cash
+#: dividend under `financing`, treasury acquisition/disposal) or the
+#: deletion-only headline span (equity investments). Published before
+#: the document is read, such a filing gets the generic fallback
+#: headline, and because stories are insert-only it keeps it. So the
+#: projection holds these until the document has been read (filing_
+#: signal_bridge.document_hold_decision), and the DART pipeline reads
+#: their documents first (radar_pipeline).
+DART_DOCUMENT_DEPENDENT_CATEGORIES: frozenset[str] = frozenset({
+    "supply_or_sales_contract",
+    "capex_or_facility_investment",
+    "earnings",
+    "financing",
+    "treasury_stock_activity",
+    "equity_or_jv_investment",
+})
+
+
 #: A parent company's filing about a subsidiary's own event. DART
 #: suffixes the report name with one of these (spacing varies between
 #: filers: "(자회사의 주요경영사항)", "(종속회사의주요경영사항)"), so
