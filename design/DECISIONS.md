@@ -5348,8 +5348,10 @@ Simmtech over exactly this split; 222800 is the one tracked.
   words together (`ZEUSCO.,LTD.`, `SatrecInitiativeCo.,Ltd.`,
   `ISUPETASYS CO.,LTD`, …) or writes `CO.,LTD` with no space. Used
   verbatim, those names would never match a news article (the registry
-  name is the news-matching alias), so spacing alone was restored. A
-  test pins that each name has exactly DART's letters in DART's order.
+  name is the news-matching alias), so spacing alone was restored, with
+  one exception: `DUKSANHIMETALCO.,LTD.` became `DUKSAN HI-METAL Co.,
+  Ltd.`, a hyphen as well as spaces. A test pins that each name has
+  exactly DART's letters in DART's order.
 
 ### Short-alias guard
 
