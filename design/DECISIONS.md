@@ -5527,3 +5527,78 @@ Stories already stored keep the tier they were published with:
 `upsert_new_stories` is insert-only, and this change writes nothing to
 production. Existing DART issuers get the new rules on every filing projected
 from now on.
+
+## DART: hold document-dependent filings until the document is read (2026-12-15)
+
+### What happened
+
+The first Daily News tick after the 44 Korea-expansion issuers were resolved
+(2026-12-15 08:52 UTC) published five DART stories with the generic fallback
+headline and no excerpt:
+- three × "Facility Investment — 신규시설투자등": HD Hyundai Electric × 2,
+  LG Innotek
+- "Supply or Sales Contract — 단일판매ㆍ공급계약체결": Hanwha Systems
+- "Bonus Issue Decision — [기재정정]…": NEXTIN
+
+The backtest had shown full headlines for the same filings because it reads
+documents first. Live, the radar worker reads 5 documents a tick, oldest
+first, and 86 candidates were queued, so the day's own filings were at the
+back. The bridge projected them without a document, and stories are
+insert-only, so they would have stayed generic. At 08:52 all five candidates
+were still "Processing deferred".
+
+The two HD Hyundai Electric stories are **not** one filing twice. They are
+two DART receipts (20261215801540 and 20261215801543), filed the same day
+under the same title. Whether they describe the same investment can only be
+read from their documents, which were still unread when checked. The repair
+script prints both rebuilt headlines side by side.
+
+### Decisions
+
+1. **Hold.** A DART filing in `DART_DOCUMENT_DEPENDENT_CATEGORIES` is not
+   projected until its document has been read. Those are the categories whose
+   headline or tier is read from the document: supply contracts, facility
+   investment, earnings (provisional results), financing (cash dividends),
+   treasury actions and equity investments. Treasury actions are not
+   projected at all today; they are in the set so that admitting them later
+   cannot bring this back. This uses the same withheld-and-re-decided-each-
+   tick pattern as subsidiary copies (PR 158).
+   - It publishes with the fallback only when waiting cannot help, and the
+     worker logs which reason, once, when the story is published:
+     - the document failed permanently: a parse failure or unsupported
+       format, both never retried, or a retrieval failure after
+       `MAX_RETRY_ATTEMPTS`;
+     - there is no candidate, so no document will be fetched;
+     - the detection time is unreadable;
+     - 48 hours have passed since detection.
+   - The wait starts when the candidate was detected, not when it was filed,
+     so a backfilled 30-day window is not published generic on arrival.
+   - Rejected: holding every DART category. A bonus issue's or interim
+     report's headline and tier read nothing from the document, so holding
+     them would only delay them. They still publish without an excerpt until
+     the document is read. That is a smaller, separate gap.
+2. **Read those documents first.** DART's per-tick document budget is 20
+   (was 5; the clamp ceiling is now 20, was 10). The queue order is
+   document-dependent categories first, then newest first; it was oldest
+   first.
+   - 86 queued now clear in 5 hourly ticks (was 18).
+   - OpenDART, 56 issuers, worst case with the full budget spent every tick:
+     (56 list calls + 20 documents + 2 automatic retries) × 24 = **1,872
+     requests a day, 9.4%** of the 20,000 limit. With 5 list pages per issuer
+     it is 7,248 (36%).
+   - The budget is only spent when there is a backlog. DeepL volume is
+     unchanged in total, only earlier.
+   - Headroom: the 10% guard in `test_tracked_companies_dart_expansion` now
+     leaves room for about 4 more DART issuers. The next batch must revisit
+     either the budget or the guard's model.
+3. **Repair, not re-insert.** `scripts/repair_dart_document_stories.py`
+   rebuilds selected DART stories with the bridge's own
+   `build_filing_signal_story`, from the same inputs the worker uses, and
+   updates headline, excerpt, tier and reasons in place.
+   - It is a dry run unless `--apply`, and it requires a selector.
+   - It skips stories whose document is still unread, and subsidiary copies.
+   - Each change writes a revision row. **Schema V33** (Postgres; SQLite has
+     no revision table) adds `old_headline` and `old_excerpt`, so the row
+     says what was replaced, as V31 and V32 did for reasons and themes.
+   - `--apply` refuses to run below V33, and it reads the result back on a
+     fresh connection.

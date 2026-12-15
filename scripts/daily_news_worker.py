@@ -151,7 +151,6 @@ from src.data_access.state_db.daily_news_scan_status_repository import (
     DailyNewsSourceScanStatus,
     DailyNewsWorkerStatus,
 )
-from src.logic import filing_display
 
 _MIN_INTERVAL_SECONDS = 60  # defense-in-depth floor, regardless of a misconfigured tiny interval value
 
@@ -535,43 +534,40 @@ def _run_filing_signal_projection(worker_settings) -> None:
             for filing in filing_repository.load_filing_events():
                 candidate = candidates_by_key.get((filing.corp_code, filing.rcept_no))
                 if source == _DART_SOURCE_NAME and candidate is not None:
-                    facts = dart_structured_fields.parse_structured_fields(
-                        candidate.excerpt_original,
-                    )
-                    if (
-                        facts is not None
-                        and facts.template == dart_structured_fields.CASH_DIVIDEND
-                        and facts.per_share_won is not None
-                    ):
-                        dividend_entries.append(
-                            (filing.corp_code, facts.record_date or filing.rcept_dt,
-                             facts.per_share_won),
-                        )
+                    entry = filing_signal_bridge.dividend_entry_for(filing, candidate)
+                    if entry is not None:
+                        dividend_entries.append(entry)
                 if (filing.filed_at or filing.rcept_dt or "") < cutoff:
                     continue
                 matched_rules = tuple(candidate.matched_rules) if candidate else ()
                 filings_with_rules.append((filing, matched_rules))
                 if candidate is not None:
                     documents[filing_signal_bridge.story_id_for(filing)] = (
-                        filing_signal_bridge.FilingDocumentContext(
-                            excerpt=candidate.excerpt_original,
-                            excerpt_translated=(
-                                candidate.excerpt_translation.translated_text
-                                if candidate.excerpt_translation is not None
-                                else None
-                            ),
-                            item_anchor=filing_display.item_anchor_label(candidate.evidence_location),
-                        )
+                        filing_signal_bridge.document_context_for(filing, candidate)
                     )
 
-        stories = filing_signal_bridge.project_filing_signals(
+        projection = filing_signal_bridge.project_filing_signals_with_report(
             tuple(filings_with_rules),
             retrieved_at=datetime.now(timezone.utc).isoformat(),
             documents_by_story_id=documents,
             dividend_history=dart_structured_fields.build_dividend_history(dividend_entries),
         )
+        stories = projection.stories
+        # Which stories are new this tick, read before the insert: a
+        # filing published without its document is logged once, when it
+        # is published, not on every later tick that re-projects it.
+        existing_ids = set(editorial_repository.load_stories()) if projection.published_without_document else set()
         if stories:
             editorial_repository.upsert_new_stories(list(stories))
+        held = Counter(projection.withheld.values())
+        if held:
+            print(
+                f"Daily News worker: filing signals held={sum(held.values())} — "
+                + "; ".join(f"{n} {reason}" for reason, n in sorted(held.items()))
+            )
+        for story_id, reason in sorted(projection.published_without_document.items()):
+            if story_id not in existing_ids:
+                print(f"Daily News worker: filing published with fallback headline — {story_id} ({reason})")
         tiers = Counter(s.materiality_tier.value for s in stories if s.materiality_tier)
         print(
             f"Daily News worker: filing signals projected — considered={len(filings_with_rules)} "

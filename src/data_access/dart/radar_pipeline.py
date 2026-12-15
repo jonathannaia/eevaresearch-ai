@@ -36,6 +36,7 @@ from src.data_access.dart.candidate_store import CandidatePersistence
 from src.data_access.dart.client import DartClient
 from src.data_access.daily_news.dart_filing_candidate_adapter import map_dart_filing_to_candidate
 from src.data_access.daily_news.filing_event_models import FilingDerivedNewsCandidate
+from src.data_access.daily_news.filing_signal_tiers import DART_DOCUMENT_DEPENDENT_CATEGORIES
 from src.data_access.dart.document_extractor import assess_excerpt_quality
 from src.data_access.translation import translation_service
 from src.data_access.translation.interfaces import TranslationProvider
@@ -56,8 +57,17 @@ from src.models.models import (
 # assuming that will always be true.
 _PROCESSABLE_CONFIDENCE_LEVELS = frozenset({"Moderate", "High"})
 
-DEFAULT_MAX_CANDIDATES_PER_SCAN = 5
-MAX_CANDIDATES_PER_SCAN_CEILING = 10
+# Documents read per tick (2026-12-15: was 5, ceiling 10). Resolving the
+# 44 Korea-expansion issuers queued 86 candidates at once; at 5 a tick
+# that is 18 hourly ticks, and the Feed held or (before the hold) published
+# generic headlines for the filings at the back of the queue. At 20 the
+# same backlog clears in 5 ticks. OpenDART cost, 56 issuers, hourly, full
+# budget every tick: (56 list calls + 20 documents + 2 retries) x 24 =
+# 1,872 requests a day, 9.4% of the 20,000 limit (test_tracked_companies_
+# dart_expansion pins it under 10%). The budget is only spent when there
+# is a backlog; total DeepL volume is unchanged, only sooner.
+DEFAULT_MAX_CANDIDATES_PER_SCAN = 20
+MAX_CANDIDATES_PER_SCAN_CEILING = 20
 
 _ELIGIBLE_STATUSES = frozenset({CandidateStatus.CANDIDATE_DETECTED, CandidateStatus.PROCESSING_DEFERRED})
 
@@ -66,6 +76,28 @@ _ELIGIBLE_STATUSES = frozenset({CandidateStatus.CANDIDATE_DETECTED, CandidateSta
 # join-based diagnostics; DART needs no join, so this cap here only ever
 # bounds mapping-exception diagnostics) per pipeline run.
 _FILING_CANDIDATE_SHADOW_DIAGNOSTICS_CAP = 20
+
+
+def _needs_document_for_feed(candidate: CandidateSignal) -> bool:
+    return any(
+        (rule or "").split(":", 1)[0] in DART_DOCUMENT_DEPENDENT_CATEGORIES
+        for rule in candidate.matched_rules
+    )
+
+
+def processing_order(candidates) -> list[CandidateSignal]:
+    """Which documents are read first. Filings whose Feed headline or
+    tier is read from the document come first, because the projection
+    holds them until it is read (filing_signal_bridge.document_hold_
+    decision); then newest first, because the Feed is news and a
+    backlog's oldest filings are its least urgent. Was oldest first,
+    which put the day's own filings at the back of an 86-deep queue.
+
+    Nothing starves in practice: a tick reads 20 and a normal day
+    brings a handful of candidates. A held filing still unread after
+    the hold's bound is published with the generic headline, logged."""
+    newest_first = sorted(candidates, key=lambda c: (c.filing.rcept_dt, c.filing.rcept_no), reverse=True)
+    return sorted(newest_first, key=lambda c: 0 if _needs_document_for_feed(c) else 1)
 
 
 def clamp_max_candidates(n: int) -> int:
@@ -365,12 +397,9 @@ def run_pipeline(
         candidate_repository.upsert_new_candidates(detected_now)
         store = candidate_repository.load_candidates()
 
-    eligible = sorted(
-        (
-            c for c in store.values()
-            if c.status in _ELIGIBLE_STATUSES and c.confidence in _PROCESSABLE_CONFIDENCE_LEVELS
-        ),
-        key=lambda c: (c.filing.rcept_dt, c.filing.rcept_no),
+    eligible = processing_order(
+        c for c in store.values()
+        if c.status in _ELIGIBLE_STATUSES and c.confidence in _PROCESSABLE_CONFIDENCE_LEVELS
     )
     to_process = eligible[:max_candidates_to_process]
     to_defer = eligible[max_candidates_to_process:]
