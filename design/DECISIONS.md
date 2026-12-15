@@ -5857,3 +5857,97 @@ Nothing is written to production. After merge, the operator runs the
 backtest (`scripts/backtest_dart_tiers.py --days 90` with the 30 tickers),
 then the resolver dry-run, then the resolver. The 30 are not scanned until
 they are resolved.
+
+## DART headline gaps from the Korea batch 2 backtest (2026-12-16)
+
+The operator's batch 2 backtest found 8 of 35 High cards that failed the
+deletion-only bar. The backtest output itself did not reach this change, so
+the fixes and tests use production's own filings of the same types
+(read-only). Wherever a test changes one field of a real filing, it says
+which. `--show-excerpts` now prints the excerpt under every High card and
+every Early results, forecast, loss or contract card, so the re-run shows
+the eight real filings.
+
+**1. Withheld counterparty (Sanil Electric x3).** The counterparty field
+held a confidentiality sentence ("…상호 보안유지 계약 규정에 의해
+공시유보기한 이후 공개될 예정입니다…"), and the headline printed it.
+- A counterparty carrying a confidentiality marker (보안유지, 비밀유지,
+  공시유보, 유보기한, 비공개, 미공개, 공개될 예정, 공개 예정) is recorded
+  as withheld. The headline reads "with an undisclosed counterparty".
+- A counterparty that reads as prose (ends 니다 or 예정, or runs past 120
+  characters) is dropped and not marked withheld.
+- The marker check looks only at the counterparty field. Hanwha
+  Aerospace's INDRA contract says 비공개 about its value, in section 9,
+  and still names INDRA.
+- Behaviour change: a counterparty filed as "-" now also reads "with an
+  undisclosed counterparty" when the headline has figures. Before, the
+  counterparty was simply left out.
+
+**2. Results without figures.**
+- Production has the same gap. On main the results parser read only
+  백만원, so Samsung (조원, then 억원), Hanwha Aerospace (억원) and KAI
+  (억원) parsed to nothing even with the document read. The bridge would
+  then publish "Earnings or Results Report — 연결재무제표기준영업(잠정)
+  실적(공정공시)" at High. The 48-hour hold fallback and the failed-document
+  path published the same High card. The parser now reads 조원, 억원,
+  백만원, 천원 and 원 from the table's own 단위, and refuses a value that
+  isn't a whole number of won.
+- The non-consolidated form (영업(잠정)실적, heading 실적내용) uses the
+  same parser and headline.
+- **Rule:** a DART filing whose title says it carries figures
+  ((잠정)실적, 영업실적등에대한전망, 파생상품거래손실) is at most Early
+  unless its figures were read into a headline. This is
+  `tier_without_figures`.
+  - **Early, not held indefinitely.** These filings are already held until
+    the document is read (now by title too). When the hold gives up, it is
+    because the document failed or its form is unknown. Holding longer would
+    hide a real event behind a parser gap, and nothing would surface the gap.
+    An Early card with the document type and a link is true and visible. It
+    is not presented as a headline.
+- **Forecast.** 영업실적등에대한전망 is guidance, not results. It is now
+  its own category, `results_forecast` ("Forecast", Early), and the
+  `earnings` rule no longer matches it. It is held for its document like
+  results. No real forecast excerpt was available, so no forecast parser was
+  written. Its figures need the re-run's real excerpt; until then a forecast
+  is always Early.
+- **Same-day siblings (Sanil, 11-04).** When an issuer files two results
+  filings on one day and at least one yields figures, the read sibling that
+  yields none is withheld (`results_sibling_decisions`). Both publish when
+  both parse (consolidated and separate are different facts), and both
+  publish at Early when neither does. An unread sibling stays held for its
+  document.
+
+**3. Derivatives trading loss (ADTechnology).**
+- Parsed from the filing's own fields: 손실발생금액(원) (skipping
+  "(기신고분 제외)"), 자기자본(원) and 자기자본대비(%). The headline reads
+  "₩4.0tn derivatives trading loss (3.3% of equity)".
+- **Threshold:** High at ≥5% of equity, as read from the filing's own
+  자기자본대비. Otherwise Early, and Early when the ratio wasn't read.
+  - 5% is KRX's own disclosure line for this filing under the KOSPI
+    disclosure rules (2.5% for a large corporation). Below it, a filing is
+    voluntary or a large company's lower bar, which is the routine case: SK
+    Hynix's 3.3% loss in August was an accounting loss on a hedge.
+  - The KOSDAQ rules were not re-checked for this change. They are
+    believed to match, but confirm them before relying on the line for
+    KOSDAQ issuers.
+- This filing used to publish before its document was read, because
+  `risk_disclosure` is not document-dependent. It is now held by title.
+  Other risk filings (serious accident and the like) are unchanged.
+- ADTechnology files on the KOSDAQ form, whose labels are unverified. If
+  손실발생금액(원) isn't printed there, nothing is read and the card is
+  Early (fail closed). The re-run's excerpt settles it.
+
+**4. Contract floor.** A supply contract under ₩5bn is Early, whatever its
+share of revenue (Contec ₩4.5bn, Openedges ₩2.3bn, ROBOTIS ₩4.0bn).
+- A small-cap's 10% of revenue can be a few billion won. The card is
+  headlined by its amount, and below ₩5bn it is routine order flow.
+- A withheld value cannot be measured, so it keeps the category tier
+  (High), as before.
+- Impact: every supply contract in production on 2026-12-16 is ≥ ₩5bn (the
+  smallest is UniTest's ₩5.73bn), so none moves. The batch-1 backtest's
+  known amounts are all ≥ ₩5bn. Two of its contracts, UniTest 2026-10-21 and
+  Techwing 2026-10-28, did not parse in that run. `--all-tracked` shows
+  them.
+
+**Not changed.** Stories are insert-only, so no stored story changes. The
+July/August results and SK Hynix's loss keep their stored High cards.

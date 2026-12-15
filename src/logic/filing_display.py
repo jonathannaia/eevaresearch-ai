@@ -115,6 +115,8 @@ _DART_CATEGORY_TITLES: dict[str, str] = {
     "securities_issuance_report": "Securities Issuance Results Report",
     "debt_securities_registration": "Debt Securities Registration Statement",
     "bonus_issue": "Bonus Issue Decision",
+    # v3 lexicon (2026-12-16).
+    "results_forecast": "Results or Business Forecast",
 }
 _EDINET_CATEGORY_TITLES: dict[str, str] = {
     "annual_securities_report": "Annual Securities Report",

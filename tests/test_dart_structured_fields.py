@@ -357,7 +357,11 @@ def test_a_row_that_does_not_match_the_shape_loses_only_the_percentage(row, why)
 
 
 @pytest.mark.parametrize("broken,why", [
-    (RESULTS.replace("백만원", "억원"), "a unit this module does not scale"),
+    # 억원 and 조원 are read now (Korea batch 2, 2026-12-16; real filings
+    # in tests/test_dart_headline_gaps.py). A unit that is not won at all
+    # is still skipped rather than scaled by a guess.
+    (RESULTS.replace("백만원", "백만달러"), "a unit this module does not scale"),
+    (RESULTS.replace("단위 : 백만원", "단위 :"), "no unit declared"),
     (RESULTS.replace("연결실적내용", "기타내용"), "no results table heading"),
     (RESULTS.replace("당해실적", "기타실적"), "no this-period marker on the revenue row"),
     (RESULTS.replace("매출액 당해실적 6,367,124", "매출액 당해실적 -"), "revenue withheld"),
