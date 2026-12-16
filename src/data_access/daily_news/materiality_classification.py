@@ -457,6 +457,15 @@ _EARNINGS_KEYWORDS: tuple[str, ...] = (
     "reports third quarter", "reports second quarter", "reports first quarter",
     "full year results", "annual results", "earnings release",
     "fiscal year results", "reports quarterly", "earnings call",
+    # Japanese issuers' English wording (2026-12-16, from the saved list
+    # pages): "Announcement of 3rd Quarter Business Results for Fiscal
+    # Year Ending ..." (TOK); "Preliminary Report on ... Non-Consolidated
+    # Earnings Results" (Disco); "Financial Statements Summary for the
+    # Year Ended March 31, 2026 [IFRS] (Consolidated)" (Nidec, the
+    # tanshin). A results-DATE notice using any of them is caught earlier
+    # (results_date_notice), so it stays Background.
+    "business results", "earnings results", "financial statements summary",
+    "summary of financial statements",
 )
 
 # A future-tense/logistics signal — its presence means _EARNINGS_KEYWORDS
@@ -841,8 +850,8 @@ _TIMELY_DISCLOSURE_ROUTINE_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
         re.compile(r"\bresults\b.{0,120}\bwill be (?:announced|released|disclosed)\b", re.IGNORECASE),
         re.compile(r"\b(?:announcement|disclosure|release) dates?\b.{0,80}\bresults\b", re.IGNORECASE),
         re.compile(r"\bresults\b.{0,40}\b(?:announcement|disclosure|release) dates?\b", re.IGNORECASE),
-        re.compile(r"\bschedule (?:of|for) (?:the )?(?:financial )?results (?:announcements?|releases?|disclosures?)\b", re.IGNORECASE),
-        re.compile(r"\b(?:financial )?results (?:announcement|release|disclosure) schedule\b", re.IGNORECASE),
+        re.compile(r"\bschedule (?:of|for) (?:the )?(?:(?:financial|business|earnings) )?results (?:announcements?|releases?|disclosures?)\b", re.IGNORECASE),
+        re.compile(r"\b(?:(?:financial|business|earnings) )?results (?:announcement|release|disclosure) schedule\b", re.IGNORECASE),
     ),
     # "DISCO Acquires SBT Validation for GHG Emissions Reduction
     # Targets": a validation, certification, approval, rating, award or
@@ -861,9 +870,18 @@ _TIMELY_DISCLOSURE_ROUTINE_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
     # Subsidiary and Closure of its Business Site" (Murata). An internal
     # merger moves nothing outside the group. A merger with an outside
     # company stays High (merger_or_split below).
+    # Also a merger between the issuer's own subsidiaries: "Notice
+    # Regarding Merger of Consolidated Subsidiaries" (Kioxia), "Merger
+    # between Subsidiaries".
     "internal_merger": (
         re.compile(r"\bmergers?\b.{0,60}\bwholly[- ]owned\s+subsidiar(?:y|ies)\b", re.IGNORECASE),
         re.compile(r"\bwholly[- ]owned\s+subsidiar(?:y|ies)\b.{0,40}\bmergers?\b", re.IGNORECASE),
+        re.compile(
+            r"\bmergers?\s+(?:of|between|among)\s+(?:(?:two|three|its|our|the|group|consolidated|"
+            r"wholly[- ]owned)\s+)*subsidiaries\b",
+            re.IGNORECASE,
+        ),
+        re.compile(r"\b(?:consolidated|group)\s+subsidiaries\b.{0,20}\bmergers?\b", re.IGNORECASE),
     ),
 }
 _TIMELY_DISCLOSURE_HIGH_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {

@@ -6222,3 +6222,35 @@ date.**
   remaining pages carries a marker.
 - Not covered: a feed (RSS) served through such a layer would carry no
   markup marker. None of ours is.
+
+**6. Mergers inside the group are Background.**
+- A merger between the issuer's own subsidiaries is a reorganisation,
+  not M&A. These now go to Background (`internal_merger`), along with
+  the wholly-owned wording that was already covered:
+  - "Merger of (Consolidated) Subsidiaries";
+  - "Merger between/among (its) Subsidiaries";
+  - "consolidated/group subsidiaries … merger".
+  Example: Kioxia's "Notice Regarding Merger of Consolidated
+  Subsidiaries".
+- A merger with an outside company stays High, unchanged.
+- Not covered: a singular "merger of a consolidated subsidiary" (one that
+  isn't wholly owned) can involve outside minority holders, so it is left
+  High.
+
+**7. Japanese results wording.**
+- These phrases are added to the earnings vocabulary:
+  - "business results" (TOK, TOWA);
+  - "earnings results" (Disco's preliminary report);
+  - "financial statements summary" / "summary of financial statements"
+    (Nidec's tanshin).
+- Real results in these words now go to High.
+- A results-DATE notice still goes to Background: the routine check runs
+  first, and its schedule patterns now accept "business" and "earnings"
+  results too.
+- These "results" titles are not earnings and stay as they were:
+  - forecast-vs-actual differences;
+  - voting results;
+  - board-evaluation results.
+- Hamamatsu's "Summary Report for the … Quarter" has no results wording,
+  so it stays Background. It is left for a decision later.
+- Nidec's late-results notices stay Early.

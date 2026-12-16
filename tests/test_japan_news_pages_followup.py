@@ -281,3 +281,79 @@ def test_numeric_offsets_are_unchanged():
     entry = {"published": "Mon, 07 Dec 2026 09:34:32 +0900",
              "published_parsed": feedparser.datetimes._parse_date("Mon, 07 Dec 2026 09:34:32 +0900")}
     assert rss_atom_client._parse_published_at(entry) == "2026-12-07T00:34:32+00:00"
+
+
+# --- Mergers between an issuer's own subsidiaries are Background; a merger
+# with an outside company is not. ---
+
+
+@pytest.mark.parametrize("title", [
+    "Notice Regarding Merger of Consolidated Subsidiaries",  # Kioxia, 2026-10-30
+    "Merger between Subsidiaries",
+    "Notice Regarding Merger between Its Consolidated Subsidiaries",
+    "Notice of Merger among Two Wholly-Owned Subsidiaries",
+    "Absorption-type Merger with a Wholly Owned Subsidiary",
+])
+def test_merger_inside_the_group_is_background(title):
+    assert _tier(title) == (_BG, ("timely_disclosure_routine:internal_merger",))
+
+
+@pytest.mark.parametrize("title", [
+    "Notice Regarding Merger with Shibaura Mechatronics",
+    "Notice Regarding Absorption-type Merger of Hitachi Kokusai Corporation",
+    "Kioxia to Merge with Western Digital's Memory Business",
+])
+def test_merger_with_an_outside_company_stays_high(title):
+    assert _tier(title)[0] == _HIGH
+
+
+def test_kioxia_page_tiers_its_internal_merger_background():
+    outcome = backtest.run_source(_entry("kioxia-ir-news-page"), days=3650, now=_AS_OF, fixtures=FIXTURES)
+    merger = next(i for i in outcome.items if i.title == "Notice Regarding Merger of Consolidated Subsidiaries")
+    assert merger.tier == "Background"
+
+
+# --- Japanese results wording is earnings vocabulary; a results DATE notice
+# in the same wording is still Background. ---
+
+
+@pytest.mark.parametrize("title, keyword", [
+    ("Announcement of 3rd Quarter Business Results for Fiscal Year Ending December 31, 2026", "business results"),  # TOK
+    ("Announcement of Business Results for the Fiscal Year Ended December 31, 2025.", "business results"),  # TOK
+    ("Business Results for the Second Quarter of FY2026", "business results"),  # TOWA feed
+    ("Preliminary Report on Consolidated Sales Figures and Non-Consolidated Earnings Results "
+     "(Third Quarter of Fiscal Year 2017)", "earnings results"),  # Disco
+    ("Financial Statements Summary for the Year Ended March 31, 2026 [IFRS] (Consolidated)",
+     "financial statements summary"),  # Nidec
+])
+def test_japanese_results_wording_is_high(title, keyword):
+    assert _tier(title) == (_HIGH, (f"formal_earnings_materials:{keyword}",))
+
+
+@pytest.mark.parametrize("title", [
+    "Business Results for the Second Quarter will be announced on August 6",
+    "Schedule of Business Results Announcement for FY2026",
+    "Notice Regarding Schedule of Earnings Results Announcement",
+    "Earnings Results Release Schedule",
+    "Announcement of financial results for the Third quarter of the fiscal year ending December 31, 2026 "
+    "is scheduled for November 10, at 2:00 p.m.",  # TOK
+])
+def test_results_date_notice_in_the_new_wording_is_still_background(title):
+    assert _tier(title) == (_BG, ("timely_disclosure_routine:results_date_notice",))
+
+
+@pytest.mark.parametrize("title", [
+    "Differences between Financial Forecasts and Actual Operating Results",
+    "Notice of Voting Results at the Annual General Meeting",
+    "Summary of Results of Board of Directors Effectiveness Evaluation",
+])
+def test_other_results_are_not_earnings(title):
+    assert _tier(title)[0] == _BG
+
+
+def test_tok_page_real_results_high_and_date_notices_background():
+    outcome = backtest.run_source(_entry("tokyo-ohka-ir-news-page"), days=3650, now=_AS_OF, fixtures=FIXTURES)
+    results = [i for i in outcome.items if "Business Results" in i.title]
+    assert results and all(i.tier == "High" for i in results)
+    dates = [i for i in outcome.items if "results_date_notice" in " ".join(i.reasons)]
+    assert dates and all(i.tier == "Background" for i in dates)
