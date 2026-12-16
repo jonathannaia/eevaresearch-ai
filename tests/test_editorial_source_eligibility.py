@@ -319,12 +319,17 @@ def test_gated_registries_remain_controlled_by_their_own_allow_lists():
 # --- Lane A is untouched -------------------------------------------------
 
 def test_lane_a_feed_registry_is_unchanged_by_this_patch():
-    """PILOT_FEEDS is still built from `entry.enabled and entry.format ==
-    RSS_ATOM` alone — no health-state filtering was added to Lane A, so
-    its one PENDING_REVIEW entry is still polled exactly as before."""
+    """PILOT_FEEDS is still built from `entry.enabled` and a fetchable
+    format alone — no health-state filtering was added to Lane A, so its
+    one PENDING_REVIEW entry is still polled exactly as before. A
+    fetchable format is RSS/Atom or (2026-12-16) an official list page
+    with a news-page reading config."""
     expected = tuple(
         entry.source_id for entry in RUNTIME_SOURCE_REGISTRY
-        if entry.enabled and entry.format == SourceFormat.RSS_ATOM
+        if entry.enabled and (
+            entry.format == SourceFormat.RSS_ATOM
+            or (entry.format == SourceFormat.OFFICIAL_HTML_LISTING and entry.news_page is not None)
+        )
     )
     assert tuple(feed.source_id for feed in feed_registry.PILOT_FEEDS) == expected
     # Retired entries (enabled=False) stay in the registry for provenance
@@ -334,8 +339,8 @@ def test_lane_a_feed_registry_is_unchanged_by_this_patch():
 
 def test_lane_a_still_polls_its_pending_review_entry():
     # PENDING_REVIEW never stops polling on its own; only enabled=False
-    # does (the Japan news-page batch of 2026-12-16 is PENDING_REVIEW
-    # and ships disabled, so it is not polled).
+    # does (Advantest's and KOKUSAI's news pages are PENDING_REVIEW and
+    # disabled awaiting written consent, so they are not polled).
     pending = [
         e for e in RUNTIME_SOURCE_REGISTRY
         if e.health_state is SourceHealthState.PENDING_REVIEW and e.enabled

@@ -256,6 +256,11 @@ class DailyNewsSourceEntry:
     # (feed_registry sets it from the content policy); set here for an
     # excerpt source whose tier should follow its headline too.
     tier_from_headline: bool = False
+    # Why this source may not be enabled yet (e.g. its terms need the
+    # site owner's written consent and we are waiting for it). While set,
+    # validate_source_entry refuses enabled=True, so enabling needs a
+    # reviewed edit that clears it.
+    enable_blocked_reason: str = ""
 
 
 def normalize_source_url(url: str) -> str:
@@ -308,6 +313,8 @@ def validate_source_entry(entry: DailyNewsSourceEntry) -> tuple[str, ...]:
 
     if not entry.source_id or not entry.source_id.strip():
         violations.append("source_id must be non-empty")
+    if entry.enabled and entry.enable_blocked_reason.strip():
+        violations.append(f"enabled while blocked: {entry.enable_blocked_reason}")
 
     if not _has_https_url(entry.canonical_url):
         violations.append("canonical_url must be a non-empty https:// URL")
@@ -1345,9 +1352,10 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
 # to_daily_news_feed_source(); see that module's own updated docstring.
 # Japan coverage step 1 (2026-12-16, design/DECISIONS.md) — the issuers
 # among the 27 tracked Japanese companies that publish no usable English
-# IR feed. Every entry ships DISABLED (enabled=False, pending_review):
-# nothing here is polled until a backtest has been reviewed and an entry
-# is switched on by a separate, reviewed edit.
+# IR feed. Shipped disabled; enabled 2026-12-16 after the reviewed live
+# 90-day backtest: 12 sources (10 list pages, ispace and Ibiden). Advantest
+# and KOKUSAI stay disabled: their terms need prior written consent,
+# which has been requested (enable_blocked_reason).
 #
 # - 12 official IR list pages, read by the one generic issuer news-page
 #   reader (issuer_news_page.py) with a per-issuer NewsPageConfig.
@@ -1395,12 +1403,16 @@ _ISO_DATE = ("%Y-%m-%d",)
 def _japan_news_page(
     source_id: str, issuer_name: str, url: str, domains: tuple[str, ...], news_page: NewsPageConfig,
     terms: str, notes: str, *, category: SourceCategory = SourceCategory.OFFICIAL_IR,
-    item_filter: SourceItemFilter | None = _JAPAN_NEWS_PAGE_IR_FILTER,
+    item_filter: SourceItemFilter | None = _JAPAN_NEWS_PAGE_IR_FILTER, enable_blocked_reason: str = "",
 ) -> DailyNewsSourceEntry:
+    # Enabled after the reviewed live backtest (2026-12-16), unless a
+    # reason blocks it.
+    enabled = not enable_blocked_reason
     return DailyNewsSourceEntry(
         source_id=source_id, category=category, format=SourceFormat.OFFICIAL_HTML_LISTING,
-        canonical_url=url, domains=domains, jurisdiction="Japan",
-        enabled=False, health_state=SourceHealthState.PENDING_REVIEW,
+        canonical_url=url, domains=domains, jurisdiction="Japan", enabled=enabled,
+        health_state=SourceHealthState.VERIFIED if enabled else SourceHealthState.PENDING_REVIEW,
+        enable_blocked_reason=enable_blocked_reason,
         attribution_label=issuer_name, licensing_classification=_JAPAN_NEWS_PAGE_LICENSING_CLASSIFICATION,
         priority=1, issuer_name=issuer_name, last_verified_at="2026-12-16",
         issuer_bound=category == SourceCategory.OFFICIAL_IR,
@@ -1408,6 +1420,13 @@ def _japan_news_page(
         item_filter=item_filter, news_page=news_page, notes=notes,
     )
 
+
+# Advantest's and KOKUSAI's terms require the company's prior written
+# consent to republish; it has been requested (2026-12-16).
+_AWAITING_WRITTEN_CONSENT = (
+    "The site's terms require the company's prior written consent to republish its information. Consent was "
+    "requested on 2026-12-16; stays disabled until written consent is received."
+)
 
 JAPAN_NEWS_PAGE_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
     _japan_news_page(
@@ -1495,6 +1514,7 @@ JAPAN_NEWS_PAGE_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         ),
         terms="advantest.com /ja/legal/: republishing or posting the site's information requires the company's prior written consent.",
         notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt has no Disallow.",
+        enable_blocked_reason=_AWAITING_WRITTEN_CONSENT,
     ),
     _japan_news_page(
         "disco-ir-news-page", "Disco Corporation",
@@ -1580,6 +1600,7 @@ JAPAN_NEWS_PAGE_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
             "prohibited by law; republishing on another website needs prior written permission."
         ),
         notes="Japan coverage step 1 (2026-12-16) — static HTML (Drupal); robots.txt blocks only admin and search paths.",
+        enable_blocked_reason=_AWAITING_WRITTEN_CONSENT,
     ),
     _japan_news_page(
         "thk-ir-news-page", "THK CO., LTD.",
@@ -1602,7 +1623,7 @@ JAPAN_NEWS_PAGE_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
     DailyNewsSourceEntry(
         source_id="ispace-press-release-rss", category=SourceCategory.OFFICIAL_NEWSROOM, format=SourceFormat.RSS_ATOM,
         canonical_url="https://www.ispace-inc.com/feed/", domains=("www.ispace-inc.com",),
-        jurisdiction="Japan", enabled=False, health_state=SourceHealthState.PENDING_REVIEW,
+        jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
         attribution_label="ispace, inc.", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
         priority=1, issuer_name="ispace, inc.", last_verified_at="2026-12-16",
         notes=(
@@ -1619,7 +1640,7 @@ JAPAN_NEWS_PAGE_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
     DailyNewsSourceEntry(
         source_id="ibiden-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,
         canonical_url="https://www.ibiden.com/rss.xml", domains=("www.ibiden.com",),
-        jurisdiction="Japan", enabled=False, health_state=SourceHealthState.PENDING_REVIEW,
+        jurisdiction="Japan", enabled=True, health_state=SourceHealthState.VERIFIED,
         attribution_label="Ibiden Co., Ltd.", licensing_classification=_JAPAN_NEWS_PAGE_RSS_HEADLINE_ONLY_LICENSING_CLASSIFICATION,
         priority=1, issuer_name="Ibiden Co., Ltd.", last_verified_at="2026-12-16", issuer_bound=True,
         content_policy=SourceContentPolicy.HEADLINE_LINK_DATE_ONLY,
