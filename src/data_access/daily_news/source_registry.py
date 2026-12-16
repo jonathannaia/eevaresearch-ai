@@ -43,6 +43,11 @@ from enum import Enum
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
+from src.data_access.daily_news.issuer_news_page import (
+    NewsPageConfig,
+    document_link_hosts,
+    news_page_config_violations,
+)
 from src.data_access.daily_news.source_policies import (
     IR_SUPPORTING_MATERIAL_TITLE_PATTERNS,
     SourceContentPolicy,
@@ -240,6 +245,10 @@ class DailyNewsSourceEntry:
     # default) keeps the "issuer not named" check — a newsroom also
     # carries partners' releases. Only an OFFICIAL_IR entry may set it.
     issuer_bound: bool = False
+    # Issuer news-page source (Japan coverage step 1, 2026-12-16): how to
+    # read an OFFICIAL_HTML_LISTING entry's list page (issuer_news_page.
+    # NewsPageConfig). Required for, and only allowed on, that format.
+    news_page: NewsPageConfig | None = None
 
 
 def normalize_source_url(url: str) -> str:
@@ -377,6 +386,15 @@ def validate_source_entry(entry: DailyNewsSourceEntry) -> tuple[str, ...]:
     if entry.issuer_bound and entry.category != SourceCategory.OFFICIAL_IR:
         violations.append("issuer_bound is only allowed on an official_ir source (one issuer's own IR feed)")
 
+    if entry.news_page is not None:
+        if entry.format != SourceFormat.OFFICIAL_HTML_LISTING:
+            violations.append("news_page is only allowed on an official_html_listing source")
+        violations.extend(news_page_config_violations(entry.news_page, entry.domains))
+        # A list page carries no item text: such a story is always
+        # headline, link and date only, with the site's terms recorded.
+        if entry.content_policy != SourceContentPolicy.HEADLINE_LINK_DATE_ONLY:
+            violations.append("a news_page source must use content_policy headline_link_date_only")
+
     return tuple(violations)
 
 
@@ -459,8 +477,17 @@ def is_eligible_for_polling(entry: DailyNewsSourceEntry) -> bool:
     and must never be handed to it."""
     return (
         entry.enabled
-        and entry.format == SourceFormat.RSS_ATOM
+        and is_fetchable_format(entry)
         and entry.health_state not in _HEALTH_STATES_EXCLUDED_FROM_POLLING
+    )
+
+
+def is_fetchable_format(entry: DailyNewsSourceEntry) -> bool:
+    """An RSS/Atom feed (rss_atom_client), or an official HTML list page
+    with a news_page reading config (issuer_news_page). Every other
+    format has no fetch client and stays inert."""
+    return entry.format == SourceFormat.RSS_ATOM or (
+        entry.format == SourceFormat.OFFICIAL_HTML_LISTING and entry.news_page is not None
     )
 
 
@@ -483,9 +510,10 @@ def to_daily_news_feed_source(entry: DailyNewsSourceEntry) -> DailyNewsFeedSourc
     its own module-load time, to build the real, live `PILOT_FEEDS`."""
     from src.data_access.daily_news.feed_registry import DailyNewsFeedSource  # local import — see module docstring
 
-    if entry.format != SourceFormat.RSS_ATOM:
+    if not is_fetchable_format(entry):
         raise SourceRegistryValidationError(
-            f"{entry.source_id}: to_daily_news_feed_source only supports SourceFormat.RSS_ATOM, got {entry.format!r}"
+            f"{entry.source_id}: to_daily_news_feed_source only supports SourceFormat.RSS_ATOM or an "
+            f"OFFICIAL_HTML_LISTING entry with a news_page config, got {entry.format!r}"
         )
     if entry.issuer_agnostic or not entry.issuer_name:
         raise SourceRegistryValidationError(
@@ -500,14 +528,21 @@ def to_daily_news_feed_source(entry: DailyNewsSourceEntry) -> DailyNewsFeedSourc
         # is a real RSS feed, so "rss" reproduces the old model exactly;
         # this adapter is not yet asked to distinguish a hypothetical
         # Atom-only source, since none exists in PILOT_FEEDS today.
-        feed_format="rss",
-        canonical_domains=entry.domains,
+        feed_format="rss" if entry.format == SourceFormat.RSS_ATOM else "news_page",
+        # A news page may also link one issuer's documents on its IR
+        # vendor's host (an exact URL prefix, enforced by the page reader);
+        # the pipeline's URL gate must accept that host too.
+        canonical_domains=entry.domains + (
+            tuple(h for h in document_link_hosts(entry.news_page) if h not in entry.domains)
+            if entry.news_page is not None else ()
+        ),
         image_host=entry.image_host,
         source_id=entry.source_id,
         language=entry.language,
         content_policy=entry.content_policy,
         item_filter=entry.item_filter,
         issuer_bound=entry.issuer_bound,
+        news_page=entry.news_page,
     )
 
 
@@ -1298,10 +1333,341 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
 # entries only): 39 entries, 37 polled.
 # feed_registry.PILOT_FEEDS is generated from this tuple via
 # to_daily_news_feed_source(); see that module's own updated docstring.
+# Japan coverage step 1 (2026-12-16, design/DECISIONS.md) — the issuers
+# among the 27 tracked Japanese companies that publish no usable English
+# IR feed. Every entry ships DISABLED (enabled=False, pending_review):
+# nothing here is polled until a backtest has been reviewed and an entry
+# is switched on by a separate, reviewed edit.
+#
+# - 14 official list pages, read by the one generic issuer news-page
+#   reader (issuer_news_page.py) with a per-issuer NewsPageConfig: 13 IR
+#   news lists plus Fujikura's press releases (company news: its IR list
+#   is only on an IR vendor's host).
+# - 2 feeds through the existing RSS lane: ispace's press-release feed
+#   and Ibiden's site-wide feed (IR links only).
+# - Not added: TDK (its CDN refuses our client, even robots.txt),
+#   SUMCO and Harmonic Drive Systems (lists only on an IR vendor's
+#   host), Lasertec's IR list (vendor host; its product/company feed is
+#   left out by decision).
+#
+# Every page source is headline, link and date only: a list page carries
+# no item text, and most of these sites' terms restrict reproduction.
+# Each entry records its site-terms summary (read 2026-12-15) in
+# content_policy_reason. All list pages were fetched live on 2026-12-16
+# with this app's User-Agent; robots.txt allows each.
+_JAPAN_NEWS_PAGE_LICENSING_CLASSIFICATION = (
+    "Official company source (the issuer's own English news-release / IR-news list page) — "
+    "headline, direct link and the listed date only (content_policy=headline_link_date_only); "
+    "the list page carries no item text and nothing else is reproduced."
+)
+_JAPAN_NEWS_PAGE_RSS_HEADLINE_ONLY_LICENSING_CLASSIFICATION = _JAPAN_IR_HEADLINE_ONLY_LICENSING_CLASSIFICATION
+
+# Supporting material as titled on these pages (each from a real item on
+# 2026-12-16): presentation decks and transcripts, data books, FAQs.
+_JAPAN_NEWS_PAGE_SUPPORTING_MATERIAL_PATTERNS: tuple[str, ...] = IR_SUPPORTING_MATERIAL_TITLE_PATTERNS + (
+    r"^\s*presentation\b",
+    r"\bFAQ\b",
+    r"\bdata ?book\b",
+    r"^\s*\[(?:presentation text|q&a text|listen to webcast)\]",
+)
+_JAPAN_NEWS_PAGE_IR_FILTER = SourceItemFilter(
+    reason="IR list page; drops supporting material (decks, transcripts, webcasts, data books, FAQs).",
+    title_exclude_patterns=_JAPAN_NEWS_PAGE_SUPPORTING_MATERIAL_PATTERNS,
+)
+_ISO_DATE = ("%Y-%m-%d",)
+
+
+def _japan_news_page(
+    source_id: str, issuer_name: str, url: str, domains: tuple[str, ...], news_page: NewsPageConfig,
+    terms: str, notes: str, *, category: SourceCategory = SourceCategory.OFFICIAL_IR,
+    item_filter: SourceItemFilter | None = _JAPAN_NEWS_PAGE_IR_FILTER,
+) -> DailyNewsSourceEntry:
+    return DailyNewsSourceEntry(
+        source_id=source_id, category=category, format=SourceFormat.OFFICIAL_HTML_LISTING,
+        canonical_url=url, domains=domains, jurisdiction="Japan",
+        enabled=False, health_state=SourceHealthState.PENDING_REVIEW,
+        attribution_label=issuer_name, licensing_classification=_JAPAN_NEWS_PAGE_LICENSING_CLASSIFICATION,
+        priority=1, issuer_name=issuer_name, last_verified_at="2026-12-16",
+        issuer_bound=category == SourceCategory.OFFICIAL_IR,
+        content_policy=SourceContentPolicy.HEADLINE_LINK_DATE_ONLY, content_policy_reason=terms,
+        item_filter=item_filter, news_page=news_page, notes=notes,
+    )
+
+
+JAPAN_NEWS_PAGE_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
+    _japan_news_page(
+        "kioxia-ir-news-page", "Kioxia Holdings Corporation",
+        "https://www.kioxia-holdings.com/en-jp/ir/news.html",
+        # www.kioxia.com is Kioxia Corporation's own site (the operating
+        # company); two IR News items link their release there.
+        ("www.kioxia-holdings.com", "www.kioxia.com"),
+        NewsPageConfig(
+            item_selector="ul.searchResult__list > li.box", link_selector="a.cmp-button",
+            title_selector="span.cmp-button__text", date_selector="span.date", date_formats=("%B %d, %Y",),
+            category_selector="span.tag__inr",
+            # Timely disclosures link the TDnet PDF on Kioxia's IR vendor's
+            # host, under Kioxia's own securities code only (approved
+            # 2026-12-16; exact host and path, not a wildcard).
+            document_link_prefixes=("https://ssl4.eir-parts.net/doc/285A/",),
+            # Results-date announcements are listed as text with no link.
+            skip_linkless_items=True,
+            reason=(
+                "Static AEM list of every IR item (Timely Disclosure, Financial Results, IR News, News "
+                "Releases, Announcements), dated 'December 04, 2026'. Results-date notices have no link "
+                "and are skipped, not failed."
+            ),
+        ),
+        terms=(
+            "kioxia-holdings.com/ja-jp/terms.html: content may be used only for non-commercial, private "
+            "use; copying, modification, distribution, sale or publication is prohibited."
+        ),
+        notes="Japan coverage step 1 (2026-12-16) — static HTML, Last-Modified honoured (304); robots.txt allows /en-jp/ir/.",
+    ),
+    _japan_news_page(
+        "furukawa-electric-ir-news-page", "Furukawa Electric Co., Ltd.",
+        "https://www.furukawaelectric.com/en/news/", ("www.furukawaelectric.com",),
+        NewsPageConfig(
+            item_selector="ol.m-link-news > li.m-link-news__item", link_selector="a.m-link",
+            title_selector="span.m-link__text", date_selector="time.m-link-news__date", date_attribute="datetime",
+            date_formats=_ISO_DATE, category_selector="span.m-badge", include_categories=("IR",),
+            reason="Combined news list; each item carries the site's own badge (IR, Company, R&D, Exhibition). IR only.",
+        ),
+        terms=(
+            "furukawaelectric.com/en/about.html: no reproduction, adaptation or public transmission beyond "
+            "private use and citation permitted by the Copyright Act without permission; linking from a "
+            "commercial site is allowed without contacting the company."
+        ),
+        notes=(
+            "Japan coverage step 1 (2026-12-16) — static HTML; no robots.txt (404). The site's RSS page "
+            "links only HTML lists, no feed."
+        ),
+    ),
+    _japan_news_page(
+        "fanuc-ir-other-disclosures-page", "FANUC CORPORATION",
+        "https://www.fanuc.co.jp/en/ir/announce_other/index.html", ("www.fanuc.co.jp",),
+        NewsPageConfig(
+            item_selector="div.content-normal-low > ul > li", link_selector="a",
+            date_selector="div.content-normal-low > h3", date_from_preceding=True,
+            year_selector="div.content-normal-low > h2", date_formats=("%B %d",),
+            title_suffix_patterns=(r"\(PDF file [\d.,]+\s*[KMG]B\)",),
+            reason=(
+                "'Other Disclosures' list: items grouped under a year heading (h2) and a date heading (h3, "
+                "'December 3'). The results page (/en/ir/announce/) has no date per item and is not read."
+            ),
+        ),
+        terms="No terms-of-use page found on the site (checked 2026-12-15; the footer links only privacy and social-media policies).",
+        notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt disallows nothing under /en/ir/.",
+    ),
+    _japan_news_page(
+        "tokyo-electron-ir-news-page", "Tokyo Electron Limited",
+        "https://www.tel.com/news/ir/index.html", ("www.tel.com",),
+        NewsPageConfig(
+            item_selector="div.p-news__item", link_selector="div.c-news > a", title_selector="p.c-news__summary",
+            date_selector="time.c-news__date", date_attribute="datetime", date_formats=_ISO_DATE,
+            reason="IR news list, latest 20 items; own-domain PDFs and pages.",
+        ),
+        terms="tel.com /copyright/: copying only for non-commercial purposes and use within the reader's own organization.",
+        notes="Japan coverage step 1 (2026-12-16) — static HTML; no robots.txt (404).",
+    ),
+    _japan_news_page(
+        "advantest-investors-news-page", "Advantest Corporation",
+        "https://www.advantest.com/en/news/", ("www.advantest.com",),
+        NewsPageConfig(
+            item_selector="li.m-list-news__item", link_selector="a.m-list-news__wrapper",
+            title_selector="p.m-text__item", date_selector="time.m-list-news__date", date_attribute="datetime",
+            date_formats=_ISO_DATE, category_selector="b.m-list-news__category", include_categories=("Investors",),
+            reason="Combined news list (Investors, Products, Events, …); the site's own 'Investors' category only.",
+        ),
+        terms="advantest.com /ja/legal/: republishing or posting the site's information requires the company's prior written consent.",
+        notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt has no Disallow.",
+    ),
+    _japan_news_page(
+        "disco-ir-news-page", "Disco Corporation",
+        "https://www.disco.co.jp/eg/ir/news/", ("www.disco.co.jp",),
+        NewsPageConfig(
+            item_selector="ul.ul_chart > li", link_selector="div.chart_right a", date_selector="p.date",
+            date_formats=("%Y/%m/%d",),
+            reason="IR news list, one block per year; dates '2026/10/22'.",
+        ),
+        terms=(
+            "disco.co.jp /jp/lg/copyright.html art. 4: members of the public may not profit directly from DISCO "
+            "works, must attribute the source and may not modify them."
+        ),
+        notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt lists sitemaps only.",
+    ),
+    _japan_news_page(
+        "renesas-investor-news-page", "Renesas Electronics Corporation",
+        "https://www.renesas.com/en/about/newsroom/news-search?news_type=press_release&sub_type=investor_news",
+        ("www.renesas.com",),
+        NewsPageConfig(
+            item_selector="table.news-search-archive-table tr", link_selector="td.title-column a",
+            date_selector="td.date-column", date_formats=("%b %d, %Y",),
+            reason="The newsroom filtered to investor news (server-rendered table); one page per item.",
+        ),
+        terms=(
+            "renesas.com /en/legal-notices: content may be used for personal use; use beyond that, including "
+            "reproduction, needs Renesas's explicit consent."
+        ),
+        notes=(
+            "Japan coverage step 1 (2026-12-16) — static HTML, Last-Modified honoured (304); robots.txt's "
+            "/*/search rule does not match /news-search."
+        ),
+    ),
+    _japan_news_page(
+        "screen-ir-news-page", "SCREEN Holdings Co., Ltd.",
+        "https://www.screen.co.jp/en/ir/news", ("www.screen.co.jp",),
+        NewsPageConfig(
+            item_selector="li.enhance-news-item", link_selector="a.enhance-news-item-inner",
+            title_selector="p.enhance-news-item-text", date_selector="time.enhance-news-item-date",
+            date_attribute="datetime", date_formats=_ISO_DATE,
+            reason="IR news list; the URL redirects to the current year's page (/en/ir/news/2026).",
+        ),
+        terms="screen.co.jp /en/legal: no unauthorized use (copying, distribution, transmission, adaptation) beyond what copyright law permits.",
+        notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt disallows only /application/ and a captcha path.",
+    ),
+    _japan_news_page(
+        "nidec-ir-news-page", "Nidec Corporation",
+        "https://www.nidec.com/en/ir/news/", ("www.nidec.com",),
+        NewsPageConfig(
+            item_selector="ul.container > li", link_selector="a", title_selector="a > div > p",
+            date_selector="time", date_attribute="datetime", date_formats=_ISO_DATE,
+            category_selector="a > div > div > span", include_categories=("Investor Relations",),
+            reason="IR news list, one block per month; the site's own 'Investor Relations' tag only (not 'Corporate').",
+        ),
+        terms=(
+            "nidec.com /en/sitepolicy/: viewing, printing and downloading only for personal or non-commercial "
+            "use; no modification, sale, broadcast or distribution."
+        ),
+        notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt is 'Allow: /'.",
+    ),
+    _japan_news_page(
+        "hamamatsu-ir-news-page", "HAMAMATSU PHOTONICS K.K.",
+        "https://www.hamamatsu.com/jp/en/news/investor-relations.html", ("www.hamamatsu.com",),
+        NewsPageConfig(
+            item_selector="ul.Type--News > li", link_selector="span.Title a", date_selector="span.Date",
+            date_formats=("%Y/%m/%d",), category_selector="span.Cat",
+            title_suffix_patterns=(r"\[[\d.,]+\s*[KMG]B/PDF\]",),
+            reason="IR news list (AEM); titles end in a '[110 KB/PDF]' label, which is deleted.",
+        ),
+        terms=(
+            "hamamatsu.com terms of use: no reproduction, diversion, sale or other secondary use beyond "
+            "private use permitted by law."
+        ),
+        notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt does not disallow /jp/en/news/.",
+    ),
+    _japan_news_page(
+        "tokyo-ohka-ir-news-page", "TOKYO OHKA KOGYO CO., LTD.",
+        "https://www.tok.co.jp/eng/ir/irnews", ("www.tok.co.jp",),
+        NewsPageConfig(
+            item_selector="ul.news-month-list > li", link_selector="div.text a", date_selector="time",
+            date_attribute="datetime", date_formats=_ISO_DATE,
+            reason="IR news list, one block per month; the URL redirects to the current year (/eng/ir/irnews/2026).",
+        ),
+        terms="tok.co.jp /condition: copying allowed only for non-commercial purposes and use within the reader's own organization.",
+        notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt blocks only application internals.",
+    ),
+    _japan_news_page(
+        "kokusai-electric-ir-news-page", "KOKUSAI ELECTRIC CORPORATION",
+        "https://www.kokusai-electric.com/en/news/document?category=stockholder", ("www.kokusai-electric.com",),
+        NewsPageConfig(
+            item_selector="li.el-news__item", link_selector="a.el-news__container",
+            title_selector="span.field--name-title", date_selector="time.el-news__date", date_attribute="datetime",
+            date_formats=_ISO_DATE, japanese_only_markers=("Japanese only",),
+            # Disclosures link the TDnet PDF on KOKUSAI's IR vendor's host,
+            # under its own securities code only (approved 2026-12-16).
+            document_link_prefixes=("https://ssl4.eir-parts.net/doc/6525/",),
+            reason="News list filtered to 'Shareholders and Investors'; items marked 'Japanese only' are skipped.",
+        ),
+        terms=(
+            "kokusai-electric.com /en/siteuse: copying or diversion without the right holder's permission is "
+            "prohibited by law; republishing on another website needs prior written permission."
+        ),
+        notes="Japan coverage step 1 (2026-12-16) — static HTML (Drupal); robots.txt blocks only admin and search paths.",
+    ),
+    _japan_news_page(
+        "thk-ir-news-page", "THK CO., LTD.",
+        "https://www.thk.com/jp/en/news/ir/", ("www.thk.com",),
+        NewsPageConfig(
+            item_selector="ul.p-news-list > li", link_selector="p.p-news-list__text a",
+            date_selector="p.p-news-list__date", date_formats=("%b %d, %Y",), category_selector="span.c-label",
+            # Results items link the shared results library page.
+            shared_link_paths=("/jp/en/ir/library/results",),
+            # robots.txt: Crawl-delay: 10 (honoured from robots.txt too).
+            crawl_delay_seconds=10,
+            reason="IR news list (WordPress); results items link the shared results library page.",
+        ),
+        terms=(
+            "thk.com about this website: selling, transferring or lending content for any purpose is strictly "
+            "prohibited, as is modification; robots.txt sets Crawl-delay: 10."
+        ),
+        notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt does not disallow /jp/en/news/.",
+    ),
+    _japan_news_page(
+        "fujikura-press-release-page", "Fujikura Ltd.",
+        "https://www.fujikura.co.jp/en/news/pressrelease/", ("www.fujikura.co.jp",),
+        NewsPageConfig(
+            item_selector="li.news-achives_item", link_selector="a.news-achives_item-link",
+            title_selector="p.news-achives_item-text", date_selector="time", date_attribute="datetime",
+            date_formats=_ISO_DATE,
+            # The English page links some releases' Japanese PDF (under
+            # /news/, not /en/news/): those are Japanese-only and skipped.
+            japanese_only_link_prefixes=("/news/",),
+            reason=(
+                "Company press releases (Fujikura's IR list is only on an IR vendor's host). The English page "
+                "is served through a website-translation layer (WOVN): titles are the English the company "
+                "publishes, each beside its Japanese source in the markup."
+            ),
+        ),
+        terms="fujikura.co.jp /rule/: personal download, saving and printing are allowed as long as the copyright notice is kept.",
+        notes=(
+            "Japan coverage step 1 (2026-12-16) — company news, so normal issuer-lane tiering (not issuer-bound). "
+            "Static HTML; robots.txt has an empty Disallow. The site's Atom feeds are Japanese-only."
+        ),
+        category=SourceCategory.OFFICIAL_NEWSROOM, item_filter=None,
+    ),
+    DailyNewsSourceEntry(
+        source_id="ispace-press-release-rss", category=SourceCategory.OFFICIAL_NEWSROOM, format=SourceFormat.RSS_ATOM,
+        canonical_url="https://www.ispace-inc.com/feed/", domains=("www.ispace-inc.com",),
+        jurisdiction="Japan", enabled=False, health_state=SourceHealthState.PENDING_REVIEW,
+        attribution_label="ispace, inc.", licensing_classification=_JAPAN_IR_LICENSING_CLASSIFICATION,
+        priority=1, issuer_name="ispace, inc.", last_verified_at="2026-12-16",
+        notes=(
+            "Japan coverage step 1 (2026-12-16) — WordPress RSS 2.0, 10 dated items with descriptions, every "
+            "link on www.ispace-inc.com; ETag and Last-Modified honoured (304). Press releases including "
+            "results, not exchange notices: the IR library page links every PDF on a cloudfront.net host, so "
+            "the feed is used instead. No terms-of-use page found (the disclaimer has no restrictive clause), "
+            "so excerpts are kept like other issuer feeds. Company news: normal tiering, not issuer-bound."
+        ),
+    ),
+    DailyNewsSourceEntry(
+        source_id="ibiden-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,
+        canonical_url="https://www.ibiden.com/rss.xml", domains=("www.ibiden.com",),
+        jurisdiction="Japan", enabled=False, health_state=SourceHealthState.PENDING_REVIEW,
+        attribution_label="Ibiden Co., Ltd.", licensing_classification=_JAPAN_NEWS_PAGE_RSS_HEADLINE_ONLY_LICENSING_CLASSIFICATION,
+        priority=1, issuer_name="Ibiden Co., Ltd.", last_verified_at="2026-12-16", issuer_bound=True,
+        content_policy=SourceContentPolicy.HEADLINE_LINK_DATE_ONLY,
+        content_policy_reason=(
+            "ibiden.co.jp /utility/guide/: no use beyond private use permitted by law (copying, sale, "
+            "publication); acts for business or profit are prohibited."
+        ),
+        item_filter=SourceItemFilter(
+            reason="Site-wide feed: IR items only (links under /ir/); drops supporting material.",
+            link_path_prefixes=("/ir/",),
+            title_exclude_patterns=_JAPAN_NEWS_PAGE_SUPPORTING_MATERIAL_PATTERNS,
+        ),
+        notes=(
+            "Japan coverage step 1 (2026-12-16) — RSS 2.0, English, 5 items with times (e.g. 15:40 JST), every "
+            "link on www.ibiden.com; ETag and Last-Modified honoured (304). Five items is enough at the "
+            "normal poll. The IR list page itself is built by JavaScript from a JSON file."
+        ),
+    ),
+)
+
+
 RUNTIME_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
     PILOT_SOURCE_REGISTRY + EXPANSION_BATCH_1_SOURCE_REGISTRY + EXPANSION_BATCH_2_SOURCE_REGISTRY
     + EXPANSION_BATCH_3_SOURCE_REGISTRY + EXPANSION_BATCH_4_SOURCE_REGISTRY + EXPANSION_BATCH_5_SOURCE_REGISTRY
-    + EXPANSION_BATCH_6_SOURCE_REGISTRY + JAPAN_IR_SOURCE_REGISTRY
+    + EXPANSION_BATCH_6_SOURCE_REGISTRY + JAPAN_IR_SOURCE_REGISTRY + JAPAN_NEWS_PAGE_SOURCE_REGISTRY
 )
 
 _EDITORIAL_LICENSING_CLASSIFICATION = (

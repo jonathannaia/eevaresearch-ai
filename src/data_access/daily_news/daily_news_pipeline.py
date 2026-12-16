@@ -23,7 +23,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from src.data_access.daily_news import canonical_url, daily_news_store, dedup, localization_dedup, rss_atom_client
+from src.data_access.daily_news import (
+    canonical_url,
+    daily_news_store,
+    dedup,
+    issuer_news_page,
+    localization_dedup,
+    rss_atom_client,
+)
 from src.data_access.daily_news.feed_registry import DailyNewsFeedSource, PILOT_FEEDS, tracked_company_for
 from src.data_access.daily_news.materiality_classification import classify_issuer_story, issuer_name_forms
 from src.data_access.daily_news.source_policies import SourceContentPolicy
@@ -549,6 +556,19 @@ def select_canonical_stories(stories: dict[str, NewsStory], cache_dir: Path) -> 
     return {story_id: story for story_id, story in stories.items() if story_id not in superseded_ids}
 
 
+def fetch_source(source: DailyNewsFeedSource, cache_dir: Path) -> "rss_atom_client.FeedFetchResult":
+    """One fetch of one source: its RSS/Atom feed, or, for a news-page
+    source, its official list page (issuer_news_page: hourly at most,
+    conditional GET, robots.txt, fail closed on a changed layout)."""
+    if source.news_page is not None:
+        result, _ = issuer_news_page.fetch_news_page(
+            source.source_id, source.feed_url, source.news_page, source.canonical_domains,
+            source.item_filter, cache_dir=cache_dir,
+        )
+        return result
+    return rss_atom_client.fetch_entries(source.feed_url)
+
+
 def run_discovery(
     cache_dir: Path,
     feed_sources: tuple[DailyNewsFeedSource, ...] = PILOT_FEEDS,
@@ -610,11 +630,19 @@ def run_discovery(
             warnings.append(f"{source.company_name}: not found in tracked_companies.py — source skipped.")
             continue
 
-        fetch_result = rss_atom_client.fetch_entries(source.feed_url)
+        fetch_result = fetch_source(source, cache_dir)
         fetch_results[source.source_id] = fetch_result
         if fetch_result.failure_code is not None:
             source_failures[source.company_name] = fetch_result.failure_code
+            if fetch_result.failure_code == issuer_news_page.LAYOUT_CHANGED:
+                warnings.append(
+                    f"{source.company_name}: news page layout changed ({fetch_result.note}) — nothing published from it."
+                )
             continue
+        # Items the news-page reader dropped as out of scope (another
+        # category, Japanese-only, supporting material) are reported like
+        # the pipeline's own suppressions.
+        suppressed_items.extend((source.company_name, title, reason) for title, reason in fetch_result.prefiltered)
 
         # Issuer-ingestion freshness/cap policy (design/DECISIONS.md) —
         # every entry that survives every existing gate below is
@@ -642,7 +670,8 @@ def run_discovery(
                 continue
             entry = replace(entry, title=strip_attachment_size_suffix(entry.title))
 
-            if not canonical_url.validate_canonical_url(entry.link, source.canonical_domains, source.feed_url):
+            shared_paths = source.news_page.shared_link_paths if source.news_page is not None else ()
+            if not canonical_url.validate_canonical_url(entry.link, source.canonical_domains, source.feed_url, shared_paths):
                 suppressed_items.append((source.company_name, entry.title, "No valid canonical source URL"))
                 continue
 
@@ -655,7 +684,9 @@ def run_discovery(
                     suppressed_items.append((source.company_name, entry.title, f"Not an IR item: {rejection}"))
                     continue
 
-            story_id = _story_id(source.company_name, entry.link)
+            # A news-page item's identity is link + date + title (items can
+            # share one library page); a feed item's is its link.
+            story_id = _story_id(source.company_name, entry.identity or entry.link)
             if story_id in store:
                 items_already_seen += 1
                 continue  # already-seen item on a prior run — idempotent no-op

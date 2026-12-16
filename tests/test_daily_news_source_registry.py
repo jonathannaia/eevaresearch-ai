@@ -25,6 +25,7 @@ from src.data_access.daily_news.source_registry import (
     EXPANSION_BATCH_5_SOURCE_REGISTRY,
     EXPANSION_BATCH_6_SOURCE_REGISTRY,
     JAPAN_IR_SOURCE_REGISTRY,
+    JAPAN_NEWS_PAGE_SOURCE_REGISTRY,
     PILOT_SOURCE_REGISTRY,
     RUNTIME_SOURCE_REGISTRY,
     DailyNewsSourceEntry,
@@ -467,8 +468,9 @@ def test_runtime_source_registry_is_the_twelve_then_the_seven_then_the_one_in_or
     # (2026-09-13) appended exactly one more (27 + 1 = 28); the Daily
     # News Cohort 1 batch (2026-09-15) appended exactly four more
     # (28 + 4 = 32); the Japan IR feeds batch (2026-12-15) appended
-    # seven (32 + 7 = 39).
-    assert len(RUNTIME_SOURCE_REGISTRY) == 39
+    # seven (32 + 7 = 39); the Japan news-page batch (2026-12-16)
+    # appended sixteen, all disabled (39 + 16 = 55).
+    assert len(RUNTIME_SOURCE_REGISTRY) == 55
     assert RUNTIME_SOURCE_REGISTRY[:12] == PILOT_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[12:19] == EXPANSION_BATCH_1_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[19:20] == EXPANSION_BATCH_2_SOURCE_REGISTRY
@@ -476,7 +478,8 @@ def test_runtime_source_registry_is_the_twelve_then_the_seven_then_the_one_in_or
     assert RUNTIME_SOURCE_REGISTRY[24:27] == EXPANSION_BATCH_4_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[27:28] == EXPANSION_BATCH_5_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[28:32] == EXPANSION_BATCH_6_SOURCE_REGISTRY
-    assert RUNTIME_SOURCE_REGISTRY[32:] == JAPAN_IR_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[32:39] == JAPAN_IR_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[39:] == JAPAN_NEWS_PAGE_SOURCE_REGISTRY
 
 
 def test_pilot_source_registry_has_zero_validation_violations():
@@ -494,7 +497,7 @@ def test_runtime_source_registry_has_zero_validation_violations():
 
 def test_runtime_source_registry_source_ids_are_all_unique():
     ids = [e.source_id for e in RUNTIME_SOURCE_REGISTRY]
-    assert len(ids) == len(set(ids)) == 39
+    assert len(ids) == len(set(ids)) == 55
 
 
 def test_pilot_source_registry_covers_the_same_twelve_companies_as_pilot_feeds():
@@ -706,7 +709,7 @@ def test_meta_ir_rss_remains_present_enabled_and_unchanged():
 
 
 def test_runtime_source_registry_is_nineteen_then_the_one_new_entry():
-    assert len(RUNTIME_SOURCE_REGISTRY) == 39
+    assert len(RUNTIME_SOURCE_REGISTRY) == 55
     assert RUNTIME_SOURCE_REGISTRY[:12] == PILOT_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[12:19] == EXPANSION_BATCH_1_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[19:20] == EXPANSION_BATCH_2_SOURCE_REGISTRY
@@ -714,7 +717,8 @@ def test_runtime_source_registry_is_nineteen_then_the_one_new_entry():
     assert RUNTIME_SOURCE_REGISTRY[24:27] == EXPANSION_BATCH_4_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[27:28] == EXPANSION_BATCH_5_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[28:32] == EXPANSION_BATCH_6_SOURCE_REGISTRY
-    assert RUNTIME_SOURCE_REGISTRY[32:] == JAPAN_IR_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[32:39] == JAPAN_IR_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[39:] == JAPAN_NEWS_PAGE_SOURCE_REGISTRY
 
 
 def test_runtime_source_registry_has_zero_violations_after_batch_2():
@@ -1145,10 +1149,11 @@ def test_editorial_source_registry_never_appears_in_runtime_source_registry():
     # Daily News source-expansion batch 5 (2026-09-13) added 1 more
     # issuer-lane entry (27 -> 28); the Daily News Cohort 1 batch
     # (2026-09-15) added 4 more (28 -> 32); the Japan IR feeds batch
-    # (2026-12-15) added 7 more (32 -> 39) — this test's own point
+    # (2026-12-15) added 7 more (32 -> 39); the Japan news-page batch
+    # (2026-12-16) added 16 more, all disabled (39 -> 55) — this test's own point
     # (editorial and runtime source_ids never collide) is unaffected by
     # that count.
-    assert len(RUNTIME_SOURCE_REGISTRY) == 39
+    assert len(RUNTIME_SOURCE_REGISTRY) == 55
 
 
 # ============================================================

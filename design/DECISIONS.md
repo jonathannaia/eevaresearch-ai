@@ -6026,3 +6026,113 @@ selects stored DART stories that are High without a structured headline, or
 headlined with a bare title. It rebuilds each from its stored document and
 inserts a revision with reason `repair_dart_figures_invariant`. Dry run by
 default; it prints old → new. On 2026-12-16 it selects about 32 stories.
+
+## Japan coverage step 1: issuer news-release pages, all disabled (2026-12-16)
+
+The 20 tracked Japanese issuers with no English IR feed. The 7 feeds from
+PR 161 are untouched. **Every new source ships `enabled=False`** and
+`PENDING_REVIEW`. Nothing here publishes until a source is switched on
+after the backtest is reviewed.
+
+**Sources** (`JAPAN_NEWS_PAGE_SOURCE_REGISTRY`, 16 entries):
+- 13 IR list pages: Kioxia, Furukawa Electric, FANUC (other disclosures),
+  Tokyo Electron, Advantest, Disco, Renesas, SCREEN, Nidec, Hamamatsu,
+  Tokyo Ohka Kogyo, KOKUSAI ELECTRIC and THK.
+- Fujikura's press-release page, as a separate company-news source
+  (OFFICIAL_NEWSROOM, not issuer-bound). It is our only Fujikura signal and
+  covers data-center fiber.
+- ispace and Ibiden go through the existing RSS lane. Ibiden keeps `/ir/`
+  links only and is headline-only.
+- Skipped: TDK (the site blocks automated reads; we don't evade that),
+  SUMCO, Harmonic Drive Systems, and Lasertec IR. The Lasertec
+  company/product feed is left out.
+- Each entry records the site's terms-of-use summary and the reason for its
+  headline-only policy.
+
+**One generic source type, configured per issuer.** An
+`OFFICIAL_HTML_LISTING` entry with a `NewsPageConfig` (item selector, plus
+selectors or patterns for link, title, date and category) is read by
+`issuer_news_page.fetch_news_page`. There is no code per site. It returns
+the RSS lane's `FeedFetchResult`, so everything downstream is unchanged:
+- the item filter (with the Japanese-IR supporting-material vocabulary);
+- the "(PDF: …)" strip;
+- the 7-day title dedupe for issuer-bound sources;
+- headline-only and `classify_issuer_story`.
+
+The HTML reader is the standard library's `html.parser`, with a small
+selector subset (`html_tree.py`). This adds no dependency; bs4 and lxml are
+not installed. Unsupported selector syntax fails registry validation.
+
+**Headlines.** The headline is the issuer's own English title, verbatim.
+The only edits are deletions: whitespace, zero-width characters, and a
+trailing size label the config names ("[110 KB/PDF]", "(PDF file 95KB)").
+Japanese-only items are skipped, never translated:
+- a title in Japanese script;
+- an item marked "Japanese only" (KOKUSAI);
+- a link under a configured Japanese-only path (Fujikura `/news/`). These
+  are Japanese PDFs listed on the WOVN-translated English page.
+
+**Fail closed.** The page publishes nothing, and `LayoutChanged` is logged
+as a named warning, when:
+- the page yields 0 items; or
+- any listed item lacks a link, a title or a parseable date; or
+- an in-scope item links to a host the source does not approve.
+
+Never a partial page. Out-of-scope items (another category, Japanese-only,
+supporting material) are dropped *before* the host check, whatever their
+link, so a third-party link on an item we'd never publish doesn't fail the
+page.
+
+Two narrow exceptions:
+- Kioxia lists text-only "results scheduled on …" notices with no link.
+  These are skipped (`skip_linkless_items`) rather than failing the page.
+- Kioxia's list links some items on www.kioxia.com, the operating
+  company's own domain. That domain is added to the source.
+
+**Document host.** Kioxia and KOKUSAI link their timely disclosures to
+ssl4.eir-parts.net, the TDnet document host. It is allowed for those two
+sources only, and only under each issuer's own code path (`/doc/285A/`,
+`/doc/6525/`). The prefix is exact, with no wildcard, so another company's
+document on the same host fails the page. Items must still come from the
+issuer's own list page.
+
+**IR-only filters** use each site's own category tag: Advantest
+"Investors", Furukawa "IR", Nidec "Investor Relations".
+
+**Story identity** for a page item is link + date + title. Several items
+can share one library or results page (THK, SCREEN, TOK), and each stays
+its own story. Declared shared paths (THK `/jp/en/ir/library/results`) are
+exempt from the URL gate's search-page heuristic, only with no query
+string.
+
+**Polite polling** (state in `issuer_news_page_state.json` in the cache
+directory):
+- at most one fetch per source per hour; validation rejects anything
+  shorter;
+- conditional GET with ETag and Last-Modified;
+- an identifying User-Agent;
+- robots.txt per RFC 9309: a 4xx means no rules; a 5xx or failed read
+  means don't fetch. It is cached for 24 h.
+- The delay between requests to one host is the larger of robots.txt's
+  Crawl-delay and the config's (THK: 10 s).
+
+A layout failure clears the stored validators, so a broken page is re-read
+rather than answered "not modified". When a source is not due, the worker
+returns before writing feed-status rows, so "last fetch" never claims a
+fetch that didn't happen.
+
+**Dates.** A list page gives only a day. It is stored as midnight in Japan
+time; no time of day is invented. A yearless date (FANUC) takes the year of
+its section heading. Known caveat: the feed shows dates in US Eastern
+time, so a midnight-JST date displays as the previous day. Resolve this
+before enabling.
+
+**Name forms.** `issuer_name_forms` dropped a trailing comma from the short
+form ("ispace, inc." gave "ispace,"), which made every ispace item
+`issuer_not_named`. Only ispace among tracked names is affected.
+
+**Backtest.** `python -m scripts.backtest_japan_news_pages --days 90` is
+read-only. It fetches each source once, with no hourly limit, no
+conditional GET and no state file, and prints per issuer every item from
+the last N days, the tier it would get and why. `--fixtures
+tests/fixtures/japan_news_pages` runs it on the saved copies.
