@@ -1349,7 +1349,7 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
 # nothing here is polled until a backtest has been reviewed and an entry
 # is switched on by a separate, reviewed edit.
 #
-# - 13 official IR list pages, read by the one generic issuer news-page
+# - 12 official IR list pages, read by the one generic issuer news-page
 #   reader (issuer_news_page.py) with a per-issuer NewsPageConfig.
 # - 2 feeds through the existing RSS lane: ispace's press-release feed
 #   and Ibiden's site-wide feed (IR links only).
@@ -1361,6 +1361,9 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
 #   translation, so its titles are not the company's own words, and the
 #   page reader now refuses any page served through a machine-translation
 #   layer (issuer_news_page.machine_translation_marker).
+# - Renesas's investor-news page was added, then removed (2026-12-16,
+#   live backtest): renesas.com answers HTTP 403 to our client from
+#   Render. We don't evade site blocking, so it is skipped like TDK.
 #
 # Every page source is headline, link and date only: a list page carries
 # no item text, and most of these sites' terms restrict reproduction.
@@ -1506,24 +1509,6 @@ JAPAN_NEWS_PAGE_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
             "works, must attribute the source and may not modify them."
         ),
         notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt lists sitemaps only.",
-    ),
-    _japan_news_page(
-        "renesas-investor-news-page", "Renesas Electronics Corporation",
-        "https://www.renesas.com/en/about/newsroom/news-search?news_type=press_release&sub_type=investor_news",
-        ("www.renesas.com",),
-        NewsPageConfig(
-            item_selector="table.news-search-archive-table tr", link_selector="td.title-column a",
-            date_selector="td.date-column", date_formats=("%b %d, %Y",),
-            reason="The newsroom filtered to investor news (server-rendered table); one page per item.",
-        ),
-        terms=(
-            "renesas.com /en/legal-notices: content may be used for personal use; use beyond that, including "
-            "reproduction, needs Renesas's explicit consent."
-        ),
-        notes=(
-            "Japan coverage step 1 (2026-12-16) — static HTML, Last-Modified honoured (304); robots.txt's "
-            "/*/search rule does not match /news-search."
-        ),
     ),
     _japan_news_page(
         "screen-ir-news-page", "SCREEN Holdings Co., Ltd.",

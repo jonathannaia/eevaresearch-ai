@@ -489,8 +489,8 @@ def test_japanese_only_link_prefix_and_zero_width_characters():
 
 # --- registry ---------------------------------------------------------------------
 
-def test_fifteen_new_sources_all_disabled_and_pending_review():
-    assert len(JAPAN_NEWS_PAGE_SOURCE_REGISTRY) == 15
+def test_fourteen_new_sources_all_disabled_and_pending_review():
+    assert len(JAPAN_NEWS_PAGE_SOURCE_REGISTRY) == 14
     for entry in JAPAN_NEWS_PAGE_SOURCE_REGISTRY:
         assert entry.enabled is False
         assert entry.health_state is SourceHealthState.PENDING_REVIEW
@@ -500,10 +500,10 @@ def test_fifteen_new_sources_all_disabled_and_pending_review():
     assert not polled & {e.source_id for e in JAPAN_NEWS_PAGE_SOURCE_REGISTRY}
 
 
-def test_thirteen_list_pages_and_two_feeds():
+def test_twelve_list_pages_and_two_feeds():
     pages = [e for e in JAPAN_NEWS_PAGE_SOURCE_REGISTRY if e.news_page is not None]
     feeds = [e for e in JAPAN_NEWS_PAGE_SOURCE_REGISTRY if e.news_page is None]
-    assert len(pages) == 13 and all(e.format is SourceFormat.OFFICIAL_HTML_LISTING for e in pages)
+    assert len(pages) == 12 and all(e.format is SourceFormat.OFFICIAL_HTML_LISTING for e in pages)
     assert {e.source_id for e in feeds} == {"ispace-press-release-rss", "ibiden-ir-rss"}
     assert all(e.format is SourceFormat.RSS_ATOM for e in feeds)
 

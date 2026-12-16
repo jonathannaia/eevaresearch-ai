@@ -6254,3 +6254,57 @@ date.**
 - Hamamatsu's "Summary Report for the … Quarter" has no results wording,
   so it stays Background. It is left for a decision later.
 - Nidec's late-results notices stay Early.
+
+## Japan live backtest: misses fixed, Renesas skipped (2026-12-16)
+
+The 90-day live backtest (15 sources) found 15 High items, all correct.
+It also found misses, fixed here before any source is enabled. Every
+source stays disabled.
+
+**Renesas is skipped.**
+- renesas.com answered HTTP 403 to our client from Render. We don't
+  work around site blocking.
+- The entry is removed and recorded as not added, like TDK. Its fixture
+  is removed too.
+- 14 Japan sources remain: 12 list pages and 2 feeds.
+
+**New issuer-lane rules** (`materiality_classification.py`):
+- **Results.**
+  - "Financial announcement" counts as results: TEL "FY2027 Q2 Financial
+    Announcement", SCREEN "Financial announcement for the second quarter …".
+  - A date notice in these words ("Date of …", "Schedule for …",
+    "… is scheduled for …", "… will be made on …") is still
+    `results_date_notice`, so Background.
+- **Capital investment → High**, like a facility investment:
+  - "Capital Investment", "Capital Expenditure", "Acquisition of Fixed
+    Assets" (Ibiden, Disco, Furukawa).
+  - Furukawa's item is titled "Briefing Materials for capital expenditure
+    …". The page has no separate notice for that decision, so the deck is
+    High.
+- **New listing → High.**
+  - Matches a Form F-1/S-1 registration statement, a "public listing", or
+    a "listing … on" an exchange (Kioxia).
+  - Not matched: "continued listing" criteria or compliance, delisting,
+    and a listing-agreement penalty.
+- **Forecasts.**
+  - A forecast that is not a revision is capped at Early: Disco's
+    "Business Forecast Notification", FANUC's "Notice Concerning
+    Financial Forecasts".
+  - A revision stays High (`forecast_revision` steps over the cap).
+- **Sales and shipment figures → Early.** Disco's "Preliminary Report on …
+  Sales Figures (and Shipment Figures)". The old "… Sales Figures and
+  Non-Consolidated Earnings Results" titles are results and stay High.
+- **Audit findings and recorded losses → High, before any gate.**
+  - "Material weakness", "disclaimer of opinion/conclusion", "impairment
+    loss(es)", "extraordinary loss(es)".
+  - They are checked before the Early caps and the earnings gate, so:
+    - Nidec's auditor-disclaimer notice is High for the disclaimer, not
+      for "financial results" in its title;
+    - "Recording of Extraordinary Losses" is High (it was Early);
+    - extraordinary gains alone stay Early.
+
+**What moved:**
+- The saved pages: listed in the PR.
+- The PR 161 feeds, read live: none of 115 items moved.
+- The 829 issuer-feed items stored in production (US, Korean, PR 161),
+  via a read-only query: none carries the new wording.
