@@ -23,6 +23,7 @@ from src.data_access.daily_news.source_policies import (
 )
 from src.data_access.daily_news.source_registry import (
     JAPAN_IR_SOURCE_REGISTRY,
+    JAPAN_NEWS_PAGE_SOURCE_REGISTRY,
     RUNTIME_SOURCE_REGISTRY,
     SourceCategory,
     SourceHealthState,
@@ -90,8 +91,11 @@ def test_headline_only_policy_is_per_source_and_carries_its_reason():
 
 
 def test_existing_sources_keep_todays_defaults():
+    # The Japan news-page batch (2026-12-16) carries its own settings
+    # and is pinned in tests/test_japan_news_pages.py.
+    later_batch = {e.source_id for e in JAPAN_NEWS_PAGE_SOURCE_REGISTRY}
     for entry in RUNTIME_SOURCE_REGISTRY:
-        if entry.source_id in _NEW_IDS:
+        if entry.source_id in _NEW_IDS or entry.source_id in later_batch:
             continue
         assert entry.content_policy == SourceContentPolicy.EXCERPT_ALLOWED
         assert entry.item_filter is None

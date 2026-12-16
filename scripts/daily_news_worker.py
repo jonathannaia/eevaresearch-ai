@@ -144,6 +144,7 @@ from src.data_access.daily_news.daily_news_backend import (
     PostgresDailyNewsScanStatusRepository,
 )
 from src.data_access.daily_news import dart_structured_fields
+from src.data_access.daily_news import issuer_news_page
 from src.data_access.daily_news.feed_registry import DailyNewsFeedSource, PILOT_FEEDS
 from src.data_access.state_db.daily_news_scan_status_repository import (
     WORKER_STATUS_KEY,
@@ -305,6 +306,15 @@ def _run_feed_tick(
                 updated_at=now,
             ))
         print(f"{source_id} ({company_name}): tick failed ({type(exc).__name__}) — skipped.")
+        return
+
+    # A news-page source polled again inside its hourly limit made no
+    # request at all (issuer_news_page): nothing to record, no status row
+    # touched, so "last fetch success" never claims a fetch that did not
+    # happen.
+    tick_fetch = report.fetch_results.get(source_id)
+    if tick_fetch is not None and tick_fetch.note == issuer_news_page.NOT_DUE:
+        print(f"{source_id} ({company_name}): not due — news pages are read at most hourly.")
         return
 
     now = datetime.now(timezone.utc).isoformat()

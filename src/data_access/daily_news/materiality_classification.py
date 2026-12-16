@@ -785,7 +785,10 @@ def issuer_name_forms(company_name: str, ticker: str | None = None) -> IssuerNam
     stripped = _ISSUER_LEGAL_SUFFIX_RE.sub("", name).strip()
     if stripped and stripped not in forms:
         forms.append(stripped)
-    first_word = stripped.split()[0] if stripped else ""
+    # Trailing punctuation never belongs to a short name: "ispace, inc."
+    # (lower-case suffix, so not stripped above) would otherwise give
+    # "ispace," and never match "ispace Announces …" (2026-12-16).
+    first_word = stripped.split()[0].rstrip(",;:") if stripped else ""
     if len(first_word) >= 3 and first_word.lower() not in _GENERIC_FIRST_WORDS and first_word not in forms:
         forms.append(first_word)
     symbols = (ticker,) if ticker and ticker.isalpha() and len(ticker) >= 2 else ()

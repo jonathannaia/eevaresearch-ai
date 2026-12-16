@@ -41,10 +41,11 @@ from dataclasses import dataclass
 
 from src.config.issuer_registry import DISCOVERY_STUBS
 from src.config.tracked_companies import TrackedCompany, get_tracked_companies
+from src.data_access.daily_news.issuer_news_page import NewsPageConfig
 from src.data_access.daily_news.source_policies import SourceContentPolicy, SourceItemFilter
 from src.data_access.daily_news.source_registry import (
     RUNTIME_SOURCE_REGISTRY,
-    SourceFormat,
+    is_fetchable_format,
     to_daily_news_feed_source,
 )
 
@@ -89,6 +90,10 @@ class DailyNewsFeedSource:
     # Mirrors DailyNewsSourceEntry.issuer_bound: the source is one
     # issuer's own IR feed, so tiering skips the "issuer not named" check.
     issuer_bound: bool = False
+    # Issuer news-page source (2026-12-16): set for an official list page
+    # read by issuer_news_page instead of an RSS/Atom feed (feed_url is
+    # then the list page URL).
+    news_page: NewsPageConfig | None = None
 
 
 # Derived from source_registry.RUNTIME_SOURCE_REGISTRY — see this
@@ -101,7 +106,7 @@ class DailyNewsFeedSource:
 PILOT_FEEDS: tuple[DailyNewsFeedSource, ...] = tuple(
     to_daily_news_feed_source(entry)
     for entry in RUNTIME_SOURCE_REGISTRY
-    if entry.enabled and entry.format == SourceFormat.RSS_ATOM
+    if entry.enabled and is_fetchable_format(entry)
 )
 
 

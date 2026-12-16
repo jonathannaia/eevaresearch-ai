@@ -333,8 +333,14 @@ def test_lane_a_feed_registry_is_unchanged_by_this_patch():
 
 
 def test_lane_a_still_polls_its_pending_review_entry():
-    pending = [e for e in RUNTIME_SOURCE_REGISTRY if e.health_state is SourceHealthState.PENDING_REVIEW]
-    assert pending, "fixture assumption: Lane A has at least one PENDING_REVIEW entry today"
+    # PENDING_REVIEW never stops polling on its own; only enabled=False
+    # does (the Japan news-page batch of 2026-12-16 is PENDING_REVIEW
+    # and ships disabled, so it is not polled).
+    pending = [
+        e for e in RUNTIME_SOURCE_REGISTRY
+        if e.health_state is SourceHealthState.PENDING_REVIEW and e.enabled
+    ]
+    assert pending, "fixture assumption: Lane A has at least one enabled PENDING_REVIEW entry today"
     polled_ids = {feed.source_id for feed in feed_registry.PILOT_FEEDS}
     for entry in pending:
         assert entry.source_id in polled_ids

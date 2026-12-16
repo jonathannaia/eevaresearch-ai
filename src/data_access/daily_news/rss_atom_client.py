@@ -47,6 +47,10 @@ class RawFeedEntry:
     summary: str | None  # raw description/summary/content:encoded text, HTML not yet stripped — see summary_grounding.py
     image_url: str | None = None  # raw, not yet validated — see canonical_url.validate_image_url()
     image_alt: str | None = None  # source-supplied alt text if present; caller falls back to the item title otherwise
+    # Issuer news-page source (2026-12-16): what the story id is derived
+    # from, when not the link alone (link + date + title, so items that
+    # share one library page stay distinct). None = the link, as before.
+    identity: str | None = None
 
 
 @dataclass(frozen=True)
@@ -59,6 +63,14 @@ class FeedFetchResult:
     # retry, and no change to failure_code's own existing behavior.
     duration_ms: float | None = None  # wall-clock time of the single GET, in milliseconds
     http_status: int | None = None  # the response's real HTTP status code, success or failure, when known
+    # Issuer news-page source (2026-12-16): a short, fixed explanation of
+    # an empty result that is not a failure ("not due (hourly limit)",
+    # "not modified") or of a LayoutChanged failure; and the items the
+    # page reader dropped as out of scope, as (title, reason), so they
+    # are reported like the pipeline's own suppressions. Never exception
+    # text.
+    note: str | None = None
+    prefiltered: tuple[tuple[str, str], ...] = ()
 
 
 _FUTURE_TOLERANCE = timedelta(minutes=5)  # allows ordinary clock skew, catches a genuine mislabeling

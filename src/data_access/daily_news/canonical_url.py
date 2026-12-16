@@ -20,7 +20,14 @@ _SEARCH_PATH_SEGMENTS = {"search", "results"}
 _SEARCH_QUERY_PARAMS = {"q", "query", "s", "search"}
 
 
-def validate_canonical_url(url: str, canonical_domains: tuple[str, ...], feed_url: str) -> bool:
+def validate_canonical_url(
+    url: str, canonical_domains: tuple[str, ...], feed_url: str, shared_paths: tuple[str, ...] = (),
+) -> bool:
+    """`shared_paths` (issuer news-page source, 2026-12-16): exact paths
+    of an issuer's own shared library pages that its list items link to
+    (e.g. THK's /jp/en/ir/library/results/). Such a path is accepted on
+    an allowed host even though a "results" segment otherwise marks a
+    search page. Empty for every feed source: today's behavior."""
     if not url or not url.strip():
         return False
     try:
@@ -44,6 +51,8 @@ def validate_canonical_url(url: str, canonical_domains: tuple[str, ...], feed_ur
     path = (parsed.path or "").rstrip("/")
     if path == "":
         return False  # bare homepage, not an individual item
+    if not parsed.query and path in {shared.rstrip("/") for shared in shared_paths}:
+        return True
 
     segments = {segment.lower() for segment in path.split("/") if segment}
     if segments & _SEARCH_PATH_SEGMENTS:
