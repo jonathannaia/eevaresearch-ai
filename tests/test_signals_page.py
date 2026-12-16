@@ -174,7 +174,7 @@ def test_signals_page_dart_bilingual_shows_english_first_korean_retained(tmp_pat
         # English shown, machine-translation labeled.
         assert "Clarification Regarding Rumors (EN)" in all_text
         assert "In response to the exchange's inquiry, nothing has been confirmed." in all_text
-        assert "machine translation" in all_text
+        assert "Machine translation (DeepL) · not the filing's own words" in all_text
         # Korean original always retained, explicitly labeled, never overwritten.
         assert filing.report_nm in all_text
         assert candidate.excerpt_original in all_text

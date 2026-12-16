@@ -113,4 +113,8 @@ def test_editorial_story_persisted_field_set_is_exactly_as_expected():
         "excerpt", "matched_companies", "matched_themes", "source_feed_id",
         "materiality_tier", "materiality_reasons", "identified_companies",
         "duplicate_of_story_id",
+        # design/EVIDENCE_RULES.md G-C1: a filing quote's origin (verbatim
+        # or machine translation) and the field-table note kept out of the
+        # quote. None on every non-filing story.
+        "excerpt_origin", "field_note",
     }

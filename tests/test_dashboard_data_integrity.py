@@ -334,7 +334,7 @@ def test_priority_signals_edinet_title_is_labeled_as_a_translation(tmp_path, mon
 
     assert "Radar Signals" in all_text
     assert "Status Report of Purchase of Own Shares" in all_text  # the (translated) title heading, unchanged
-    assert "Title translation. Original:" in all_text
+    assert "Title: Machine translation (DeepL) · not the filing's own words · Original" in all_text
     assert "自己株券買付状況報告書（法２４条の６第１項に基づくもの）" in all_text  # native title now retained
 
 

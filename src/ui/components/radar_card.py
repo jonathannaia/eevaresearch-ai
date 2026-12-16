@@ -130,6 +130,7 @@ import streamlit as st
 
 from src.logic import dart_summary
 from src.logic import filing_display
+from src.logic.evidence_labels import FILING_MACHINE_TRANSLATION_LABEL
 from src.logic.source_link import public_source_url
 from src.models.models import CandidateSignal, FilingEvent
 from src.ui.components import radar_status
@@ -139,7 +140,9 @@ from src.ui.components.radar_status import RadarItem
 # Redesign v2: every translated title/excerpt this card shows is a stored
 # machine translation (Translation.provider, e.g. DeepL) — say so wherever
 # translated text is rendered, never only in a drawer.
-MACHINE_TRANSLATION_NOTE = "Translation is machine-generated. Verify figures against the original filing before citing."
+MACHINE_TRANSLATION_NOTE = (
+    f"{FILING_MACHINE_TRANSLATION_LABEL}. Verify figures against the original filing before citing."
+)
 # The same disclosure, scoped to the TITLE. The note under a translated
 # title sits directly above the Filing summary, and that summary is not
 # always a translation — when no usable English excerpt exists it is the
@@ -147,7 +150,9 @@ MACHINE_TRANSLATION_NOTE = "Translation is machine-generated. Verify figures aga
 # generated" there reads as describing the summary below it. Naming the
 # title removes the ambiguity and is never less accurate: at that
 # position the translated thing is always the title.
-TRANSLATED_TITLE_NOTE = "Title translation is machine-generated. Verify figures against the original filing before citing."
+TRANSLATED_TITLE_NOTE = (
+    f"Title: {FILING_MACHINE_TRANSLATION_LABEL}. Verify figures against the original filing before citing."
+)
 
 
 def _parse_source_filed_date(raw: str):
@@ -353,7 +358,7 @@ def _render_expandable_text(
             display_text = filing_display.trim_excerpt_for_display(text) or _NO_SAFE_EXCERPT_BOUNDARY_FALLBACK
         st.markdown(f'<div class="er-excerpt"{lang_attr(original_language)}>{html.escape(display_text)}</div>', unsafe_allow_html=True)
         if is_machine_translation:
-            st.markdown(f'<div class="er-mt-note">{html.escape(MACHINE_TRANSLATION_NOTE)}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="er-mt-note">{html.escape(MACHINE_TRANSLATION_NOTE, quote=False)}</div>', unsafe_allow_html=True)
         if may_be_incomplete:
             st.markdown(
                 f'<div class="er-muted" style="margin-top:0.3rem;">{html.escape(_EXCERPT_MAY_BE_INCOMPLETE_NOTICE)}</div>',
@@ -420,7 +425,7 @@ def candidate_row(item: RadarItem, comparison_record=None) -> None:
         if category_label:
             st.markdown(f'<div style="margin-top:0.4rem;">{chip_html(category_label, "theme", mono=is_english)}</div>', unsafe_allow_html=True)
         if title_is_translated:
-            st.markdown(f'<div class="er-mt-note">{html.escape(TRANSLATED_TITLE_NOTE)}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="er-mt-note">{html.escape(TRANSLATED_TITLE_NOTE, quote=False)}</div>', unsafe_allow_html=True)
 
         # "Review needed" badge (design/DECISIONS.md) — advisory only,
         # never blocks or delays publication; see filing_display.
@@ -445,6 +450,11 @@ def candidate_row(item: RadarItem, comparison_record=None) -> None:
         # readable original text and no usable English translation of it,
         # which is what the availability notice states.
         summary_in_original_language = False
+        # True when the Filing summary shown is the DeepL translation. It
+        # then carries the machine-translation label directly beneath it
+        # (design/EVIDENCE_RULES.md, G-H10): before, only the TITLE was
+        # labelled and the full note sat inside the closed expander.
+        summary_from_translation = False
         original_language_only = False
         if is_english:
             readable_text = excerpt_original
@@ -555,6 +565,7 @@ def candidate_row(item: RadarItem, comparison_record=None) -> None:
             original_language_only = native_is_readable and not english_excerpt_available
             if show_translated and english_summary_source is not None:
                 summary_source = english_summary_source
+                summary_from_translation = True
             elif not show_translated and has_any_translation:
                 summary_source = native_summary_source
             else:
@@ -629,6 +640,11 @@ def candidate_row(item: RadarItem, comparison_record=None) -> None:
             summary_attr = lang_attr(filing.original_language) if summary_is_native else ""
             summary_html = html.escape(summary) if summary_attr else cjk_html(summary, filing.original_language)
             st.markdown(f'<div class="er-filing-summary"{summary_attr}>{summary_html}</div>', unsafe_allow_html=True)
+            if summary_from_translation and not is_english:
+                st.markdown(
+                    f'<div class="er-mt-note">This summary: {html.escape(MACHINE_TRANSLATION_NOTE, quote=False)}</div>',
+                    unsafe_allow_html=True,
+                )
 
         # Availability, stated once, whether or not a summary was
         # selected: this card holds original-language text and no usable

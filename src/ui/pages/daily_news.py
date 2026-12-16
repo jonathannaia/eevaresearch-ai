@@ -133,6 +133,7 @@ from src.data_access.daily_news import daily_news_backend, daily_news_pipeline, 
 from src.data_access.daily_news.company_aliases import daily_news_company_names
 from src.data_access.translation import translation_service
 from src.data_access.translation.deepl_provider import DeepLProvider
+from src.logic.evidence_labels import SOURCE_MACHINE_TRANSLATION_LABEL
 from src.logic.daily_news_freshness import empty_feed_explanation
 from src.logic.daily_news_grouping import FeedSlot, group_feed_slots
 from src.logic.theme_taxonomy import known_theme_slugs, theme_display_name
@@ -597,7 +598,8 @@ def _render_card(
                     if show_translation:
                         st.markdown(
                             f'<div class="er-muted" style="font-size:0.82rem;">'
-                            f'Title translation: {html.escape(translated_headline)}</div>',
+                            f'Title — {html.escape(SOURCE_MACHINE_TRANSLATION_LABEL, quote=False)}: '
+                            f'{html.escape(translated_headline)}</div>',
                             unsafe_allow_html=True,
                         )
                     label = "Hide translation" if show_translation else "Show translation"

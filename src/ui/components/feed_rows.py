@@ -18,12 +18,18 @@ or rewrites an item. Headlines are rendered exactly as stored — the
 filing bridge's deletion-only headline included — and the quoted text
 under a row is the stored excerpt, verbatim.
 
-WHAT A ROW SAYS ABOUT ITS SOURCE. A filing's excerpt is the filing's
-own text and is labelled as such. An editorial story's excerpt is what
-the publisher's feed supplied, labelled with the publisher. An issuer
+WHAT A ROW SAYS ABOUT ITS SOURCE (design/EVIDENCE_RULES.md). An EDGAR
+filing's excerpt is the filing's own text and is labelled "Fact ·
+verbatim". A DART or EDINET filing's excerpt is a DeepL translation and
+is labelled "Machine translation (DeepL) · not the filing's own words",
+with the original language and a way to the original filing; it is
+never called verbatim. The exact filed figure Eeva composes from a
+filing's field table is its own line, "From the filing's field table",
+never inside the quote. An editorial story's excerpt is what the
+publisher's feed supplied, labelled with the publisher. An issuer
 release carries an Eeva summary, labelled "Summary" — never presented
-as a quotation. These three labels are the whole point of the
-expansion, so they are decided here once rather than per page.
+as a quotation. These labels are the whole point of the expansion, so
+they are decided here once rather than per page.
 
 LINKS. Company and theme cells link to the detail pages with plain
 anchors (`company?issuer=…`, `theme?slug=…`) because they sit inside
@@ -39,10 +45,17 @@ from datetime import date
 from urllib.parse import quote
 
 from src.config.issuer_registry import SEED_ISSUERS, source_name_for_seed_issuer
+from src.logic import evidence_labels
 from src.logic.daily_news_grouping import FeedSlot, group_feed_slots, published_at_of
 from src.logic.formatting import local_date
+from src.logic.source_link import public_source_url
 from src.logic.theme_taxonomy import theme_display_name
-from src.models.daily_news_models import EditorialStory, NewsMaterialityTier, NewsStory
+from src.models.daily_news_models import (
+    EXCERPT_ORIGIN_MACHINE_TRANSLATION,
+    EditorialStory,
+    NewsMaterialityTier,
+    NewsStory,
+)
 from src.models.issuer import Issuer
 from src.ui.components.primitives import cjk_html, esc
 from src.ui.components.tier_labels import tier_display_label
@@ -168,6 +181,18 @@ class FeedEntry:
     #: The bridge's own card label for a filing ("Amendment", "Financing"),
     #: when it gave one. None for news and releases.
     filing_label: str | None = None
+    #: True when quote_text is a machine translation (a DART or EDINET
+    #: filing). The quote is then labelled as one and never as verbatim.
+    quote_is_machine_translation: bool = False
+    #: The language the original filing is in ("Korean", "Japanese")
+    #: when quote_text is a translation of it.
+    original_language: str | None = None
+    #: How to find the original when the link cannot open the document
+    #: itself (EDINET: "EDINET document ID S100XXXX").
+    original_locator: str | None = None
+    #: Text Eeva composed from the filing's field table (the exact filed
+    #: figure), shown as its own line, never inside the quote.
+    field_note: str | None = None
 
     @property
     def region(self) -> str | None:
@@ -231,10 +256,27 @@ def build_entry(
 
     companies = tuple(item.matched_companies or ())
     issuer = next((found for found in (issuer_for_name(name) for name in companies) if found is not None), None)
+    translated = False
+    original_language = None
+    original_locator = None
+    field_note = None
+    url = item.source_url or ""
     if row_kind == KIND_FILING:
         label = _filing_label(item)
         source_label = f"{item.publisher} · {label}" if label else item.publisher
-        quote_label = f"Fact · verbatim from {item.publisher} filing"
+        translated = evidence_labels.filing_excerpt_origin(item) == EXCERPT_ORIGIN_MACHINE_TRANSLATION
+        if translated:
+            quote_label = evidence_labels.FILING_MACHINE_TRANSLATION_LABEL
+            original_language = evidence_labels.filing_original_language(item.source_feed_id)
+        else:
+            quote_label = evidence_labels.verbatim_filing_label(item.publisher)
+        if item.source_feed_id == evidence_labels.EDINET_FEED_ID:
+            doc_id = evidence_labels.edinet_document_id(item.source_url)
+            original_locator = f"EDINET document ID {doc_id}" if doc_id else None
+        field_note = item.field_note or None
+        # EDINET's stored link is its key-required API host, which a
+        # browser cannot open (design/EVIDENCE_RULES.md, G-H9).
+        url = public_source_url(url) or ""
     else:
         label = None
         source_label = item.publisher
@@ -248,9 +290,13 @@ def build_entry(
         themes=tuple(item.matched_themes or ()),
         quote_label=quote_label if item.excerpt else None,
         quote_text=item.excerpt or None, quote_language=None,
-        url=item.source_url or "",
+        url=url,
         related=related,
         filing_label=label,
+        quote_is_machine_translation=translated and bool(item.excerpt),
+        original_language=original_language if item.excerpt else None,
+        original_locator=original_locator,
+        field_note=field_note,
     )
 
 
@@ -345,13 +391,51 @@ def _native_suffix_html(entry: FeedEntry) -> str:
     return f'<span class="er-row-native"> · {cjk_html(native)}</span>'
 
 
+def original_filing_html(entry: FeedEntry) -> str:
+    """Under a machine-translated quote: the original's language and the
+    way to it — a link to the filing, plus the document id where the
+    link can only reach the portal (EDINET). Empty for anything else."""
+    if not entry.quote_is_machine_translation:
+        return ""
+    language = f" ({esc(entry.original_language)})" if entry.original_language else ""
+    parts = []
+    if entry.url:
+        parts.append(
+            f'<a href="{esc(entry.url)}" target="_blank" rel="noopener noreferrer">Open the original filing ↗</a>'
+        )
+    if entry.original_locator:
+        parts.append(esc(entry.original_locator))
+    if not parts:
+        return f'<div class="er-row-original">Original{language}: link unavailable</div>'
+    return f'<div class="er-row-original">Original{language}: {" · ".join(parts)}</div>'
+
+
+def field_note_html(entry: FeedEntry) -> str:
+    """The figure Eeva composed from the filing's field table, on its
+    own line and under its own label — never inside the quote."""
+    if not entry.field_note:
+        return ""
+    return (
+        f'<div class="er-row-field-note"><div class="er-row-quote-label">{esc(evidence_labels.FIELD_TABLE_LABEL)}</div>'
+        f'<div class="er-row-field-note-text">{esc(entry.field_note)}</div></div>'
+    )
+
+
 def _quote_html(entry: FeedEntry) -> str:
     if not entry.quote_text:
-        return ""
-    quote_class = "er-row-quote er-row-quote-serif" if entry.kind != KIND_RELEASE else "er-row-quote"
+        return field_note_html(entry)
+    if entry.quote_is_machine_translation:
+        # Not the serif "quotation" face: this is not the filing's words.
+        quote_class = "er-row-quote er-row-quote-translation"
+    elif entry.kind != KIND_RELEASE:
+        quote_class = "er-row-quote er-row-quote-serif"
+    else:
+        quote_class = "er-row-quote"
     return (
         f'<div class="{quote_class}"><div class="er-row-quote-label">{esc(entry.quote_label or "")}</div>'
-        f'<div class="er-row-quote-text">{cjk_html(entry.quote_text, entry.quote_language)}</div></div>'
+        f'<div class="er-row-quote-text">{cjk_html(entry.quote_text, entry.quote_language)}</div>'
+        f"{original_filing_html(entry)}</div>"
+        f"{field_note_html(entry)}"
     )
 
 
@@ -441,7 +525,23 @@ def timeline_html(entries: list[FeedEntry], *, issuer_id: str | None = None) -> 
             link = f'<a class="er-tl-link" href="{esc(entry.url)}" target="_blank" rel="noopener noreferrer">{label} ↗</a>'
         quote = ""
         if entry.quote_text and entry.kind == KIND_FILING:
-            quote = f'<blockquote class="er-tl-quote">{cjk_html(entry.quote_text, entry.quote_language)}</blockquote>'
+            if entry.quote_is_machine_translation:
+                # A translation is not a quotation: no blockquote.
+                quote = (
+                    f'<div class="er-tl-translation"><div class="er-tl-label">{esc(entry.quote_label or "")}</div>'
+                    f'<div class="er-tl-translation-text">{cjk_html(entry.quote_text, entry.quote_language)}</div>'
+                    f"{original_filing_html(entry)}</div>"
+                )
+            else:
+                quote = (
+                    f'<div class="er-tl-label">{esc(entry.quote_label or "")}</div>'
+                    f'<blockquote class="er-tl-quote">{cjk_html(entry.quote_text, entry.quote_language)}</blockquote>'
+                )
+        if entry.kind == KIND_FILING and entry.field_note:
+            quote += (
+                f'<div class="er-tl-field-note"><div class="er-tl-label">{esc(evidence_labels.FIELD_TABLE_LABEL)}</div>'
+                f"{esc(entry.field_note)}</div>"
+            )
         items.append(
             f'<div class="er-tl-item er-tl-item-{css}"><span class="er-tl-dot"></span>'
             f'<div class="er-tl-meta">{meta}</div>'

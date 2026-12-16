@@ -48,6 +48,7 @@ from src.data_access.backend_factory import (
 )
 from src.data_access.theme_matching_store import build_review_decision_id
 from src.data_access.theme_store import build_theme_company_map_id, build_theme_id, build_theme_research_note_id
+from src.logic.evidence_labels import ANALYST_NOTE_LABEL
 from src.logic.source_link import public_source_url
 from src.logic.theme_auto_publish import evaluate_auto_publish_gates
 from src.logic.theme_evidence_promotion import build_evidence_from_accepted_match
@@ -700,7 +701,13 @@ def _render_evidence_item(item) -> None:
         _detail_row("Company", _esc(item.company))
         _detail_row("Date", _esc(item.date))
         _detail_row("Source", _esc(item.source_name))
-        st.markdown('<div style="margin-top:0.2rem;"><strong>Fact</strong></div>', unsafe_allow_html=True)
+        # design/EVIDENCE_RULES.md G-C2: curator-written, so labelled as
+        # an analyst note, never as the filing's words.
+        st.markdown(
+            f'<div style="margin-top:0.2rem;"><strong>Fact</strong> '
+            f'<span class="er-mt-label">{html.escape(ANALYST_NOTE_LABEL, quote=False)}</span></div>',
+            unsafe_allow_html=True,
+        )
         st.markdown(f'<div>{_esc(item.fact)}</div>', unsafe_allow_html=True)
         st.markdown('<div style="margin-top:0.2rem;"><strong>Relevance</strong></div>', unsafe_allow_html=True)
         st.markdown(f'<div>{_esc(item.relevance)}</div>', unsafe_allow_html=True)

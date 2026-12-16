@@ -1036,6 +1036,12 @@ a:hover { color: var(--link-hover); }
 .er-tile-detail { font-size: 0.85rem; color: var(--text-secondary); margin-top: var(--space-2); line-height: 1.45; }
 /* Inset box — excerpts, key questions. */
 .er-inset { background: var(--surface-input); border: 1px solid var(--border-subtle); border-radius: var(--r-md); padding: var(--space-4) var(--space-5); }
+/* Translated text is not a quotation (design/EVIDENCE_RULES.md, R4). */
+.er-inset-translation { border-style: dashed; }
+.er-excerpt-plain { font-size: 0.92rem; color: var(--text-secondary); line-height: 1.55; }
+/* The one-line translation label beside translated text on the
+   Radar, Signals and Today surfaces. */
+.er-mt-label { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.04em; color: var(--text-label); }
 .er-inset-label { font-family: var(--font-mono); font-size: var(--fs-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-label); margin-bottom: 0.5rem; }
 .er-serif-title { font-family: var(--font-serif); font-weight: 600; font-size: 1.45rem; line-height: 1.25; color: var(--text); letter-spacing: -0.005em; }
 .er-serif-question { font-family: var(--font-serif); font-size: 1.15rem; line-height: 1.5; color: var(--text); }
@@ -1436,6 +1442,15 @@ a.er-row-theme:hover { color: var(--link-hover); }
 }
 .er-row-quote-text { color: var(--text); font-size: 0.9rem; line-height: 1.55; }
 .er-row-quote-serif .er-row-quote-text { font-family: var(--font-serif); font-size: 1rem; }
+/* Translated text is not a quotation: plain face, dashed edge
+   (design/EVIDENCE_RULES.md, R4). */
+.er-row-quote-translation { border-style: dashed; }
+.er-row-original { margin-top: 0.45rem; font-size: 0.78rem; color: var(--text-muted); }
+.er-row-original a { color: var(--text-secondary); }
+/* Figures Eeva composed from a filing's field table: their own line,
+   never inside a quote. */
+.er-row-field-note { margin-top: var(--space-2); padding: var(--space-2) var(--space-4); }
+.er-row-field-note-text { font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-secondary); }
 .er-row-related { margin-top: var(--space-3); font-size: 0.82rem; color: var(--text-muted); }
 .er-row-related a { color: var(--text-secondary); }
 .er-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
@@ -1491,6 +1506,13 @@ a.er-row-theme:hover { color: var(--link-hover); }
     margin: var(--space-2) 0 0 0; padding: 0 0 0 var(--space-3); border-left: 2px solid var(--border-strong);
     font-family: var(--font-serif); font-size: 0.95rem; color: var(--text-secondary); line-height: 1.55;
 }
+.er-tl-label {
+    font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--text-label); margin-top: var(--space-2);
+}
+.er-tl-translation { margin-top: var(--space-1); padding-left: var(--space-3); border-left: 2px dashed var(--border-strong); }
+.er-tl-translation-text { font-size: 0.92rem; color: var(--text-secondary); line-height: 1.55; }
+.er-tl-field-note { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-secondary); }
 .er-tl-link { display: inline-block; margin-top: var(--space-2); font-size: 0.82rem; color: var(--text-muted) !important; }
 .er-tl-link:hover { color: var(--text) !important; }
 

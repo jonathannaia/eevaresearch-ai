@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import psycopg
 
-CURRENT_SCHEMA_VERSION = 33
+CURRENT_SCHEMA_VERSION = 34
 
 _V1_STATEMENTS: tuple[str, ...] = (
     """
@@ -1104,6 +1104,27 @@ _V33_STATEMENTS: tuple[str, ...] = (
 )
 
 
+_V34_STATEMENTS: tuple[str, ...] = (
+    # Where a filing story's excerpt came from, and the field-table note
+    # kept out of it (design/EVIDENCE_RULES.md, gap G-C1). Before this,
+    # a DART or EDINET card's quote was a DeepL translation with Eeva's
+    # own "Value as filed: ₩…" sentence put in front, all under "Fact ·
+    # verbatim from … filing". The bridge now stores the translation's
+    # origin and the note separately, so the UI can label each for what
+    # it is.
+    #
+    # Nullable with no default: a row stored before this column existed
+    # has no recorded origin, and the UI treats a non-EDGAR filing with
+    # no origin as a machine translation, never as verbatim.
+    # scripts/repair_translated_filing_quotes.py fills in the live rows.
+    "ALTER TABLE editorial_stories ADD COLUMN excerpt_origin TEXT",
+    "ALTER TABLE editorial_stories ADD COLUMN field_note TEXT",
+    # The note a story carried BEFORE a revision, for the same reason
+    # V31-V33 record the old reasons, themes, headline and excerpt.
+    "ALTER TABLE editorial_story_revisions ADD COLUMN old_field_note TEXT",
+)
+
+
 _MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1_STATEMENTS),
     (2, _V2_STATEMENTS),
@@ -1138,6 +1159,7 @@ _MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (31, _V31_STATEMENTS),
     (32, _V32_STATEMENTS),
     (33, _V33_STATEMENTS),
+    (34, _V34_STATEMENTS),
 )
 
 

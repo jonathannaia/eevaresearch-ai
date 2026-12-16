@@ -22,7 +22,8 @@ from src.models.models import CapitalRotationMetric, Catalyst, EvidenceItem, Sig
 from src.ui.components.badges import demo_badge, direction_dot_html, direction_rail_class, freshness_badge
 from src.ui.components.evidence_chips import evidence_chip
 from src.ui.components.excerpts import render_excerpt
-from src.ui.components.primitives import cjk_html, lang_attr
+from src.ui.components.translation_notes import translated_text_note_html, translated_title_note_html
+from src.ui.components.primitives import cjk_html, esc, lang_attr
 
 
 def _esc(value: object) -> str:
@@ -209,12 +210,7 @@ def signal_card(
                 # signal.title above is already the translation (see
                 # signal_promotion._title) — this retains the original
                 # beneath it, explicitly labeled, never overwritten.
-                st.markdown(
-                    f'<div class="er-muted" style="font-size:0.78rem; margin-top:0.1rem;">'
-                    f'English — machine translation. Original ({signal.original_language}): '
-                    f'{cjk_html(signal.title_native, signal.original_language)}</div>',
-                    unsafe_allow_html=True,
-                )
+                st.markdown(translated_title_note_html(signal), unsafe_allow_html=True)
             tag_line = signal.theme_slug + (f" / {signal.subtheme_slug}" if signal.subtheme_slug else "")
             st.markdown(f'<div class="er-muted">{tag_line}</div>', unsafe_allow_html=True)
             if signal.issuer:
@@ -241,15 +237,12 @@ def signal_card(
         if signal.excerpt_translated:
             # English first, native retained below, never overwritten —
             # the original stays the evidence of record.
+            # Escaped: vendor text is never rendered as markup.
             st.markdown(
-                f'<div class="er-excerpt" style="font-size:0.85rem; margin:0.3rem 0;">{signal.excerpt_translated}</div>',
+                f'<div class="er-excerpt-plain" style="font-size:0.85rem; margin:0.3rem 0;">{html.escape(signal.excerpt_translated, quote=False)}</div>',
                 unsafe_allow_html=True,
             )
-            st.markdown(
-                '<div class="er-muted" style="font-size:0.72rem; margin-top:-0.15rem;">'
-                'English — machine translation. Original remains the evidence.</div>',
-                unsafe_allow_html=True,
-            )
+            st.markdown(translated_text_note_html(), unsafe_allow_html=True)
             if signal.excerpt:
                 # Phase B (UI audit): the original-language excerpt (often
                 # long, e.g. a full Korean filing) collapses behind an
@@ -346,7 +339,10 @@ def compact_signal_row(signal: Signal) -> None:
     signal_card, which is Signal Board's job now, not Overview's."""
     key = f"card-compact-signal-{signal.id}"
     with st.container(border=True, key=key):
-        st.markdown(f'<div class="er-card-title" style="font-size:0.95rem;">{signal.title}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="er-card-title" style="font-size:0.95rem;">{esc(signal.title)}</div>', unsafe_allow_html=True)
+        title_note = translated_title_note_html(signal)
+        if title_note:
+            st.markdown(title_note, unsafe_allow_html=True)
         compact_label_html = automated_disclosure_html(signal)
         if compact_label_html:
             st.markdown(compact_label_html, unsafe_allow_html=True)
@@ -409,20 +405,13 @@ def priority_signal_row(signal: Signal, order: int | None = None) -> None:
                 + automated_disclosure_html(signal)
                 + f'<div class="er-muted" style="font-size:0.76rem; margin-top:var(--space-1);">{_esc(tag_line)}</div>'
             )
-            # EDINET filing-source usability fix (design/
-            # EDINET_FILING_SOURCE_USABILITY_DESIGN.md): signal.title
-            # above is already the stored translation when one exists
-            # (signal_promotion._title) — shown bare and unlabeled, it
-            # can read as a description of the filing rather than a
-            # translation of its title. For an EDINET signal, the native
-            # title is added underneath and explicitly labeled as a
-            # title translation. EDGAR/DART are unchanged (this task's
-            # scope is EDINET usability only).
-            if signal.source_name == filing_display.EDINET_SOURCE_NAME and signal.title_translated:
-                title_html += (
-                    f'<div class="er-muted" style="font-size:0.74rem; margin-top:0.1rem;">'
-                    f'Title translation. Original: {cjk_html(signal.title_native, signal.original_language)}</div>'
-                )
+            # signal.title above is already the stored DeepL translation
+            # when one exists (signal_promotion._title). Shown bare, it
+            # reads as the filing's own title. It was labelled for EDINET
+            # only (design/EDINET_FILING_SOURCE_USABILITY_DESIGN.md); it
+            # is now labelled for every source that has a translation,
+            # DART included (design/EVIDENCE_RULES.md, G-H10).
+            title_html += translated_title_note_html(signal)
             st.markdown(title_html, unsafe_allow_html=True)
             jurisdiction = jurisdiction_for_source(signal.source_name)
             provenance = [p for p in (signal.issuer, jurisdiction, signal.source_name) if p]

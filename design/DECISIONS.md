@@ -6360,3 +6360,68 @@ tested):
 - A test runs every enabled source through the worker's per-feed tick,
   twice, an hour apart, on a simulated clock. THK's requests stay
   ≥10 seconds apart.
+
+## Evidence labels: machine translation, field notes, thesis evidence, structured headlines (2026-12-16)
+
+Fixes G-C1, G-C2, G-H9 (feed rows) and G-H10 from `design/EVIDENCE_RULES.md`,
+and closes the rule half of G-M2.
+
+**DeepL translations stay, and are never called verbatim.**
+- Rejected: dropping DART/EDINET card text until a human translates it. The
+  translation is what makes the card readable; the fault was the label, not
+  the text.
+- `EditorialStory` gains `excerpt_origin` ("verbatim" or
+  "machine_translation") and `field_note`. Postgres schema V34 adds both
+  columns and `editorial_story_revisions.old_field_note`. The JSON store
+  reads them with `.get`. SQLite has no `editorial_stories` table, so it
+  needs no migration.
+- The label fails closed. Only an EDGAR row can be verbatim, whatever origin
+  is stored. A non-EDGAR filing with no stored origin (every row published
+  before V34) is labelled a machine translation
+  (`logic/evidence_labels.filing_excerpt_origin`).
+- One wording everywhere: "Machine translation (DeepL) · not the filing's own
+  words", or "… not the source's own words" for news. It sits next to the
+  text, with the original-language text or a link to the original filing. A
+  translation is never in a blockquote.
+- EDINET has no public per-document URL. A feed row links the portal
+  (`public_source_url`) and names the document ID beside it.
+
+**The field note leaves the quote.** "Contract value as filed: ₩…" is our
+sentence built from the field table. It is stored in `field_note` and shown on
+its own line under "From the filing's field table".
+`scripts/repair_translated_filing_quotes.py` moves it out of the 41 live rows.
+It never rewrites text, and it recognises the note only by the exact shape
+`exact_figure_note()` writes. G-H2 (a converted or "about" figure printed as
+"as filed") is not fixed here.
+
+**Thesis evidence is labelled as the curator's reading.**
+- Each fact is headed "Analyst note · Eeva's reading of the filing, not a
+  quotation", not "Observed:".
+- English renderings of Japanese filings lose their quotation marks.
+- Every computed figure says "Eeva's calculation, unverified" (or
+  "comparison"). The suite cannot fetch EDINET documents, so no figure is
+  verified against its filing. Where the inputs are written beside a figure,
+  the arithmetic is tested against them.
+- Rejected: rewording the conclusions. Shin-Etsu's "largest buyback relative
+  to its segment's forward capex plan" disagrees with the thesis's own Kioxia
+  figures. It is marked unverified and left for a curator, not silently
+  changed.
+
+**Headlines: two kinds, each checked.**
+- CLAUDE.md and EVIDENCE_RULES R2 now say a headline is either (a)
+  deletion-only, checked by `is_grounded_in()`, or (b) a structured-field
+  template.
+- (b) is checked by `is_structured_headline_filed()`: once the names it
+  carries are set aside, every number must be a rendering (rounded or exact
+  won, percentage, share count, year) of a value parsed from that filing. A
+  sign is allowed only on a growth rate. On failure the bridge uses the
+  document-type headline, which the figures invariant then caps below High.
+- Decided: the dividend "up from ₩X" clause is dropped from headlines. ₩X is
+  the issuer's previous filing, so a strict "this filing's fields" rule
+  refuses it.
+  - The comparison still sets the tier.
+  - Rejected: letting the checker accept the prior filing's parsed value
+    when it is passed explicitly. That would make the rule "this filing, or
+    one the caller vouches for". Revisit if the comparison is wanted back:
+    show it on the card with a link to the earlier filing (R3).
+  - No live headline carried the clause.

@@ -451,6 +451,10 @@ def test_evidence_ledger_shows_all_required_fields(monkeypatch):
     assert "A specific fact." in all_html
     assert "A specific relevance." in all_html
     assert "Supports" in all_html
+    # design/EVIDENCE_RULES.md G-C2: the curator's fact is labelled as an
+    # analyst note, never headed "Observed:" as if it were the filing's.
+    assert "Analyst note · Eeva's reading of the filing, not a quotation" in all_html
+    assert "Observed:" not in all_html
 
 
 def test_https_and_http_source_urls_become_clickable_links(monkeypatch):

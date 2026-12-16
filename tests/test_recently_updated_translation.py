@@ -157,6 +157,10 @@ def test_translate_action_calls_provider_exactly_once_and_shows_toggle_on_succes
 
     all_text = _text(at)
     assert "New facility investment decision" in all_text
+    # design/EVIDENCE_RULES.md G-H10: the English title is labelled a
+    # machine translation, with the filing's own title beside it.
+    assert "Machine translation (DeepL) · not the filing's own words · Original: " in all_text
+    assert "not the source's own words" not in all_text
     assert any(b.label == "Original" for b in at.button)  # toggle now offers switching back
     assert not any(b.label == "Translate to English" for b in at.button)
 
@@ -294,6 +298,7 @@ def test_french_daily_news_row_shows_translate_action_and_translates_on_click(tm
 
     all_text = _text(at)
     assert "Meta Launches Meta One" in all_text
+    assert "Machine translation (DeepL) · not the source's own words · Original: Meta lance Meta One" in all_text
     assert any(b.label == "Original" for b in at.button)
 
 

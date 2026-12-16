@@ -518,8 +518,12 @@ def test_a_dart_filing_with_no_field_table_still_gets_the_curated_phrase():
 def test_the_exact_filed_figure_reaches_the_card_without_any_translation():
     """These disclosures often have no translated excerpt at all, and
     the bargain behind rounding the headline is that the filed number
-    is always on the card. It must not depend on a translation."""
+    is always on the card. It must not depend on a translation. It is
+    the field-table note, never part of the quote."""
+    from src.data_access.daily_news.filing_signal_bridge import _dart_facts, card_field_note
+
     korean = _edgar(source_name="OpenDART / DART", original_language="Korean")
-    assert _summary(korean, excerpt=_CROATIA, excerpt_translated=None) == (
+    assert _summary(korean, excerpt=_CROATIA, excerpt_translated=None) is None
+    assert card_field_note(_dart_facts(korean, _CROATIA)) == (
         "Contract value as filed: ₩641,095,389,786. Term: 2026-09-10 to 2030-09-09."
     )

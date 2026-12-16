@@ -4,6 +4,12 @@ Status: standard, plus an audit of the code against it (2026-12-16, main at
 44adcb4). Read-only audit; no code was changed. Gaps are listed for review,
 not fixed.
 
+Update, 2026-12-16 (branch `fix/evidence-labels`): G-C1, G-C2, G-H9 (feed
+rows) and G-H10 are fixed, and R2 now names the two kinds of headline, with a
+checker for each (G-M2, third bullet). Each fixed gap in §3 carries a
+**Status** line saying what changed and what is left. The inventory in §2
+still describes main at 44adcb4.
+
 This document has three parts:
 
 1. **The standard.** Every piece of text or number a reader sees has one
@@ -46,10 +52,19 @@ contains only origin V or D text from that source. No text of ours goes
 inside it: no translation, no template sentence, no converted number. If the
 span was cut, the cut is marked with "…".
 
-**R2. Headlines are deletion-only.** A headline built from the source's text
-passes `is_grounded_in()`. A deletion may not remove a negation, a condition
-or a qualifier ("not", "subject to", "about"). A headline that is not
-deletion-only is either origin S, held to R3, or the fallback.
+**R2. A headline is one of two things, each with its checker.**
+(a) **Deletion-only:** a contiguous span of the source's own text with parts
+deleted, which passes `is_grounded_in()`. A deletion may not remove a
+negation, a condition or a qualifier ("not", "subject to", "about").
+(b) **Structured-field template:** fixed, reviewed English labels plus
+numbers copied from the filing's own field table, which passes
+`is_structured_headline_filed()` (`filing_event_headline.py`): every number
+left once the names it carries are set aside (company, counterparty,
+acquirer, the filing's Latin segment codes) is a rendering of a value parsed
+from THAT filing. A number from any other filing, or computed, fails it.
+Both checks run at the point of return. A headline that fails its check is
+not shown; the fallback (the curated document-type headline) is. Held to R3
+as well.
 
 **R3. Every number traces to a source field.** A figure built from structured
 fields shows the exact filed value somewhere on the same card. Any unit
@@ -79,7 +94,9 @@ labelled as written by Eeva, never as a verified filing fact.
 Origin A prose is labelled as Eeva analysis. Inside it, anything in quotation
 marks or after "Observed:" is either a verbatim span of a cited document
 (checked against that document's stored text) or labelled as a translation.
-A derived figure (a ratio or growth rate) shows its inputs.
+An English rendering of a non-English filing is never in quotation marks.
+A derived figure (a ratio or growth rate) shows its inputs, and is either
+verified against its filing in a test or marked "unverified".
 
 **R8. A tier can only be raised by what the reader can see.** The text or
 fields that raise an item's tier are shown on that item's card. Text the
@@ -263,6 +280,17 @@ Severity:
 - Production: 33 OpenDART and 8 EDINET feed rows carry an excerpt shown this way.
 - Breaks R1, R3, R4. A DeepL error (a dropped "not", a unit misread) is shown
   as a verbatim fact from the filing.
+- **Status (2026-12-16, fixed):** the bridge stores the translation as the
+  excerpt with `excerpt_origin = "machine_translation"` and the field note
+  apart in `field_note` (schema V34). Every renderer labels a DART/EDINET
+  quote "Machine translation (DeepL) · not the filing's own words", links the
+  original filing (EDINET: portal plus document ID), and shows the note on
+  its own line under "From the filing's field table". The label fails
+  closed: only an EDGAR row is ever verbatim, whatever is stored
+  (`logic/evidence_labels.py:filing_excerpt_origin`). The 41 live rows are
+  repaired by `scripts/repair_translated_filing_quotes.py` (dry run first).
+  Pinned by `tests/test_evidence_labels.py`. Left open: G-M3 (DeepL output is
+  still not checked) and G-H2 (the note's converted figure).
 
 **G-C2. Published thesis evidence ("Observed:") is unverified hand-written paraphrase, translation and derived figures.**
 - `themes_research.py:489` renders `<strong>Observed:</strong> {item.fact}`.
@@ -278,6 +306,20 @@ Severity:
   "Eeva analysis" label.
 - Production: 1 published thesis with 18 evidence items.
 - Breaks R1, R4, R7.
+- **Status (2026-12-16, fixed for the published thesis):** each fact is
+  labelled "Analyst note · Eeva's reading of the filing, not a quotation" on
+  the thesis page and the workspace. The six English renderings lose their
+  quotation marks and say "in Eeva's English rendering (not a quotation)";
+  the seven computed figures and two comparisons say "Eeva's calculation,
+  unverified" / "Eeva's comparison, unverified". The arithmetic whose inputs
+  are written beside it is checked in `tests/test_theme_evidence_wording.py`;
+  the inputs themselves were read by hand and stay unverified. Production is
+  repaired by `scripts/repair_theme_evidence_wording.py`. Left open: the
+  workspace still accepts free text with no quote check; three buyback-pace
+  percentages do not show their inputs (R7); and Shin-Etsu's "largest buyback
+  relative to its segment's forward capex plan" is contradicted by the
+  thesis's own Kioxia figures (¥800bn against a ¥450bn plan), pending a
+  curator.
 
 ### High
 
@@ -398,6 +440,10 @@ Severity:
 - Production: all 11 EDINET feed rows link to `api.edinet-fsa.go.jp`. The Radar
   card and Radar Signals page rewrite the same link correctly.
 - Breaks R11.
+- **Status (2026-12-16, fixed):** `feed_rows.build_entry` and the Cards view
+  pass the link through `public_source_url`, and an EDINET row names its
+  document ID beside the portal link, since EDINET has no public per-document
+  URL.
 
 **G-H10. Machine translations are shown without a label next to them.**
 - Radar Inbox English "Filing summary" for DART/EDINET is DeepL text by default
@@ -411,6 +457,13 @@ Severity:
   "Original". The test asserts the original is absent after translating.
 - The Radar Signals drawer title (`signal_drawer.py:27`) is unlabelled.
 - Breaks R4.
+- **Status (2026-12-16, fixed):** the Radar "Filing summary", the Radar
+  Signals card, priority row (DART, EDINET, any source), compact row and
+  drawer, Recently Updated, the Daily News title line, Research Cases and the
+  EDINET type label all carry the label next to the text, with the original
+  beside it (`logic/evidence_labels.py`, `ui/components/translation_notes.py`).
+  A news translation says "not the source's own words"; a filing's says "not
+  the filing's own words".
 
 **G-H11. Shadow mode writes model-written headlines into Research Cases, with no quote check.**
 - `save_private_research_packet.py:57` sets `trigger_summary=first.headline, title=first.headline`,
@@ -450,6 +503,14 @@ Severity:
   a decided feature (DECISIONS.md, "DART figures invariant…", 2026-12-16), but
   CLAUDE.md still states that all headlines are deletion-only. The rule text
   and the code disagree.
+- **Status (2026-12-16, third bullet fixed):** R2 and CLAUDE.md name both
+  kinds. `is_structured_headline_filed()` checks every structured headline at
+  the point of return and fails closed to the document-type headline; it
+  accepts all 122 template headlines built from the real DART excerpts in the
+  test fixtures (`tests/test_structured_headline_check.py`). The dividend
+  "up from ₩X" clause took ₩X from the previous filing, so it is no longer
+  printed; the comparison still sets the tier. No live headline carried it.
+  The first two bullets (negations, parentheticals under rule (a)) are open.
 
 **G-M3. Nothing checks DeepL output.** `deepl_provider.py:59` returns the text
 and `translation_service.py:183-190` stores it unchanged. Numbers, units and

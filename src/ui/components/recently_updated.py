@@ -98,6 +98,7 @@ from src.data_access import backend_factory
 from src.data_access.daily_news import daily_news_backend, daily_news_pipeline, dedup, editorial_pipeline
 from src.data_access.translation import translation_service
 from src.data_access.translation.deepl_provider import DeepLProvider
+from src.logic import evidence_labels
 from src.logic import filing_display
 from src.logic.formatting import fmt_date, fmt_datetime_local
 from src.logic.market_map import REGION_SOURCE
@@ -153,6 +154,16 @@ _FILING_SOURCE_LABEL = {
 # issuer rows now reach this same map (see _load_daily_news_rows below),
 # and DeepL already supports FR natively; no provider change needed.
 _LANGUAGE_CODE_BY_ORIGINAL_LANGUAGE = {"Korean": "KO", "Japanese": "JA", "French": "FR"}
+
+
+# A filing row's translation key starts with this; a Signals (news)
+# row's starts with "recently-updated-signals:". The translation label
+# names the filing only for filing rows.
+_FILING_DOCUMENT_PREFIX = "recently-updated:"
+
+
+def _is_filing_row(row: "_Row") -> bool:
+    return bool(row.translation_document_id and row.translation_document_id.startswith(_FILING_DOCUMENT_PREFIX))
 
 
 @dataclass(frozen=True)
@@ -327,7 +338,7 @@ def _filing_row_sources(
             sort_key = _filing_sort_key(filing)
             if sort_key is None or _is_materially_future(sort_key, now):
                 continue
-            document_id = f"recently-updated:{filing.source_name}:{filing.corp_code}:{filing.rcept_no}"
+            document_id = f"{_FILING_DOCUMENT_PREFIX}{filing.source_name}:{filing.corp_code}:{filing.rcept_no}"
             sources.append(_RowSource(
                 kind="filing",
                 payload=candidate,
@@ -695,9 +706,24 @@ def _render_row(row: _Row, settings: Settings) -> None:
         f'<span class="er-status-tag er-tag-neutral">{_esc(row.source_label)}</span>'
         f'<span class="er-date-badge">{_esc(row.display_date)}</span></div>'
     )
+    # The English title is DeepL's, so it is labelled where it stands and
+    # the original stays beside it (design/EVIDENCE_RULES.md, G-H10).
+    # Before, the translation silently replaced the title and the only
+    # cue was a button now reading "Original".
+    translation_note_html = ""
+    if translated_text and show_english:
+        mt_label = (
+            evidence_labels.FILING_MACHINE_TRANSLATION_LABEL if _is_filing_row(row)
+            else evidence_labels.SOURCE_MACHINE_TRANSLATION_LABEL
+        )
+        translation_note_html = (
+            f'<div class="er-mt-label">{html.escape(mt_label, quote=False)} · '
+            f"Original: {cjk_html(row.title, row.original_language)}</div>"
+        )
     content_html = (
         f'<div style="flex:1; min-width:0;">'
         f'<div class="er-card-title" style="font-size:0.88rem;">{cjk_html(display_title, row.original_language)}</div>'
+        f"{translation_note_html}"
         f"{metadata_html}"
         f"</div>"
     )

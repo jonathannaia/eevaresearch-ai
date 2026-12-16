@@ -41,6 +41,7 @@ import streamlit as st
 from src.config.settings import get_settings
 from src.data_access import backend_factory
 from src.data_access.backend_factory import ResearchCaseRepositoryProtocol
+from src.logic.evidence_labels import FILING_MACHINE_TRANSLATION_LABEL
 from src.logic.source_link import public_source_url
 from src.models.research_case import (
     AssertionStatus,
@@ -264,7 +265,8 @@ def _render_evidence_item(item) -> None:
         st.markdown(f'<div>{_esc(item.excerpt_original)}</div>', unsafe_allow_html=True)
         if item.excerpt_translated:
             st.markdown(
-                '<div class="er-muted" style="margin-top:0.2rem;"><strong>Translated excerpt (machine translation)</strong></div>',
+                '<div class="er-muted" style="margin-top:0.2rem;"><strong>Translated excerpt — '
+                f'{html.escape(FILING_MACHINE_TRANSLATION_LABEL, quote=False)}</strong></div>',
                 unsafe_allow_html=True,
             )
             st.markdown(f'<div>{_esc(item.excerpt_translated)}</div>', unsafe_allow_html=True)

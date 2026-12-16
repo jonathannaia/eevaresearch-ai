@@ -193,6 +193,93 @@ def is_grounded_in(headline_body: str, excerpt: str) -> bool:
     return False
 
 
+#: A figure as a structured headline prints it: "₩641.1bn", "₩4,601",
+#: "₩-1.2bn", "+12.3%", "2.40%", "1,234,567", "2026".
+#: A grouping comma counts only between digits, so "₩4,601, up from"
+#: reads "₩4,601".
+_HEADLINE_FIGURE_RE = re.compile(r"₩?[+-]?\d(?:[\d,]*\d)?(?:\.\d+)?(?:tn|bn|m|%)?")
+
+
+def _won_renderings(value: int) -> set[str]:
+    from src.data_access.daily_news.dart_structured_fields import exact_won, rounded_won
+
+    return {rounded_won(value), exact_won(value), rounded_won(abs(value)), exact_won(abs(value))}
+
+
+def _percent_renderings(value, *, growth: bool) -> set[str]:
+    """A growth rate carries its sign ("+12.3%"); a share of revenue or
+    equity does not, so "+2.40% of recent revenue" is refused."""
+    rendered = {f"{value}%"}
+    if growth and value >= 0:
+        rendered.add(f"+{value}%")
+    return rendered
+
+
+def filed_figure_renderings(facts) -> set[str]:
+    """Every form in which a structured headline may print a number of
+    THIS filing's field table (dart_structured_fields.
+    StructuredFilingFacts): a won value rounded or exact, a percentage
+    with or without its sign, a share count, the plan or forecast year.
+    Nothing from any other filing is in it."""
+    allowed: set[str] = set()
+    for won in (facts.amount_won, facts.per_share_won, facts.operating_profit_won, facts.previous_amount_won):
+        if won is not None:
+            allowed |= _won_renderings(won)
+    for _, won in facts.segments:
+        allowed |= _won_renderings(won)
+    from src.data_access.daily_news.dart_structured_fields import PROVISIONAL_RESULTS
+
+    growth_ratio = facts.template == PROVISIONAL_RESULTS
+    for percent, growth in (
+        (facts.ratio_percent, growth_ratio), (facts.stake_after_percent, False), (facts.operating_profit_yoy, True),
+    ):
+        if percent is not None:
+            allowed |= _percent_renderings(percent, growth=growth)
+    if facts.shares is not None:
+        allowed |= {f"{facts.shares:,}", str(facts.shares)}
+    if facts.period:
+        allowed.add(facts.period)
+    return allowed
+
+
+def _names_in_structured_headline(company: str, facts) -> list[str]:
+    """Text a structured headline copies whole rather than as a figure:
+    the registry's company name, and the names the field table gives
+    (counterparty, acquiring subsidiary, the filing's own Latin segment
+    codes). A digit inside a name ("3M", "M17") is part of the name."""
+    from src.data_access.daily_news.dart_structured_fields import counterparty_for_display
+
+    names = [company]
+    for raw in (facts.counterparty, facts.detail):
+        shown = counterparty_for_display(raw) if raw else None
+        if shown is not None:
+            names.append(shown.text)
+    names.extend(code for code, _ in facts.segments)
+    return [name for name in names if name]
+
+
+def is_structured_headline_filed(headline: str, company: str, facts) -> bool:
+    """Rule (b) of design/EVIDENCE_RULES.md R2, the twin of
+    is_grounded_in() for rule (a): a structured-field headline is fixed,
+    reviewed English labels plus numbers copied from the filing's own
+    field table. True only when every number left in `headline`, once
+    the names it carries are set aside, is a rendering of a value parsed
+    from THIS filing (filed_figure_renderings). Anything else — a figure
+    from another filing, a computed one, a typo in a template — and it
+    is False, and the caller falls back to the document-type headline.
+
+    Checked at the point of return, like is_grounded_in(), so a future
+    template cannot print a number the filing does not contain."""
+    if facts is None or not headline:
+        return False
+    remainder = headline
+    # Longest first, so a name containing another is removed whole.
+    for name in sorted(_names_in_structured_headline(company, facts), key=len, reverse=True):
+        remainder = remainder.replace(name, " ")
+    allowed = filed_figure_renderings(facts)
+    return all(match.group(0) in allowed for match in _HEADLINE_FIGURE_RE.finditer(remainder))
+
+
 def _sentence_bounds(excerpt: str, start: int) -> int | None:
     """End offset of the sentence beginning at `start`, or None when no
     sentence boundary exists inside the bounded search window."""

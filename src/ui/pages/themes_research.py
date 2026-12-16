@@ -62,6 +62,7 @@ from src.data_access import backend_factory
 from src.data_access.backend_factory import ThemeRepositoryProtocol
 from src.data_access.daily_news import daily_news_backend
 from src.logic import theme_evidence
+from src.logic.evidence_labels import ANALYST_NOTE_LABEL
 from src.logic.formatting import fmt_datetime_local
 from src.logic.market_map import jurisdiction_for_source
 from src.logic.source_link import public_source_url
@@ -486,7 +487,15 @@ def _render_evidence_row(item) -> None:
         with cols[3]:
             st.markdown(f'<div class="er-muted" style="text-align:right;">{_enum_label(item.direction)}</div>', unsafe_allow_html=True)
 
-        st.markdown(f'<div style="margin-top:0.2rem;"><strong>Observed:</strong> {_esc(item.fact)}</div>', unsafe_allow_html=True)
+        # design/EVIDENCE_RULES.md G-C2: the fact is the curator's own
+        # reading of the filing, so it is labelled as one. It is never a
+        # quotation, and an English rendering of a Japanese or Korean
+        # filing carries no quotation marks.
+        st.markdown(
+            f'<div class="er-mt-label" style="margin-top:0.2rem;">{html.escape(ANALYST_NOTE_LABEL, quote=False)}</div>'
+            f'<div>{_esc(item.fact)}</div>',
+            unsafe_allow_html=True,
+        )
         st.markdown(f'<div class="er-muted" style="margin-top:0.15rem;"><strong>Relevance:</strong> {_esc(item.relevance)}</div>', unsafe_allow_html=True)
 
         safe_url = _safe_source_url(item.source_url)

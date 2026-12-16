@@ -31,8 +31,9 @@ WHAT IS SKIPPED, AND WHY.
 HISTORY IS NEVER EDITED. Each change writes its own append-only
 editorial_story_revisions row (reason "repair_dart_document_stories")
 with the old tier, reasons, headline and excerpt. The headline and
-excerpt columns are added by schema V33, and the script refuses to run
---apply below that.
+excerpt columns are added by schema V33 and old_field_note by V34 (which
+also adds the stories' field_note and excerpt_origin columns), and the
+script refuses to run --apply below V34.
 
     python -m scripts.repair_dart_document_stories --retrieved-at-prefix 2026-12-15T08:52
     python -m scripts.repair_dart_document_stories --retrieved-at-prefix 2026-12-15T08:52 --apply
@@ -166,10 +167,13 @@ def plan(
         before = {
             "headline": row["headline"], "excerpt": row["excerpt"],
             "tier": row["materiality_tier"], "reasons": row["materiality_reasons"],
+            "field_note": row.get("field_note"), "excerpt_origin": row.get("excerpt_origin"),
         }
         after_tier = story.materiality_tier.value if story.materiality_tier else None
         after_reasons = json.dumps(list(story.materiality_reasons))
-        if (story.headline, story.excerpt, after_tier) == (row["headline"], row["excerpt"], row["materiality_tier"]):
+        if (story.headline, story.excerpt, after_tier, story.field_note, story.excerpt_origin) == (
+            row["headline"], row["excerpt"], row["materiality_tier"], row.get("field_note"), row.get("excerpt_origin"),
+        ):
             planned.append(Skip(story_id, "already matches its document"))
             continue
         planned.append(Repair(story_id, before, story, after_reasons))
@@ -189,7 +193,8 @@ def select(rows: list[dict], story_ids: list[str], retrieved_at_prefix: str | No
 
 def _select_rows(conn, story_ids: list[str], retrieved_at_prefix: str | None, high_without_figures: bool) -> list[dict]:
     rows = conn.execute(
-        "SELECT id, headline, excerpt, materiality_tier, materiality_reasons, retrieved_at "
+        "SELECT id, headline, excerpt, materiality_tier, materiality_reasons, retrieved_at, "
+        "field_note, excerpt_origin "
         "FROM editorial_stories WHERE id LIKE %s ORDER BY id",
         [STORY_ID_PREFIX.replace("%", r"\%") + "%"],
     ).fetchall()
@@ -208,6 +213,8 @@ def _print_plan(planned: list) -> None:
         print(f"             -> {after.headline}")
         print(f"      excerpt   {item.before['excerpt']!r}")
         print(f"             -> {after.excerpt!r}")
+        print(f"      field note {item.before.get('field_note')!r}")
+        print(f"             -> {after.field_note!r}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -241,13 +248,14 @@ def main(argv: list[str] | None = None) -> int:
             SELECT count(*) AS n FROM information_schema.columns
             WHERE table_schema = current_schema()
               AND table_name = 'editorial_story_revisions'
-              AND column_name IN ('old_headline', 'old_excerpt')
+              AND column_name IN ('old_headline', 'old_excerpt', 'old_field_note')
             """
-        ).fetchone()["n"] == 2
+        ).fetchone()["n"] == 3
         if args.apply and not has_columns:
             print(
-                "editorial_story_revisions.old_headline/old_excerpt are missing: this database is "
-                "below schema V33, so a change here could not be recorded. Deploy first, then re-run.",
+                "editorial_story_revisions.old_headline/old_excerpt/old_field_note are missing: this "
+                "database is below schema V34, so a change here could not be recorded. Deploy first, "
+                "then re-run.",
                 file=sys.stderr,
             )
             return 2
@@ -285,23 +293,23 @@ def main(argv: list[str] | None = None) -> int:
                 INSERT INTO editorial_story_revisions (
                     story_id, revised_at, old_tier, new_tier,
                     old_companies_json, new_companies_json, reason, revision_source,
-                    old_reasons_json, old_headline, old_excerpt
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    old_reasons_json, old_headline, old_excerpt, old_field_note
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     item.story_id, now, row["materiality_tier"], item.after.materiality_tier.value,
                     # Companies are not changed by this repair; written
                     # as-is so the row is complete.
                     companies, companies, reason, REPAIR_SOURCE,
-                    row["materiality_reasons"], row["headline"], row["excerpt"],
+                    row["materiality_reasons"], row["headline"], row["excerpt"], row.get("field_note"),
                 ),
             )
             conn.execute(
                 "UPDATE editorial_stories SET headline = %s, excerpt = %s, materiality_tier = %s, "
-                "materiality_reasons = %s WHERE id = %s",
+                "materiality_reasons = %s, field_note = %s, excerpt_origin = %s WHERE id = %s",
                 (
                     item.after.headline, item.after.excerpt, item.after.materiality_tier.value,
-                    item.after_reasons_json, item.story_id,
+                    item.after_reasons_json, item.after.field_note, item.after.excerpt_origin, item.story_id,
                 ),
             )
         # Explicit, never implicit.

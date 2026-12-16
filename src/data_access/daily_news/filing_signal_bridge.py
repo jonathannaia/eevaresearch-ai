@@ -66,7 +66,11 @@ from src.logic.filing_display import (
     summary_is_substantive,
 )
 from src.logic.theme_taxonomy import themes_for_company
-from src.models.daily_news_models import EditorialStory
+from src.models.daily_news_models import (
+    EXCERPT_ORIGIN_MACHINE_TRANSLATION,
+    EXCERPT_ORIGIN_VERBATIM,
+    EditorialStory,
+)
 from src.models.models import FilingEvent
 
 #: Publisher shown on the card. The filing's own venue, never an
@@ -387,7 +391,21 @@ def _structured_dart_headline(company: str, facts, change=None):
         headline = dart_event_fields.event_headline(company, facts)
     else:
         headline = dart_structured_fields.structured_headline(company, facts, change)
+        if (
+            headline is not None and change is not None
+            and not filing_event_headline.is_structured_headline_filed(headline, company, facts)
+        ):
+            # "up from ₩374" is the issuer's PREVIOUS dividend filing,
+            # not this one's field table, so it fails rule (b). The
+            # comparison still sets the tier (tier_for_structured_facts);
+            # the headline keeps only this filing's own figures
+            # (design/EVIDENCE_RULES.md R2(b), 2026-12-16).
+            headline = dart_structured_fields.structured_headline(company, facts, None)
     if headline is None:
+        return None
+    if not filing_event_headline.is_structured_headline_filed(headline, company, facts):
+        # Fail closed: a number the filing's field table does not hold
+        # never reaches a card. The document-type headline is used.
         return None
     return filing_event_headline.HeadlineResult(
         headline, filing_event_headline.PROVENANCE_STRUCTURED,
@@ -426,7 +444,10 @@ def _event_headline(
     return filing_event_headline.native_filing_headline(
         source_name=filing.source_name,
         category=category,
-        title=candidate.title_translated or candidate.title_native,
+        # The filing's own title, never a translation: a headline is the
+        # source's words or a reviewed template (design/EVIDENCE_RULES.md,
+        # R2), and a DeepL title would be neither.
+        title=candidate.title_native,
     )
 
 
@@ -519,18 +540,18 @@ def _card_excerpt(
     showing its headline alone."""
     is_english = filing.source_name == _ENGLISH_NATIVE_SOURCE
 
-    # The exact filed figure, whenever the headline carried a rounded
-    # one. Emitted independently of any translation: these disclosures
-    # frequently have no translated excerpt at all, and the bargain
-    # behind rounding the headline is that the filed number is always
-    # on the card.
-    exact_note = (
-        dart_structured_fields.exact_figure_note(facts) if facts is not None else None
-    )
+    # The exact filed figure is NOT part of this text any more. It was
+    # put in front of the summary, so Eeva's own sentence ("Contract
+    # value as filed: ₩…") sat inside a quote labelled as the filing's
+    # verbatim words (design/EVIDENCE_RULES.md, G-C1). It is now
+    # EditorialStory.field_note (card_field_note below), shown on its
+    # own line. `facts` is still accepted so existing callers keep
+    # working; it no longer changes the result.
+    del facts
 
     text = excerpt if is_english else excerpt_translated
     if not text or not is_readable_extracted_text(text):
-        return exact_note
+        return None
 
     if filing.source_name == EDINET_SOURCE_NAME:
         text = strip_edinet_summary_artifacts(text)
@@ -541,16 +562,69 @@ def _card_excerpt(
 
     summary = extractive_summary(text)
     if not summary:
-        return exact_note
+        return None
     issuers = issuer_display_names(filing)
     if not summary_is_substantive(
         summary, headline, issuers,
         dart_header_rules=not is_english and filing.source_name != EDINET_SOURCE_NAME,
     ):
-        return exact_note
+        return None
     if not is_english and _is_translated_document_masthead(summary, issuers):
-        return exact_note
-    return f"{exact_note} {summary}" if exact_note else summary
+        return None
+    return summary
+
+
+def card_field_note(facts) -> str | None:
+    """The exact filed figure, whenever the headline carried a rounded
+    one: EditorialStory.field_note, shown on the card as its own line
+    labelled "From the filing's field table", never inside the quote.
+
+    Emitted independently of any translation: these disclosures
+    frequently have no translated excerpt at all, and the bargain behind
+    rounding the headline is that the filed number is always on the
+    card."""
+    return dart_structured_fields.exact_figure_note(facts) if facts is not None else None
+
+
+_LEGACY_FIELD_NOTE_RE = re.compile(
+    r"^(?P<note>(?:"
+    + "|".join(re.escape(label) for label in sorted(
+        {*dart_structured_fields.EXACT_NOTE_LABELS.values(), "Value"}, key=len, reverse=True,
+    ))
+    + r") as filed: \u20a9\d{1,3}(?:,\d{3})*\."
+    r"(?: Term: \d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}\.)?"
+    r"(?: Record date: \d{4}-\d{2}-\d{2}\.)?)"
+    r"(?:\s+(?P<rest>.+))?$",
+    re.DOTALL,
+)
+
+
+def split_legacy_field_note(excerpt: str | None) -> tuple[str | None, str | None]:
+    """(field_note, quote) from an excerpt stored before field_note
+    existed, when _card_excerpt put the exact filed figure in front of
+    the translated summary. Exact-format match only: the note is
+    recognised by the very shape exact_figure_note() writes (one of its
+    labels, "as filed: ₩<grouped digits>.", then the optional term and
+    record date). Text that does not start that way is returned whole as
+    the quote, with no note — never guessed at."""
+    if not excerpt:
+        return None, None
+    match = _LEGACY_FIELD_NOTE_RE.match(excerpt)
+    if match is None:
+        return None, excerpt
+    rest = (match.group("rest") or "").strip()
+    return match.group("note"), (rest or None)
+
+
+def excerpt_origin_for(filing: FilingEvent) -> str:
+    """EXCERPT_ORIGIN_VERBATIM for an English-native (EDGAR) filing,
+    whose card text is a span of the filing itself;
+    EXCERPT_ORIGIN_MACHINE_TRANSLATION for DART and EDINET, whose card
+    text is only ever the DeepL translation (_card_excerpt never shows
+    the native text)."""
+    if filing.source_name == _ENGLISH_NATIVE_SOURCE:
+        return EXCERPT_ORIGIN_VERBATIM
+    return EXCERPT_ORIGIN_MACHINE_TRANSLATION
 
 
 def build_filing_signal_story(
@@ -645,6 +719,11 @@ def build_filing_signal_story(
     reasons.append(f"filing_headline:{headline_result.provenance}")
 
     company = candidate.company_name
+    card_text = _card_excerpt(
+        filing, excerpt=excerpt, excerpt_translated=excerpt_translated,
+        headline=headline_result.headline,
+        headline_sentence=headline_result.source_sentence,
+    )
     return EditorialStory(
         id=story_id_for(filing),
         headline=headline_result.headline,
@@ -652,12 +731,9 @@ def build_filing_signal_story(
         source_url=candidate.official_document_url or filing.source_url or "",
         published_at=candidate.filing_date,
         retrieved_at=retrieved_at,
-        excerpt=_card_excerpt(
-            filing, excerpt=excerpt, excerpt_translated=excerpt_translated,
-            headline=headline_result.headline,
-            headline_sentence=headline_result.source_sentence,
-            facts=facts,
-        ),
+        excerpt=card_text,
+        excerpt_origin=excerpt_origin_for(filing) if card_text else None,
+        field_note=card_field_note(facts),
         matched_companies=(company,),
         # The themes the tracked company carries, from the issuer
         # registry — NOT inferred from the filing's text. A filing is
