@@ -35,13 +35,15 @@ from src.data_access.daily_news.editorial_pipeline import (
     select_visible_editorial_stories,
     select_visible_editorial_stories_for_company,
 )
+from src.logic import evidence_labels
 from src.logic.formatting import fmt_datetime_local, fmt_time_local
+from src.logic.source_link import public_source_url
 # One display-name map for the theme tag taxonomy, shared with the
 # Themes index page (src/ui/pages/theme_index.py) — this module used to
 # carry its own private copy of the same five labels.
 from src.logic.theme_taxonomy import theme_display_name
 from src.ui.components.tier_labels import tier_display_label
-from src.models.daily_news_models import EditorialStory, NewsMaterialityTier
+from src.models.daily_news_models import EXCERPT_ORIGIN_MACHINE_TRANSLATION, EditorialStory, NewsMaterialityTier
 
 _DEFAULT_BADGE_LABEL = "Market news"
 
@@ -97,10 +99,55 @@ def _attribution_label(source_feed_id: str) -> str:
     return "Regulatory filing" if _is_filing_feed(source_feed_id) else "Editorial"
 
 
+def _is_translated_filing(story: EditorialStory) -> bool:
+    return _is_filing_feed(story.source_feed_id) and (
+        evidence_labels.filing_excerpt_origin(story) == EXCERPT_ORIGIN_MACHINE_TRANSLATION
+    )
+
+
 def _excerpt_label(story: EditorialStory) -> str:
+    """design/EVIDENCE_RULES.md: only an English-native filing's own
+    text is "verbatim"; a DART or EDINET card's text is a DeepL
+    translation and says so."""
+    if _is_translated_filing(story):
+        return _esc(evidence_labels.FILING_MACHINE_TRANSLATION_LABEL)
     if _is_filing_feed(story.source_feed_id):
         return f"Verbatim from the filing · {_esc(story.publisher)}"
     return f"Excerpt provided by {_esc(story.publisher)}"
+
+
+def _story_link(story: EditorialStory) -> str:
+    """A filing's EDINET link is its key-required API host, which a
+    browser cannot open; every other link is as stored."""
+    if _is_filing_feed(story.source_feed_id):
+        return public_source_url(story.source_url) or ""
+    return story.source_url or ""
+
+
+def _original_filing_html(story: EditorialStory) -> str:
+    if not _is_translated_filing(story):
+        return ""
+    language = evidence_labels.filing_original_language(story.source_feed_id)
+    parts = []
+    link = _story_link(story)
+    if link:
+        parts.append(f'<a href="{_esc(link)}" target="_blank" rel="noopener noreferrer">Open the original filing ↗</a>')
+    if story.source_feed_id == evidence_labels.EDINET_FEED_ID:
+        doc_id = evidence_labels.edinet_document_id(story.source_url)
+        if doc_id:
+            parts.append(f"EDINET document ID {_esc(doc_id)}")
+    suffix = f" ({_esc(language)})" if language else ""
+    body = " · ".join(parts) if parts else "link unavailable"
+    return f'<div class="er-row-original">Original{suffix}: {body}</div>'
+
+
+def _field_note_html(story: EditorialStory) -> str:
+    if not (_is_filing_feed(story.source_feed_id) and story.field_note):
+        return ""
+    return (
+        f'<div class="er-row-field-note"><div class="er-inset-label">{_esc(evidence_labels.FIELD_TABLE_LABEL)}</div>'
+        f'<div class="er-row-field-note-text">{_esc(story.field_note)}</div></div>'
+    )
 
 
 def _esc(value: object) -> str:
@@ -173,14 +220,19 @@ def render_editorial_card(story: EditorialStory, tier: NewsMaterialityTier | Non
             )
             st.markdown(f'<div class="er-signal-headline">{_esc(story.headline)}</div>', unsafe_allow_html=True)
             if story.excerpt:
+                inset_class = "er-inset er-inset-translation" if _is_translated_filing(story) else "er-inset"
+                excerpt_class = "er-excerpt-plain" if _is_translated_filing(story) else "er-excerpt"
                 st.markdown(
-                    f'<div class="er-inset"><div class="er-inset-label">{_excerpt_label(story)}</div>'
-                    f'<div class="er-excerpt">{_esc(story.excerpt)}</div></div>',
+                    f'<div class="{inset_class}"><div class="er-inset-label">{_excerpt_label(story)}</div>'
+                    f'<div class="{excerpt_class}">{_esc(story.excerpt)}</div>{_original_filing_html(story)}</div>',
                     unsafe_allow_html=True,
                 )
+            field_note = _field_note_html(story)
+            if field_note:
+                st.markdown(field_note, unsafe_allow_html=True)
             tag_html = _tag_chips_html(story.matched_companies, story.matched_themes)
             st.markdown(
                 f'<div class="er-signal-foot"><div>{tag_html}</div>'
-                f'<a class="er-feed-link" href="{_esc(story.source_url)}" target="_blank" rel="noopener noreferrer">Read original source →</a></div>',
+                f'<a class="er-feed-link" href="{_esc(_story_link(story))}" target="_blank" rel="noopener noreferrer">Read original source →</a></div>',
                 unsafe_allow_html=True,
             )

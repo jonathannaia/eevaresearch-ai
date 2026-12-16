@@ -282,7 +282,11 @@ def test_the_repair_rebuilds_a_story_whose_document_is_now_read():
     assert isinstance(item, repair.Repair)
     assert item.before["headline"] == "Facility Investment — 신규시설투자등"
     assert "₩98.5bn" in item.after.headline
-    assert item.after.excerpt
+    # The document is Korean with no translation yet, so there is no
+    # quote; the exact filed figure is the field-table note, kept out of
+    # the quote (design/EVIDENCE_RULES.md, G-C1).
+    assert item.after.excerpt is None
+    assert item.after.field_note == "Investment as filed: ₩98,500,000,000."
     assert item.after.id == item.story_id
 
 
@@ -298,7 +302,10 @@ def test_the_repair_skips_a_story_that_already_matches_its_document():
     candidate = _candidate(filing, CandidateStatus.NEEDS_REVIEW, excerpt=FACILITY_TEXT,
                            extraction=ExtractionState.EXTRACTED, attempts=1)
     (first,) = _plan([(filing, candidate)], [_row(filing, "x")])
-    row = _row(filing, first.after.headline, first.after.materiality_tier.value) | {"excerpt": first.after.excerpt}
+    row = _row(filing, first.after.headline, first.after.materiality_tier.value) | {
+        "excerpt": first.after.excerpt, "field_note": first.after.field_note,
+        "excerpt_origin": first.after.excerpt_origin,
+    }
     (second,) = _plan([(filing, candidate)], [row])
     assert isinstance(second, repair.Skip) and second.reason == "already matches its document"
 
@@ -536,7 +543,7 @@ def test_v33_adds_the_old_headline_and_excerpt_columns(seeded_repair_dsn):
             "SELECT column_name FROM information_schema.columns "
             "WHERE table_schema = current_schema() AND table_name = 'editorial_story_revisions'"
         ).fetchall()}
-    assert {"old_headline", "old_excerpt"} <= cols
+    assert {"old_headline", "old_excerpt", "old_field_note"} <= cols
 
 
 def test_a_dry_run_writes_nothing(seeded_repair_dsn, capsys):
@@ -553,7 +560,7 @@ def test_apply_repairs_the_read_story_in_place_and_records_what_it_replaced(seed
     dsn, read, queued = seeded_repair_dsn
     assert repair.main(["--retrieved-at-prefix", "2026-12-15T08:52", "--apply"]) == 0
     fixed = _story_row(dsn, read)
-    assert "₩98.5bn" in fixed["headline"] and fixed["excerpt"]
+    assert "₩98.5bn" in fixed["headline"] and fixed["field_note"] == "Investment as filed: ₩98,500,000,000."
     assert fixed["retrieved_at"] == "2026-12-15T08:52:16.631461+00:00", "only headline/excerpt/tier/reasons change"
     assert _story_row(dsn, queued)["headline"] == FALLBACK, "a story whose document is unread is left for later"
     with psycopg.connect(dsn, row_factory=dict_row) as conn:

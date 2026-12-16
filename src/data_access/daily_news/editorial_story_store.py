@@ -50,6 +50,11 @@ def _story_from_dict(data: dict) -> EditorialStory:
         # record persisted before this field existed has no key, and
         # None is exactly right for it (it was a survivor).
         duplicate_of_story_id=data.get("duplicate_of_story_id"),
+        # Excerpt origin and field note — same additive, safe-default
+        # contract: absent for a record stored before these fields
+        # existed.
+        excerpt_origin=data.get("excerpt_origin"),
+        field_note=data.get("field_note"),
     )
 
 

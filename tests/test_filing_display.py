@@ -609,7 +609,7 @@ def test_edinet_curated_type_label_is_none_for_an_unmapped_triplet():
 
 def test_edinet_translated_type_label_labels_a_stored_translation_as_a_title_translation():
     label = filing_display.edinet_translated_type_label("臨時報告書", "Extraordinary Report")
-    assert label == "臨時報告書 (Title translation: Extraordinary Report)"
+    assert label == "臨時報告書 (Title — Machine translation (DeepL) · not the filing's own words: Extraordinary Report)"
     # Never presented as a business summary/description of the filing.
     assert "summary" not in label.lower()
 
@@ -648,7 +648,7 @@ def test_edinet_type_label_labels_a_stored_translation_when_the_triplet_is_unmap
             translated_text="Extraordinary Report", provider="DeepL", source_lang="ja", target_lang="en", translated_at=_now_iso(),
         ),
     )
-    assert filing_display.edinet_type_label(filing, candidate) == "臨時報告書 (Title translation: Extraordinary Report)"
+    assert filing_display.edinet_type_label(filing, candidate) == "臨時報告書 (Title — Machine translation (DeepL) · not the filing's own words: Extraordinary Report)"
 
 
 def test_edinet_type_label_with_no_candidate_falls_back_to_native_only():
@@ -717,7 +717,7 @@ def test_edinet_source_instruction_uses_the_stored_translation_label_when_no_cur
         ),
     )
     instruction = filing_display.edinet_source_instruction(filing, candidate, "Jul 1, 2026")
-    assert "臨時報告書 (Title translation: Extraordinary Report)" in instruction
+    assert "臨時報告書 (Title — Machine translation (DeepL) · not the filing's own words: Extraordinary Report)" in instruction
 
 
 # ============================================================

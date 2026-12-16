@@ -46,15 +46,25 @@ Python 3.12, Postgres in production (SQLite and JSON backends are also implement
   color positions, in `src/`, `app.py`, `scripts/` and `assets/*.css`. Enforced by
   `tests/test_no_hardcoded_colors.py`. `.streamlit/config.toml` mirrors the
   tokens and is parity-checked by `tests/test_theme_tokens.py`.
-- **Headlines are deletion-only, never generated.** A filing headline is a
-  contiguous span of the filing's own excerpt with parts deleted, checked by
-  `is_grounded_in()` (`src/data_access/daily_news/filing_event_headline.py`).
-  No model, no paraphrase. If a headline fails the check, use the fallback.
+- **Headlines are never generated.** A filing headline is one of two things,
+  both checked at the point of return in
+  `src/data_access/daily_news/filing_event_headline.py`:
+  (a) a deletion-only, contiguous span of the filing's own excerpt, checked by
+  `is_grounded_in()`; or
+  (b) a structured-field template: fixed, reviewed English labels plus numbers
+  copied from that filing's own field table, checked by
+  `is_structured_headline_filed()` (every number must be a value parsed from
+  THAT filing, exact or rounded; nothing from another filing, no other
+  calculation).
+  No model, no paraphrase. If a headline fails its check, use the fallback.
   The UI renders stored headlines exactly and never rewrites them.
+  `design/EVIDENCE_RULES.md` (R2) is the full rule.
 - **Every claim traces to a source excerpt.** Published items are quote-verified
   against the exact excerpt, with the source link. Label text for what it is
-  ("Fact · verbatim from … filing", "Excerpt · provided by …", "Summary · …").
-  Never present a summary as a quotation.
+  ("Fact · verbatim from … filing", "Excerpt · provided by …", "Summary · …",
+  "Machine translation (DeepL) · not the filing's own words", "Analyst note ·
+  …"); the wording lives in `src/logic/evidence_labels.py`. Never present a
+  summary, a translation or our own sentence as a quotation.
 - **Fail closed.** If a value can't be measured or a read fails, show
   "unavailable". Never show a guessed, defaulted or stale number as if it were
   current. Keep "we looked and found nothing" separate from "the read failed".

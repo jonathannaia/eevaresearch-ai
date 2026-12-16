@@ -146,10 +146,12 @@ _THEME_WHAT_COULD_CHANGE_THE_VIEW = (
 )
 _THEME_WHAT_TO_WATCH_NEXT = (
     "Each company's next Article 24-6 buyback-status filing, to see whether pace continues. FY2027 capex "
-    "actuals vs. the plans cited here — especially Kioxia's ~¥450bn plan (guided +59% YoY) and Shin-Etsu's "
+    "actuals vs. the plans cited here — especially Kioxia's ~¥450bn plan (+59% on the FY2026 actual: "
+    "Eeva's calculation, unverified) and Shin-Etsu's "
     "Electronic Materials segment plan (¥176bn, nominally below its FY2026 actual of ¥212bn — the one "
     "point worth re-checking). Whether Kioxia authorizes further buybacks given its ¥800bn program was "
-    "already ~100% yen-committed after 6 trading days. Any future capital-policy statement from any of the "
+    "already ~100% yen-committed after 6 trading days (Eeva's calculation, unverified). Any future "
+    "capital-policy statement from any of the "
     "four that explicitly frames buybacks and capex as competing for capital."
 )
 
@@ -174,7 +176,7 @@ def _build_evidence_specs() -> list[dict]:
             "fact": (
                 "自己株券買付状況報告書 (S100Z1HI), p.2 §1(2): board authorized (2026-05-29) buyback of up "
                 "to 7,500,000 sh / ¥150.0bn, program 2026-06-01–2027-03-31; cumulative through "
-                "2026-08-31: 2,443,900 sh / ¥149,999,015,000 (~100% of yen cap in ~2 months)."
+                "2026-08-31: 2,443,900 sh / ¥149,999,015,000 (~100% of yen cap in ~2 months: Eeva's calculation, unverified)."
             ),
             "relevance": "Establishes size, authorization date, and pace of the buyback under test.",
             "direction": EvidenceDirection.CONTEXT,
@@ -205,9 +207,9 @@ def _build_evidence_specs() -> list[dict]:
             "date": "2026-06-22", "company": "Tokyo Electron", "source_name": "EDINET",
             "source_url": _EDINET_PORTAL_URL + "#S100YEOO-p21",
             "fact": (
-                "有価証券報告書 (S100YEOO), p.21/p.24, MD&A: \"AI server demand from "
+                "有価証券報告書 (S100YEOO), p.21/p.24, MD&A, in Eeva's English rendering (not a quotation): AI server demand from "
                 "data centers drove growth of the entire semiconductor [equipment] market... capex for "
-                "generative-AI-use semiconductors grew notably.\""
+                "generative-AI-use semiconductors grew notably."
             ),
             "relevance": "Explicit AI-demand link for the capacity expansion above.",
             "direction": EvidenceDirection.SUPPORTS,
@@ -217,7 +219,7 @@ def _build_evidence_specs() -> list[dict]:
             "source_url": _EDINET_PORTAL_URL + "#S100YEOO-p25",
             "fact": (
                 "有価証券報告書 (S100YEOO), p.25, MD&A: FY2026 free cash flow "
-                "¥433.2bn; combined dividend+buyback shareholder return ¥421.6bn = 97% of FCF, after "
+                "¥433.2bn; combined dividend+buyback shareholder return ¥421.6bn (97% of FCF: Eeva's calculation, unverified), after "
                 "funding R&D/capex from operating cash."
             ),
             "relevance": "Shareholder return is sized as the residual of cash flow after growth investment.",
@@ -230,7 +232,7 @@ def _build_evidence_specs() -> list[dict]:
             "fact": (
                 "自己株券買付状況報告書 (S100Z0ID), p.2 §1(2): "
                 "board authorized (2026-04-28) buyback of up to 45,000,000 sh / ¥250.0bn, program "
-                "2026-05–2027-04; ~100% of yen cap reached by 2026-08."
+                "2026-05–2027-04; ~100% of yen cap reached by 2026-08 (Eeva's calculation, unverified)."
             ),
             "relevance": "Establishes size, authorization date, and pace of the buyback under test.",
             "direction": EvidenceDirection.CONTEXT,
@@ -265,9 +267,9 @@ def _build_evidence_specs() -> list[dict]:
             "date": "2026-06-19", "company": "Shin-Etsu Chemical", "source_name": "EDINET",
             "source_url": _EDINET_PORTAL_URL + "#S100YE9I-p21",
             "fact": (
-                "有価証券報告書 (S100YE9I), p.21, MD&A: \"The AI-related [semiconductor] "
+                "有価証券報告書 (S100YE9I), p.21, MD&A, in Eeva's English rendering (not a quotation): The AI-related [semiconductor] "
                 "segment continued brisk... [we] grew sales of silicon wafers, photoresist, and mask blanks into "
-                "that strong market.\""
+                "that strong market."
             ),
             "relevance": "AI-demand link, less granular than TEL/Kioxia.",
             "direction": EvidenceDirection.SUPPORTS,
@@ -279,7 +281,7 @@ def _build_evidence_specs() -> list[dict]:
             "fact": (
                 "自己株券買付状況報告書 (S100Z1UD), p.2 §1(2): "
                 "board authorized (2026-07-31) buyback of up to 30,000,000 sh / ¥800.0bn, program "
-                "2026-08–10; ~54% of shares / ~100% of yen cap reached in the first 6 trading days."
+                "2026-08–10; ~54% of shares / ~100% of yen cap reached in the first 6 trading days (Eeva's calculation, unverified)."
             ),
             "relevance": "Largest, fastest-executing buyback of the four — lead example.",
             "direction": EvidenceDirection.CONTEXT,
@@ -289,8 +291,8 @@ def _build_evidence_specs() -> list[dict]:
             "source_url": _EDINET_PORTAL_URL + "#S100YJ18-p43",
             "fact": (
                 "有価証券報告書 (S100YJ18), p.43 §設備の状況/1: "
-                "FY2026 capex ¥283.7bn, explicitly \"expanding production capacity in preparation for "
-                "increasing memory demand.\""
+                "FY2026 capex ¥283.7bn, described, in Eeva's English rendering (not a quotation), as expanding production capacity in "
+                "preparation for increasing memory demand."
             ),
             "relevance": "Capacity expanding, explicit demand-linked language, same year as buyback authorization.",
             "direction": EvidenceDirection.SUPPORTS,
@@ -301,7 +303,7 @@ def _build_evidence_specs() -> list[dict]:
             "fact": (
                 "有価証券報告書 (S100YJ18), p.44 §設備の状況/3: "
                 "forward FY2027 capex plan ~¥450.0bn — front-end equipment/buildings at "
-                "Yokkaichi/Kitakami, including 8th-gen BiCS FLASH equipment; ~59% planned increase over FY2026."
+                "Yokkaichi/Kitakami, including 8th-gen BiCS FLASH equipment; ~59% planned increase over FY2026 (Eeva's calculation, unverified)."
             ),
             "relevance": "Capex is guided up, not down, in the same period as an ¥800bn buyback authorization.",
             "direction": EvidenceDirection.SUPPORTS,
@@ -310,9 +312,9 @@ def _build_evidence_specs() -> list[dict]:
             "date": "2026-06-24", "company": "Kioxia Holdings", "source_name": "EDINET",
             "source_url": _EDINET_PORTAL_URL + "#S100YJ18-p14",
             "fact": (
-                "有価証券報告書 (S100YJ18), p.14 area, §事業の状況: "
-                "\"Data-center flash memory demand... is accelerating due to growth in AI training-server and AI "
-                "inference-server demand, and is expected to keep growing, centered on AI inference servers.\""
+                "有価証券報告書 (S100YJ18), p.14 area, §事業の状況, in Eeva's English rendering (not a quotation): "
+                "Data-center flash memory demand... is accelerating due to growth in AI training-server and AI "
+                "inference-server demand, and is expected to keep growing, centered on AI inference servers."
             ),
             "relevance": "Most explicit and detailed AI-demand narrative of the four companies.",
             "direction": EvidenceDirection.SUPPORTS,
@@ -321,9 +323,9 @@ def _build_evidence_specs() -> list[dict]:
             "date": "2026-06-24", "company": "Kioxia Holdings", "source_name": "EDINET",
             "source_url": _EDINET_PORTAL_URL + "#S100YJ18-p68",
             "fact": (
-                "有価証券報告書 (S100YJ18), p.68 §配当政策: "
-                "\"After considering liquidity and future growth investment, [we] plan to use the resulting "
-                "surplus cumulative free cash flow for further growth investment and shareholder returns.\""
+                "有価証券報告書 (S100YJ18), p.68 §配当政策, in Eeva's English rendering (not a quotation): "
+                "After considering liquidity and future growth investment, [we] plan to use the resulting "
+                "surplus cumulative free cash flow for further growth investment and shareholder returns."
             ),
             "relevance": "Stated policy funds growth investment first, shareholder return from the residual.",
             "direction": EvidenceDirection.SUPPORTS,
@@ -335,9 +337,9 @@ def _build_evidence_specs() -> list[dict]:
             "fact": (
                 "自己株券買付状況報告書 (S100Z0S9), p.2 §1(2): "
                 "board authorized (2026-04-30) buyback of up to 75,000,000 sh / ¥150.0bn, program "
-                "2026-05–2027-01; only ~40% of yen cap reached by 2026-08 — the slowest pace of the four."
+                "2026-05–2027-01; only ~40% of yen cap reached by 2026-08 (Eeva's calculation, unverified) — the slowest pace of the four."
             ),
-            "relevance": "Establishes size/pace; smallest buyback-to-capex ratio of the four.",
+            "relevance": "Establishes size/pace; smallest buyback-to-capex ratio of the four (Eeva's comparison, unverified).",
             "direction": EvidenceDirection.CONTEXT,
         },
         {
@@ -366,9 +368,9 @@ def _build_evidence_specs() -> list[dict]:
             "date": "2026-06-24", "company": "Murata Manufacturing", "source_name": "EDINET",
             "source_url": _EDINET_PORTAL_URL + "#S100YHPY-p48",
             "fact": (
-                "有価証券報告書 (S100YHPY), p.48, MD&A: \"Due to the increase in "
+                "有価証券報告書 (S100YHPY), p.48, MD&A, in Eeva's English rendering (not a quotation): Due to the increase in "
                 "electronic components mounted in AI servers and peripheral equipment, data-center-related "
-                "demand expanded.\""
+                "demand expanded."
             ),
             "relevance": (
                 "AI-demand link — explicit, but one of several named demand drivers (also automotive ADAS, "
@@ -393,15 +395,18 @@ def _build_company_map_specs() -> list[dict]:
         {
             "company_name": "Shin-Etsu Chemical", "role": CompanyRole.ENABLER,
             "note": (
-                "Semiconductor materials (silicon wafers, photoresist); largest buyback relative to its own "
-                "segment's forward capex plan of the four."
+                # "largest buyback relative to its own segment's forward
+                # capex plan of the four" was removed (2026-12-16): the
+                # thesis's own figures contradict it (Kioxia ¥800bn / ¥450bn
+                # plan = 1.78x against Shin-Etsu ¥250bn / ¥176bn = 1.42x).
+                "Semiconductor materials (silicon wafers, photoresist)."
             ),
         },
         {
             "company_name": "Kioxia Holdings", "role": CompanyRole.ENABLER,
             "note": (
                 "Flash memory/SSD manufacturer; lead example — largest buyback (¥800bn) and largest "
-                "planned capex increase (+59%) of the four."
+                "planned capex increase (+59%: Eeva's calculation, unverified) of the four."
             ),
         },
         {

@@ -271,7 +271,11 @@ def test_a_translated_title_above_an_original_language_summary_scopes_its_caveat
     )
     assert "Report on Material Matters (Treasury Stock Acquisition Decision)" in text
     assert TRANSLATED_TITLE_NOTE in text
-    assert MACHINE_TRANSLATION_NOTE not in text
+    # The title note now carries the shared label, so the machine-
+    # translation wording appears exactly once: on the title, never on
+    # the Korean summary below it.
+    assert text.count(MACHINE_TRANSLATION_NOTE) == 1
+    assert "This summary: " not in text
     # ...and the caveat really does precede the original-language summary.
     assert text.index(TRANSLATED_TITLE_NOTE) < text.index(_KO_LABEL)
     assert text.index(_KO_LABEL) < text.index("53,285,968")

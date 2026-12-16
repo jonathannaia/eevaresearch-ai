@@ -8,6 +8,8 @@ on open (not on hover, per §10).
 """
 from __future__ import annotations
 
+import html
+
 import streamlit as st
 
 from src.logic.formatting import fmt_date
@@ -17,6 +19,7 @@ from src.ui.components.badges import direction_dot_html
 from src.ui.components.evidence_chips import evidence_chip
 from src.ui.components.excerpts import render_excerpt
 from src.ui.components.primitives import cjk_html, esc, lang_attr
+from src.ui.components.translation_notes import translated_text_note_html, translated_title_note_html
 from src.ui.ui import READ_IDS_KEY
 
 
@@ -36,6 +39,12 @@ def open_signal_drawer(signal: Signal, evidence_repository=None) -> None:
             f'<div class="er-mono er-muted">{cjk_html(f"{source_label} · {fmt_date(signal.last_updated)} · {tag}", signal.original_language)}</div>',
             unsafe_allow_html=True,
         )
+        # The dialog's own title above is signal.title, which is the DeepL
+        # translation whenever one exists; a dialog title cannot carry a
+        # label, so it is labelled here, first thing under it.
+        title_note = translated_title_note_html(signal)
+        if title_note:
+            st.markdown(title_note, unsafe_allow_html=True)
 
         meta_cols = st.columns(3)
         with meta_cols[0]:
@@ -70,22 +79,22 @@ def open_signal_drawer(signal: Signal, evidence_repository=None) -> None:
             # verbatim from the extracted filing (CandidateSignal.
             # excerpt_original / excerpt_translation), never generated or
             # translated here.
-            evidence_chip(ClaimType.FACT, has_source=bool(signal.source_url))
             if signal.excerpt_translated:
-                st.markdown(f'<div class="er-excerpt">{signal.excerpt_translated}</div>', unsafe_allow_html=True)
+                # The translation first, labelled as one and escaped; the
+                # FACT chip belongs to the original below it, which is the
+                # filing's own text — never to the DeepL rendering.
+                st.markdown(f'<div class="er-excerpt-plain">{html.escape(signal.excerpt_translated, quote=False)}</div>', unsafe_allow_html=True)
+                st.markdown(translated_text_note_html(), unsafe_allow_html=True)
                 st.markdown(
-                    '<div class="er-muted" style="font-size:0.78rem; margin-top:-0.1rem;">'
-                    'English — machine translation. Original remains the evidence.</div>',
+                    f'<div class="er-muted" style="font-size:0.78rem; margin-top:0.3rem;">Original ({esc(signal.original_language)}):</div>',
                     unsafe_allow_html=True,
                 )
-                st.markdown(
-                    f'<div class="er-muted" style="font-size:0.78rem; margin-top:0.3rem;">Original ({signal.original_language}):</div>',
-                    unsafe_allow_html=True,
-                )
+                evidence_chip(ClaimType.FACT, has_source=bool(signal.source_url))
                 st.markdown(
                     f'<div class="er-excerpt"{lang_attr(signal.original_language)}>{esc(signal.excerpt)}</div>', unsafe_allow_html=True,
                 )
             else:
+                evidence_chip(ClaimType.FACT, has_source=bool(signal.source_url))
                 st.markdown(
                     f'<div class="er-excerpt"{lang_attr(signal.original_language)}>{esc(signal.excerpt)}</div>', unsafe_allow_html=True,
                 )

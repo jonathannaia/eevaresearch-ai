@@ -50,6 +50,11 @@ def _row_to_story(row) -> EditorialStory:
         # Related coverage (schema V30) — NULL for a survivor, which is
         # every row persisted before this column existed.
         duplicate_of_story_id=row["duplicate_of_story_id"],
+        # Excerpt origin and field note (schema V34) — NULL for every row
+        # stored before these columns existed. .get() because a read on a
+        # schema below V34 has no such keys.
+        excerpt_origin=row.get("excerpt_origin"),
+        field_note=row.get("field_note"),
     )
 
 
@@ -65,8 +70,8 @@ def _insert_story(conn: psycopg.Connection, story: EditorialStory) -> None:
             id, headline, publisher, source_url, published_at, retrieved_at, excerpt,
             matched_companies_json, matched_themes_json, source_feed_id,
             materiality_tier, materiality_reasons, identified_companies_json,
-            duplicate_of_story_id
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            duplicate_of_story_id, excerpt_origin, field_note
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """,
         (
             story.id, story.headline, story.publisher, story.source_url, story.published_at,
@@ -76,6 +81,8 @@ def _insert_story(conn: psycopg.Connection, story: EditorialStory) -> None:
             json.dumps(list(story.materiality_reasons)) if story.materiality_reasons else None,
             json.dumps(list(story.identified_companies)),
             story.duplicate_of_story_id,
+            story.excerpt_origin,
+            story.field_note,
         ),
     )
 

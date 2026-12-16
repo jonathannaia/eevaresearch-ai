@@ -1365,7 +1365,14 @@ def edinet_translated_type_label(native_title: str, translated_title: str | None
     native = (native_title or "").strip()
     translated = (translated_title or "").strip() if translated_title else ""
     if translated and translated != native:
-        return f"{native} (Title translation: {translated})" if native else f"Title translation: {translated}"
+        # The shared machine-translation label (design/EVIDENCE_RULES.md,
+        # R4), so a DeepL title on Today's Regional Brief, theme activity
+        # and the Radar card's EDINET locator reads the same as
+        # everywhere else.
+        from src.logic.evidence_labels import FILING_MACHINE_TRANSLATION_LABEL
+
+        note = f"Title — {FILING_MACHINE_TRANSLATION_LABEL}: {translated}"
+        return f"{native} ({note})" if native else note
     return native
 
 

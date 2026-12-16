@@ -1564,7 +1564,7 @@ def test_french_item_with_no_translation_shows_explicit_language_and_translate_c
     caption_text = " ".join(str(c.value) for c in at.caption)
     assert "Meta lance Meta One" in markdown_text  # native title, preserved
     assert "Source language: French" in caption_text
-    assert "Title translation" not in markdown_text  # nothing translated yet
+    assert "Machine translation (DeepL)" not in markdown_text  # nothing translated yet
     translate_buttons = [b for b in at.button if b.label == "Translate"]
     assert len(translate_buttons) == 1
 
@@ -1601,7 +1601,7 @@ def test_french_item_translate_click_shows_clearly_labeled_title_translation(tmp
     mock_translate.assert_called_once()
     markdown_text = " ".join(m.value for m in at.markdown)
     assert "Meta lance Meta One" in markdown_text  # native text still preserved
-    assert "Title translation: Meta Launches Meta One" in markdown_text
+    assert "Title — Machine translation (DeepL) · not the source's own words: Meta Launches Meta One" in markdown_text
 
 
 def test_english_item_shows_no_language_indicator_or_translate_control(tmp_path):

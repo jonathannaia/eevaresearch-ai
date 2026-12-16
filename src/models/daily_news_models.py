@@ -218,3 +218,26 @@ class EditorialStory:
     # a survivor never has a duplicate_of_story_id of its own, and a
     # consumer never has to follow more than one link.
     duplicate_of_story_id: str | None = None
+
+    # Where `excerpt` came from (design/EVIDENCE_RULES.md, R1 and R4).
+    # EXCERPT_ORIGIN_VERBATIM: the source's own words (an EDGAR filing's
+    # text, an editorial feed's description). EXCERPT_ORIGIN_MACHINE_
+    # TRANSLATION: a DeepL translation of a Korean or Japanese filing,
+    # which is never the filing's own words and must never sit under a
+    # "verbatim" label. None for every row stored before this field
+    # existed; the UI then decides from the feed (filing_display_origin),
+    # treating any non-EDGAR filing as translated, never as verbatim.
+    excerpt_origin: str | None = None
+
+    # Text Eeva composed from the filing's field table, shown on its own
+    # line and never inside the quote: today only the exact filed figure
+    # behind a rounded DART headline ("Contract value as filed:
+    # ₩1,234,567,000. Term: … ."). None when there is none, and for every
+    # row stored before this field existed (scripts/
+    # repair_translated_filing_quotes.py moves it out of old excerpts).
+    field_note: str | None = None
+
+
+#: EditorialStory.excerpt_origin values.
+EXCERPT_ORIGIN_VERBATIM = "verbatim"
+EXCERPT_ORIGIN_MACHINE_TRANSLATION = "machine_translation"
