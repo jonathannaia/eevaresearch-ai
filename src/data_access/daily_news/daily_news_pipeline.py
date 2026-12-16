@@ -36,6 +36,7 @@ from src.data_access.daily_news.materiality_classification import classify_issue
 from src.data_access.daily_news.source_policies import SourceContentPolicy
 from src.data_access.daily_news.summary_grounding import generate_summary
 from src.data_access.translation import translation_service
+from src.models.published_date import published_instant
 from src.models.daily_news_models import (
     NewsMaterialityTier,
     NewsSourceReference,
@@ -261,14 +262,9 @@ def _parse_utc_datetime(published_at: str) -> datetime | None:
     only (rss_atom_client._parse_published_at() always attaches
     tzinfo=timezone.utc when it produces a value at all — real input is
     never naive) — mirrors editorial_pipeline._is_fresh()'s own
-    defensive handling exactly."""
-    try:
-        dt = datetime.fromisoformat(published_at)
-    except (ValueError, TypeError):
-        return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt
+    defensive handling exactly. A bare calendar date (a news-page item)
+    is the first moment of that date anywhere (models.published_date)."""
+    return published_instant(published_at)
 
 
 def _is_fresh(published_dt: datetime, now: datetime) -> bool:
@@ -638,6 +634,11 @@ def run_discovery(
                 warnings.append(
                     f"{source.company_name}: news page layout changed ({fetch_result.note}) — nothing published from it."
                 )
+            elif fetch_result.failure_code == issuer_news_page.MACHINE_TRANSLATED:
+                warnings.append(
+                    f"{source.company_name}: news page is machine-translated ({fetch_result.note}) — refused as a "
+                    "headline source; nothing published from it."
+                )
             continue
         # Items the news-page reader dropped as out of scope (another
         # category, Japanese-only, supporting material) are reported like
@@ -836,6 +837,7 @@ def run_discovery(
                 entry.title, _classification_text(item_excerpt), SourceClass.OFFICIAL_COMPANY,
                 issuer_names=issuer_name_forms(source.company_name, company.krx_code),
                 source_is_issuer_bound=source.issuer_bound,
+                headline_must_justify=source.tier_from_headline or headline_only,
             )
 
             story = NewsStory(

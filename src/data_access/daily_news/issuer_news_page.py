@@ -22,6 +22,10 @@ Rules, all fail closed:
   host the source does not approve. An item out of scope (another
   category, Japanese-only, supporting material per the item filter) is
   dropped whatever its link.
+- No machine translation. A page served through a website-translation
+  layer (WOVN, Google Website Translator, Weglot and the like) is refused
+  whole: its "English" titles are a machine's, not the company's own
+  words, and a headline must be the issuer's own text.
 - Polite polling: at most once per `min_interval_seconds` (default one
   hour) per source, with conditional GET (ETag / Last-Modified), an
   identifying User-Agent, robots.txt honoured (RFC 9309: a 4xx means no
@@ -39,11 +43,10 @@ import re
 import time
 import urllib.robotparser
 from dataclasses import dataclass, field
-from datetime import date, datetime, time as dt_time
+from datetime import date, datetime
 from pathlib import Path
 from typing import Callable
 from urllib.parse import urljoin, urlsplit
-from zoneinfo import ZoneInfo
 
 import requests
 
@@ -64,6 +67,23 @@ NOT_DUE = "not due (hourly limit)"
 NOT_MODIFIED = "not modified"
 ROBOTS_DISALLOWED = "RobotsDisallowed"
 ROBOTS_UNAVAILABLE = "RobotsUnavailable"
+MACHINE_TRANSLATED = "MachineTranslatedPage"
+
+# Markers a website machine-translation layer leaves in the page it
+# serves: its script host, its markup attributes or its widget classes.
+# Matched on the raw markup, case-insensitively. Each names the layer.
+_MACHINE_TRANSLATION_MARKERS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("WOVN", re.compile(r"\bwovn\.io\b|\bdata-wovnio\b|\bwovn-src\b|\bWOVN\.", re.IGNORECASE)),
+    ("Google Website Translator", re.compile(
+        r"translate\.google(?:apis)?\.com/translate_a/element\.js|\bgoog-te-", re.IGNORECASE)),
+    ("Weglot", re.compile(r"\bcdn\.weglot\.com\b|\bWeglot\.initialize\b", re.IGNORECASE)),
+    ("Localize", re.compile(r"\bcdn\.localizejs\.com\b|\bLocalize\.initialize\b", re.IGNORECASE)),
+    ("GTranslate", re.compile(r"\bcdn\.gtranslate\.net\b|\bgtranslate_wrapper\b", re.IGNORECASE)),
+    ("ConveyThis", re.compile(r"\bconveythis\.com\b", re.IGNORECASE)),
+    ("Bablic", re.compile(r"\bbablic\.com\b", re.IGNORECASE)),
+    ("Transifex Live", re.compile(r"\bcdn\.transifex\.com/live\.js\b", re.IGNORECASE)),
+    ("shutto", re.compile(r"\bshutto-translation\.com\b", re.IGNORECASE)),
+)
 
 # Hiragana, Katakana, CJK ideographs (incl. extension A and compatibility).
 _JAPANESE_SCRIPT_RE = re.compile(r"[぀-ヿ㐀-䶿一-鿿豈-﫿]")
@@ -108,7 +128,9 @@ class NewsPageConfig:
     - crawl_delay_seconds: minimum gap between two requests to the host
       (robots.txt's Crawl-delay is honoured too; the larger wins).
     - min_interval_seconds: minimum gap between two fetches of the list.
-    - timezone: the zone the page's dates are written in."""
+
+    The page's date is stored as the calendar date it states, so no
+    timezone is configured: nothing is converted."""
 
     item_selector: str
     date_selector: str
@@ -130,7 +152,6 @@ class NewsPageConfig:
     skip_linkless_items: bool = False
     crawl_delay_seconds: float = 0.0
     min_interval_seconds: int = DEFAULT_MIN_INTERVAL_SECONDS
-    timezone: str = "Asia/Tokyo"
 
 
 def news_page_config_violations(config: NewsPageConfig, domains: tuple[str, ...]) -> tuple[str, ...]:
@@ -176,10 +197,6 @@ def news_page_config_violations(config: NewsPageConfig, domains: tuple[str, ...]
             violations.append(f"news_page link paths must start with '/': {path!r}")
     if config.min_interval_seconds < DEFAULT_MIN_INTERVAL_SECONDS:
         violations.append("news_page.min_interval_seconds must be at least 3600 (hourly)")
-    try:
-        ZoneInfo(config.timezone)
-    except Exception:  # noqa: BLE001 — any lookup failure is a config error
-        violations.append(f"news_page.timezone is not a known zone: {config.timezone!r}")
     return tuple(violations)
 
 
@@ -202,6 +219,16 @@ class PageParseResult:
     items: tuple[PageItem, ...]  # in scope and approved, in page order
     dropped: tuple[tuple[str, str], ...]  # (title, reason) — out of scope
     layout_problem: str | None  # set → publish nothing from this page
+    machine_translation: str | None = None  # the layer's name → refused whole
+
+
+def machine_translation_marker(markup: str) -> str | None:
+    """The name of the website machine-translation layer this page was
+    served through, or None."""
+    for name, pattern in _MACHINE_TRANSLATION_MARKERS:
+        if pattern.search(markup or ""):
+            return name
+    return None
 
 
 def _clean_title(raw: str, suffix_patterns: tuple[str, ...]) -> str:
@@ -294,6 +321,9 @@ def parse_news_page(
 ) -> PageParseResult:
     """Pure. Reads every item, then applies scope and the approval
     check; see the module docstring for what makes it fail closed."""
+    translation_layer = machine_translation_marker(markup)
+    if translation_layer is not None:
+        return PageParseResult((), (), None, machine_translation=translation_layer)
     root = parse_html(markup)
     nodes = root.select(config.item_selector)
     if not nodes:
@@ -360,10 +390,12 @@ def parse_news_page(
     return PageParseResult(tuple(items), tuple(dropped), None)
 
 
-def published_at_iso(published_on: date, timezone_name: str) -> str:
-    """The listed date as midnight in the page's own zone — the date is
-    all the page states; no time of day is invented."""
-    return datetime.combine(published_on, dt_time(0, 0), tzinfo=ZoneInfo(timezone_name)).isoformat()
+def published_at_iso(published_on: date) -> str:
+    """The listed date, stored as a bare calendar date ("2026-12-16"):
+    the date is all the page states, so no time of day or zone is
+    invented, and every display shows exactly this date
+    (models.published_date)."""
+    return published_on.isoformat()
 
 
 def item_identity(item: PageItem) -> str:
@@ -376,7 +408,7 @@ def item_identity(item: PageItem) -> str:
 def to_raw_entries(result: PageParseResult, config: NewsPageConfig) -> tuple[RawFeedEntry, ...]:
     return tuple(
         RawFeedEntry(
-            title=item.title, link=item.link, published_at=published_at_iso(item.published_on, config.timezone),
+            title=item.title, link=item.link, published_at=published_at_iso(item.published_on),
             summary=None, identity=item_identity(item),
         )
         for item in result.items
@@ -540,6 +572,14 @@ def fetch_news_page(
 
     final_url = getattr(response, "url", None) or page_url
     result = parse_news_page(_decode(response), final_url, config, domains, item_filter)
+    if result.machine_translation is not None:
+        state.validators.pop(page_url, None)
+        state.save(cache_dir)
+        logger.warning(
+            "issuer_news_page.machine_translated source_id=%s layer=%s", source_id, result.machine_translation,
+        )
+        return FeedFetchResult(entries=(), failure_code=MACHINE_TRANSLATED, duration_ms=duration_ms,
+                               http_status=status, note=f"served through {result.machine_translation}"), result
     if result.layout_problem is not None:
         # Validators are not saved: a changed layout is re-read next time,
         # never answered "not modified" forever.
@@ -566,7 +606,7 @@ def fetch_news_page(
 # Re-exported for the registry's own validation messages.
 __all__ = [
     "NewsPageConfig", "PageItem", "PageParseResult", "PollState", "FetchHooks", "USER_AGENT",
-    "LAYOUT_CHANGED", "NOT_DUE", "NOT_MODIFIED", "ROBOTS_DISALLOWED", "ROBOTS_UNAVAILABLE", "document_link_hosts",
+    "LAYOUT_CHANGED", "MACHINE_TRANSLATED", "NOT_DUE", "NOT_MODIFIED", "ROBOTS_DISALLOWED", "ROBOTS_UNAVAILABLE", "document_link_hosts",
     "fetch_news_page", "item_identity", "is_japanese_only_title", "link_is_approved",
-    "news_page_config_violations", "parse_news_page", "published_at_iso", "to_raw_entries",
+    "machine_translation_marker", "news_page_config_violations", "parse_news_page", "published_at_iso", "to_raw_entries",
 ]

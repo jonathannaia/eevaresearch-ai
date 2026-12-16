@@ -6136,3 +6136,89 @@ read-only. It fetches each source once, with no hourly limit, no
 conditional GET and no state file, and prints per issuer every item from
 the last N days, the tier it would get and why. `--fixtures
 tests/fixtures/japan_news_pages` runs it on the saved copies.
+
+## Japan step 1 follow-up: tiering, calendar dates, no machine translation (2026-12-16)
+
+Fixes from the review of PR 166's backtest, before any source is enabled.
+Every source in `JAPAN_NEWS_PAGE_SOURCE_REGISTRY` is still disabled.
+
+**1. Results-date notices are Background** (issuer lane, headline only).
+This is the same rule as DART's `results_date_notice` (결산실적공시예고): a
+date, not results. `results_date_notice` now covers:
+- "… Results is planned to be announced on …" (Advantest);
+- "… will be announced at …" and "… is scheduled for …" (TOK);
+- "The announcement date of the … Results …" (KOKUSAI);
+- "Determination of Disclosure Date for Financial Results" (Nidec);
+- "schedule of financial results announcement".
+
+It runs before the gates, so the words "financial results" can't lift it.
+Nidec's "Disclosure of the Financial Results …, Exceeding 45 Days After
+the Quarter-End" is different: a notice that results will be late. It is
+not results, but a missed deadline is news, so it is Early
+(`results_disclosure_delay`). This also applies to US issuer feeds. A
+results-date notice there was Early (`scheduling_notice_not_yet_substantive`)
+when the scheduling vocabulary caught it, and is now Background.
+
+**2. A badge is not M&A.** "Acquires / obtains / receives" with a
+validation, certification, approval, rating, award or accreditation is
+Background (`certification_or_award`), e.g. "DISCO Acquires SBT Validation
+for GHG …". The headline stays a real event when it also names:
+- an acquisition of a company, shares or a business;
+- a contract or order;
+- money (a currency amount or public funding: "Receives $7.86 Billion
+  CHIPS Act Award");
+- a regulatory approval to do something ("Approval to Sell …", antitrust,
+  export, licence).
+
+**3. Where the card can't show the excerpt, High must come from the
+headline.** `classify_issuer_story(..., headline_must_justify=True)`: if an
+item reaches High only with its excerpt, it is capped at Early, and the
+original reasons are kept behind `excerpt_only_capped:<reason>`. Nothing is
+raised. The cap is always on for a headline-only source, which the
+pipeline already tiered on its headline alone, so nothing moved for those.
+`DailyNewsSourceEntry.tier_from_headline` turns it on for an excerpt
+source. It is set for ispace: its card shows a short summary, and 5 of its
+6 Highs came from promotional excerpt prose. Results:
+- **ispace:** 6 High → 1 High. "ispace Announces FY2027 Q2 Financial
+  Results" stays High; the 5 others go to Early.
+- **PR 161 feeds:** on their live items (69, read 2026-12-16), nothing
+  moves, whether the cap is applied to all seven or only to the two
+  headline-only ones. The five excerpt feeds keep `tier_from_headline=False`.
+
+**4. A list page's date is a calendar date, stored and shown as that
+date.**
+- `published_at` for a news-page item is a bare ISO date ("2026-12-16"),
+  never a timestamp. A midnight-JST timestamp displayed in Eastern time
+  became the previous day.
+- Storage is TEXT in both backends, so no migration is needed.
+- `src/models/published_date.py` is the one rule. Display helpers
+  (`local_date`, `fmt_datetime_local`, `fmt_datetime`, `days_ago`) show
+  the date itself, and `fmt_time_local` shows no time.
+- Where an instant is needed (freshness, ordering, "not in the future"
+  guards, grouping), a bare date is the first moment that date exists
+  anywhere: 00:00 UTC+14. So it is never "future" once it has begun
+  somewhere, and no time of day is shown.
+- The page config's `timezone` setting is removed; nothing is converted.
+- The backtest's window compares calendar dates for these items.
+- Feeds with real times (ispace, Ibiden, the PR 161 feeds) keep their
+  instants and show in Eastern time as before.
+- While testing, feedparser was found to read a "JST" or "KST" zone name
+  as UTC. Ibiden's pubDates were nine hours late. `rss_atom_client` now
+  reads those two names as UTC+9. No enabled feed uses them; all use
+  numeric offsets.
+
+**5. No machine-translated headlines.**
+- Fujikura's English press-release page is served through WOVN website
+  machine translation, so its titles are not the company's own words. The
+  source is removed; Fujikura has no source.
+- The page reader refuses any page served through a machine-translation
+  layer. Markers for WOVN, Google Website Translator, Weglot, Localize,
+  GTranslate, ConveyThis, Bablic, Transifex Live and shutto are checked
+  on the raw markup.
+- A refused page publishes nothing. The failure code is
+  `MachineTranslatedPage`, with a named warning in the log and in the run
+  report.
+- Fujikura's saved page is kept as the guard's fixture. None of the 13
+  remaining pages carries a marker.
+- Not covered: a feed (RSS) served through such a layer would carry no
+  markup marker. None of ours is.

@@ -249,6 +249,13 @@ class DailyNewsSourceEntry:
     # read an OFFICIAL_HTML_LISTING entry's list page (issuer_news_page.
     # NewsPageConfig). Required for, and only allowed on, that format.
     news_page: NewsPageConfig | None = None
+    # High must be reachable from the headline alone (materiality_
+    # classification.classify_issuer_story's headline_must_justify): a
+    # rule that matches only in the excerpt caps the item at Early.
+    # Always in force for a headline-only source, whatever this says
+    # (feed_registry sets it from the content policy); set here for an
+    # excerpt source whose tier should follow its headline too.
+    tier_from_headline: bool = False
 
 
 def normalize_source_url(url: str) -> str:
@@ -543,6 +550,9 @@ def to_daily_news_feed_source(entry: DailyNewsSourceEntry) -> DailyNewsFeedSourc
         item_filter=entry.item_filter,
         issuer_bound=entry.issuer_bound,
         news_page=entry.news_page,
+        tier_from_headline=(
+            entry.tier_from_headline or entry.content_policy == SourceContentPolicy.HEADLINE_LINK_DATE_ONLY
+        ),
     )
 
 
@@ -1339,16 +1349,18 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
 # nothing here is polled until a backtest has been reviewed and an entry
 # is switched on by a separate, reviewed edit.
 #
-# - 14 official list pages, read by the one generic issuer news-page
-#   reader (issuer_news_page.py) with a per-issuer NewsPageConfig: 13 IR
-#   news lists plus Fujikura's press releases (company news: its IR list
-#   is only on an IR vendor's host).
+# - 13 official IR list pages, read by the one generic issuer news-page
+#   reader (issuer_news_page.py) with a per-issuer NewsPageConfig.
 # - 2 feeds through the existing RSS lane: ispace's press-release feed
 #   and Ibiden's site-wide feed (IR links only).
 # - Not added: TDK (its CDN refuses our client, even robots.txt),
 #   SUMCO and Harmonic Drive Systems (lists only on an IR vendor's
 #   host), Lasertec's IR list (vendor host; its product/company feed is
-#   left out by decision).
+#   left out by decision). Fujikura's press-release page was added, then
+#   removed (2026-12-16 follow-up): its English page is WOVN machine
+#   translation, so its titles are not the company's own words, and the
+#   page reader now refuses any page served through a machine-translation
+#   layer (issuer_news_page.machine_translation_marker).
 #
 # Every page source is headline, link and date only: a list page carries
 # no item text, and most of these sites' terms restrict reproduction.
@@ -1602,29 +1614,6 @@ JAPAN_NEWS_PAGE_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         ),
         notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt does not disallow /jp/en/news/.",
     ),
-    _japan_news_page(
-        "fujikura-press-release-page", "Fujikura Ltd.",
-        "https://www.fujikura.co.jp/en/news/pressrelease/", ("www.fujikura.co.jp",),
-        NewsPageConfig(
-            item_selector="li.news-achives_item", link_selector="a.news-achives_item-link",
-            title_selector="p.news-achives_item-text", date_selector="time", date_attribute="datetime",
-            date_formats=_ISO_DATE,
-            # The English page links some releases' Japanese PDF (under
-            # /news/, not /en/news/): those are Japanese-only and skipped.
-            japanese_only_link_prefixes=("/news/",),
-            reason=(
-                "Company press releases (Fujikura's IR list is only on an IR vendor's host). The English page "
-                "is served through a website-translation layer (WOVN): titles are the English the company "
-                "publishes, each beside its Japanese source in the markup."
-            ),
-        ),
-        terms="fujikura.co.jp /rule/: personal download, saving and printing are allowed as long as the copyright notice is kept.",
-        notes=(
-            "Japan coverage step 1 (2026-12-16) — company news, so normal issuer-lane tiering (not issuer-bound). "
-            "Static HTML; robots.txt has an empty Disallow. The site's Atom feeds are Japanese-only."
-        ),
-        category=SourceCategory.OFFICIAL_NEWSROOM, item_filter=None,
-    ),
     DailyNewsSourceEntry(
         source_id="ispace-press-release-rss", category=SourceCategory.OFFICIAL_NEWSROOM, format=SourceFormat.RSS_ATOM,
         canonical_url="https://www.ispace-inc.com/feed/", domains=("www.ispace-inc.com",),
@@ -1636,8 +1625,11 @@ JAPAN_NEWS_PAGE_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
             "link on www.ispace-inc.com; ETag and Last-Modified honoured (304). Press releases including "
             "results, not exchange notices: the IR library page links every PDF on a cloudfront.net host, so "
             "the feed is used instead. No terms-of-use page found (the disclaimer has no restrictive clause), "
-            "so excerpts are kept like other issuer feeds. Company news: normal tiering, not issuer-bound."
+            "so excerpts are kept like other issuer feeds. Company news: normal tiering, not issuer-bound. "
+            "Tier from the headline (2026-12-16 follow-up): in the 90-day backtest 6 items reached High only "
+            "through the excerpt's promotional prose; High must now be justified by the headline."
         ),
+        tier_from_headline=True,
     ),
     DailyNewsSourceEntry(
         source_id="ibiden-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,

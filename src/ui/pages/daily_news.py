@@ -139,6 +139,7 @@ from src.logic.theme_taxonomy import known_theme_slugs, theme_display_name
 from src.logic.formatting import fmt_datetime_local, fmt_day_label, fmt_time_local, local_date, today_local
 from src.ui.components.tier_labels import tier_display_label
 from src.models.daily_news_models import EditorialStory, NewsMaterialityTier, NewsStory, NewsStoryStatus, SourceClass
+from src.models.published_date import published_instant
 from src.ui import render_timing
 from src.ui.components.editorial_coverage import (
     get_editorial_stories_for_company,
@@ -471,13 +472,8 @@ def _merge_feed_items(
 
 
 def _elapsed_seconds(published_at: str, now: datetime) -> float | None:
-    try:
-        dt = datetime.fromisoformat(published_at)
-    except (ValueError, TypeError):
-        return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return (now - dt).total_seconds()
+    dt = published_instant(published_at)
+    return None if dt is None else (now - dt).total_seconds()
 
 
 def _is_recent(story: NewsStory, now: datetime, window_days: int = _FRESHNESS_WINDOW_DAYS) -> bool:

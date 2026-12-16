@@ -183,16 +183,6 @@ def test_thk_results_items_share_the_library_page_and_pass_the_url_gate():
     )
 
 
-def test_fujikura_drops_japanese_pdf_items_and_strips_zero_width_spaces():
-    html = _fixture_html("fujikura-press-release-page")
-    assert "​" in html
-    result = _parse_fixture("fujikura-press-release-page")
-    japanese = [t for t, why in result.dropped if why == "Japanese-only item (never translated)"]
-    assert len(japanese) == 2
-    assert all("/news/pressrelease/" in item.link for item in result.items)
-    assert not any("​" in item.title for item in result.items)
-
-
 # --- fail closed ---------------------------------------------------------------
 
 _TOK = _entry("tokyo-ohka-ir-news-page")
@@ -324,7 +314,7 @@ def test_fetch_sends_the_user_agent_and_yields_headline_only_entries(tmp_path):
     (entry,) = result.entries
     assert entry.title == "Notice Regarding Dividends of Surplus"
     assert entry.summary is None
-    assert entry.published_at == "2026-12-10T00:00:00+09:00"  # the listed day, midnight JST, no invented time
+    assert entry.published_at == "2026-12-10"  # the listed calendar date, no time or zone invented
     assert entry.identity == "https://www.tok.co.jp/eng/ir/library/report|2026-12-10|Notice Regarding Dividends of Surplus"
     assert (tmp_path / issuer_news_page.STATE_FILENAME).exists()
 
@@ -438,10 +428,69 @@ def test_unreadable_state_file_is_a_fresh_start(tmp_path):
     assert PollState.load(tmp_path) == PollState()
 
 
+# --- machine translation ---------------------------------------------------------
+
+_MT_FIXTURE = FIXTURES / "refused-machine-translated-fujikura.html.gz"
+
+
+def test_a_machine_translated_page_is_refused_whole():
+    # Fujikura's English press-release page as served on 2026-12-16: WOVN
+    # machine translation. Parsed with a config that reads its items fine,
+    # it still yields nothing.
+    markup = gzip.decompress(_MT_FIXTURE.read_bytes()).decode("utf-8")
+    assert issuer_news_page.machine_translation_marker(markup) == "WOVN"
+    config = NewsPageConfig(
+        item_selector="li.news-achives_item", link_selector="a.news-achives_item-link",
+        title_selector="p.news-achives_item-text", date_selector="time", date_attribute="datetime",
+        date_formats=("%Y-%m-%d",), reason="test",
+    )
+    page_url = "https://www.fujikura.co.jp/en/news/pressrelease/"
+    result = parse_news_page(markup, page_url, config, ("www.fujikura.co.jp",))
+    assert result.items == () and result.machine_translation == "WOVN"
+
+
+def test_fetch_of_a_machine_translated_page_is_a_named_failure(tmp_path, caplog):
+    recorder = _Recorder(_response(_TOK.canonical_url, gzip.decompress(_MT_FIXTURE.read_bytes())))
+    with caplog.at_level("WARNING"):
+        result, _ = _fetch_tok(recorder, tmp_path)
+    assert result.failure_code == issuer_news_page.MACHINE_TRANSLATED and result.entries == ()
+    assert result.note == "served through WOVN"
+    assert "issuer_news_page.machine_translated source_id=tokyo-ohka-ir-news-page layer=WOVN" in caplog.text
+
+
+@pytest.mark.parametrize("snippet, layer", [
+    ('<script src="//j.wovn.io/1" data-wovnio="key=abc"></script>', "WOVN"),
+    ('<script src="https://translate.google.com/translate_a/element.js?cb=x"></script>', "Google Website Translator"),
+    ('<div class="goog-te-gadget"></div>', "Google Website Translator"),
+    ('<script src="https://cdn.weglot.com/weglot.min.js"></script>', "Weglot"),
+    ('<script src="https://cdn.localizejs.com/localize.js"></script>', "Localize"),
+    ('<div class="gtranslate_wrapper"></div>', "GTranslate"),
+    ('<script src="https://cdn.transifex.com/live.js"></script>', "Transifex Live"),
+    ('<script src="https://d.shutto-translation.com/trans.js"></script>', "shutto"),
+])
+def test_machine_translation_markers(snippet, layer):
+    assert issuer_news_page.machine_translation_marker(f"<html><head>{snippet}</head></html>") == layer
+
+
+@pytest.mark.parametrize("source_id", _PAGE_IDS)
+def test_no_registered_page_is_machine_translated(source_id):
+    assert issuer_news_page.machine_translation_marker(_fixture_html(source_id)) is None
+
+
+def test_japanese_only_link_prefix_and_zero_width_characters():
+    config = replace(_TOK.news_page, japanese_only_link_prefixes=("/jp/",))
+    result = _parse_tok(_tok_page(
+        _tok_item("Notice Regarding Dividends\u200b of Surplus\u200b", "/eng/ir/a"),
+        _tok_item("Notice of Annual Meeting", "/jp/ir/b.pdf"),
+    ), config)
+    assert [i.title for i in result.items] == ["Notice Regarding Dividends of Surplus"]
+    assert result.dropped == (("Notice of Annual Meeting", "Japanese-only item (never translated)"),)
+
+
 # --- registry ---------------------------------------------------------------------
 
-def test_sixteen_new_sources_all_disabled_and_pending_review():
-    assert len(JAPAN_NEWS_PAGE_SOURCE_REGISTRY) == 16
+def test_fifteen_new_sources_all_disabled_and_pending_review():
+    assert len(JAPAN_NEWS_PAGE_SOURCE_REGISTRY) == 15
     for entry in JAPAN_NEWS_PAGE_SOURCE_REGISTRY:
         assert entry.enabled is False
         assert entry.health_state is SourceHealthState.PENDING_REVIEW
@@ -451,10 +500,10 @@ def test_sixteen_new_sources_all_disabled_and_pending_review():
     assert not polled & {e.source_id for e in JAPAN_NEWS_PAGE_SOURCE_REGISTRY}
 
 
-def test_fourteen_list_pages_and_two_feeds():
+def test_thirteen_list_pages_and_two_feeds():
     pages = [e for e in JAPAN_NEWS_PAGE_SOURCE_REGISTRY if e.news_page is not None]
     feeds = [e for e in JAPAN_NEWS_PAGE_SOURCE_REGISTRY if e.news_page is None]
-    assert len(pages) == 14 and all(e.format is SourceFormat.OFFICIAL_HTML_LISTING for e in pages)
+    assert len(pages) == 13 and all(e.format is SourceFormat.OFFICIAL_HTML_LISTING for e in pages)
     assert {e.source_id for e in feeds} == {"ispace-press-release-rss", "ibiden-ir-rss"}
     assert all(e.format is SourceFormat.RSS_ATOM for e in feeds)
 
@@ -481,10 +530,9 @@ def test_vendor_document_prefixes_only_on_kioxia_and_kokusai_with_exact_host():
     }
 
 
-def test_fujikura_is_a_separate_company_news_source_not_issuer_bound():
-    entry = _entry("fujikura-press-release-page")
-    assert entry.category is SourceCategory.OFFICIAL_NEWSROOM
-    assert entry.issuer_bound is False and entry.item_filter is None
+def test_fujikura_machine_translated_page_is_not_a_source():
+    assert not [e for e in RUNTIME_SOURCE_REGISTRY if "fujikura" in e.source_id or "fujikura" in e.canonical_url]
+    assert all(e.category is SourceCategory.OFFICIAL_IR for e in JAPAN_NEWS_PAGE_SOURCE_REGISTRY if e.news_page)
 
 
 def test_ibiden_feed_keeps_ir_links_only_and_ispace_feed_is_a_newsroom():
@@ -511,7 +559,6 @@ def test_skipped_issuers_have_no_source():
     ({"document_link_prefixes": ("https://www.tok.co.jp/eng/",)}, "already a source domain"),
     ({"shared_link_paths": ("eng/ir",)}, "must start with '/'"),
     ({"min_interval_seconds": 600}, "at least 3600"),
-    ({"timezone": "Mars/Olympus"}, "not a known zone"),
     ({"include_categories": ("IR",)}, "needs a category_selector"),
 ])
 def test_config_validation_rejects(change, message):

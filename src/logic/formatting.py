@@ -6,6 +6,8 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
+from src.models.published_date import calendar_date_of
+
 
 def fmt_pct(value: float, decimals: int = 1, signed: bool = True) -> str:
     sign = "+" if signed and value > 0 else ""
@@ -29,6 +31,9 @@ def fmt_date(iso_str: str) -> str:
 
 
 def fmt_datetime(iso_str: str) -> str:
+    day = calendar_date_of(iso_str)
+    if day is not None:
+        return f"{day:%b} {day.day}, {day.year}"
     try:
         dt = datetime.fromisoformat(iso_str)
         return f"{dt:%b} {dt.day}, {dt.year}, {dt:%H:%M} UTC"
@@ -51,7 +56,12 @@ def fmt_datetime_local(iso_str: str, tz: ZoneInfo = _EASTERN) -> str:
     the actual date being formatted — never a hardcoded offset or
     suffix, so it's automatically correct on both sides of a DST
     transition. A naive (no-tzinfo) input is assumed UTC, matching this
-    module's own days_ago() convention."""
+    module's own days_ago() convention. A bare calendar date
+    (models.published_date) is shown as that date, with no time or
+    zone."""
+    day = calendar_date_of(iso_str)
+    if day is not None:
+        return f"{day:%b} {day.day}, {day.year}"
     try:
         dt = datetime.fromisoformat(iso_str)
         if dt.tzinfo is None:
@@ -65,7 +75,10 @@ def fmt_datetime_local(iso_str: str, tz: ZoneInfo = _EASTERN) -> str:
 def fmt_time_local(iso_str: str, tz: ZoneInfo = _EASTERN) -> tuple[str, str]:
     """`("19:17", "EDT")` — the same Eastern-time conversion as
     fmt_datetime_local, split so a feed can stack the clock time over its
-    zone abbreviation. `("", "")` on any parse failure, never a guess."""
+    zone abbreviation. `("", "")` on any parse failure, never a guess,
+    and for a bare calendar date, which states no time of day."""
+    if calendar_date_of(iso_str) is not None:
+        return "", ""
     try:
         dt = datetime.fromisoformat(iso_str)
         if dt.tzinfo is None:
@@ -79,7 +92,10 @@ def fmt_time_local(iso_str: str, tz: ZoneInfo = _EASTERN) -> tuple[str, str]:
 def local_date(iso_str: str, tz: ZoneInfo = _EASTERN) -> date | None:
     """The Eastern-time calendar date of a UTC/ISO timestamp — the one
     honest grouping key for a "Today / Sep 16" feed divider. None on any
-    parse failure."""
+    parse failure. A bare calendar date is returned as is, never shifted."""
+    day = calendar_date_of(iso_str)
+    if day is not None:
+        return day
     try:
         dt = datetime.fromisoformat(iso_str)
         if dt.tzinfo is None:
@@ -115,6 +131,9 @@ def today_local(now: datetime | None = None) -> date:
 
 
 def days_ago(iso_str: str) -> int | None:
+    day = calendar_date_of(iso_str)
+    if day is not None:
+        return (today_local() - day).days
     try:
         dt = datetime.fromisoformat(iso_str)
         if dt.tzinfo is None:

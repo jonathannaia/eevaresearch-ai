@@ -104,6 +104,7 @@ from src.logic.market_map import REGION_SOURCE
 from src.logic.source_link import public_source_url
 from src.models.daily_news_models import EditorialStory, NewsMaterialityTier, NewsStoryStatus
 from src.models.models import CandidateStatus, FilingEvent
+from src.models.published_date import published_instant
 from src.ui.components.editorial_coverage import get_visible_editorial_stories
 from src.ui import render_timing
 from src.ui.components.primitives import cjk_html
@@ -233,12 +234,9 @@ def _is_materially_future(dt: datetime, now: datetime) -> bool:
 
 
 def _parse_iso(raw: str | None) -> datetime | None:
-    if not raw:
-        return None
-    try:
-        return _as_utc(datetime.fromisoformat(raw))
-    except ValueError:
-        return None
+    # A bare calendar date (a news-page item) is the first moment of that
+    # date anywhere, so it is never "materially future" once it has begun.
+    return published_instant(raw)
 
 
 def _parse_filing_date(raw: str) -> date | None:

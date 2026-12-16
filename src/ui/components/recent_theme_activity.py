@@ -65,6 +65,7 @@ from src.logic.market_map import REGION_SOURCE
 from src.logic.recent_theme_activity import ThemeActivityItem, ThemeActivityRow, build_recent_theme_activity
 from src.logic.source_link import public_source_url
 from src.models.models import FilingEvent
+from src.models.published_date import published_instant
 from src.ui.components.primitives import theme_dot_html
 from src.ui.ui import get_page
 
@@ -83,12 +84,9 @@ def _as_utc(dt: datetime) -> datetime:
 
 
 def _parse_iso(raw: str | None) -> datetime | None:
-    if not raw:
-        return None
-    try:
-        return _as_utc(datetime.fromisoformat(raw))
-    except ValueError:
-        return None
+    # A bare calendar date (a news-page item) is the first moment of that
+    # date anywhere, so it is never "materially future" once it has begun.
+    return published_instant(raw)
 
 
 def _parse_filing_date(raw: str) -> date | None:

@@ -825,9 +825,37 @@ _TIMELY_DISCLOSURE_ROUTINE_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
     "treasury_share_cancellation": (
         re.compile(r"\bcancellation of (?:its |own )?treasury (?:shares?|stock)\b", re.IGNORECASE),
     ),
-    # "Scheduled Date for FY26 3Q Results Announcement" (Yaskawa).
+    # A date, not results: the same rule as DART's results_date_notice
+    # (결산실적공시예고). "Scheduled Date for FY26 3Q Results Announcement"
+    # (Yaskawa); "FY2026 3rd Quarter Financial Results is planned to be
+    # announced on Jan.27th (15:30 JST)" (Advantest); "Announcement of
+    # financial results for the fiscal year ended December 31, 2026 will
+    # be announced at 14:00 pm on February 8" and "... is scheduled for
+    # November 10, at 2:00 p.m." (TOK); "The announcement date of the
+    # Consolidated Financial Results for the Third Quarter ... is now
+    # available on the IR calendar." (KOKUSAI); "Notice Regarding
+    # Determination of Disclosure Date for Financial Results ..." (Nidec).
     "results_date_notice": (
         re.compile(r"\bscheduled date\b.{0,60}\bresults\b", re.IGNORECASE),
+        re.compile(r"\bresults\b.{0,120}\b(?:is|are|will be)\s+(?:planned|scheduled|expected)\s+(?:to be (?:announced|released|disclosed)|for)\b", re.IGNORECASE),
+        re.compile(r"\bresults\b.{0,120}\bwill be (?:announced|released|disclosed)\b", re.IGNORECASE),
+        re.compile(r"\b(?:announcement|disclosure|release) dates?\b.{0,80}\bresults\b", re.IGNORECASE),
+        re.compile(r"\bresults\b.{0,40}\b(?:announcement|disclosure|release) dates?\b", re.IGNORECASE),
+        re.compile(r"\bschedule (?:of|for) (?:the )?(?:financial )?results (?:announcements?|releases?|disclosures?)\b", re.IGNORECASE),
+        re.compile(r"\b(?:financial )?results (?:announcement|release|disclosure) schedule\b", re.IGNORECASE),
+    ),
+    # "DISCO Acquires SBT Validation for GHG Emissions Reduction
+    # Targets": a validation, certification, approval, rating, award or
+    # accreditation the company acquires, obtains or receives is not M&A.
+    # A headline that also names a real acquisition (a company, shares, a
+    # business) is excluded in _certification_or_award_hit.
+    "certification_or_award": (
+        re.compile(
+            r"\b(?:acquir(?:e|es|ed|ing)|obtain(?:s|ed|ing)?|receiv(?:e|es|ed|ing))\b.{0,60}"
+            r"\b(?:validations?|validated|certifications?|certificates?|certified|approvals?|ratings?|"
+            r"awards?|accreditations?|accredited)\b",
+            re.IGNORECASE,
+        ),
     ),
     # "Announcement Concerning Absorption-type Merger with a Wholly Owned
     # Subsidiary and Closure of its Business Site" (Murata). An internal
@@ -942,14 +970,66 @@ def _headline_carries_high_event(headline: str) -> bool:
     )
 
 
+# What keeps a "certification_or_award" headline a real deal: it also
+# names an acquisition of a company, shares or a business, or a contract
+# award with money attached ("Receives $1.2 Billion Contract Award").
+_REAL_ACQUISITION_OBJECT_PATTERN = re.compile(
+    r"\b(?:acquisitions?|shares|stakes?|business(?:es)?|subsidiar(?:y|ies)|merger|tender offer|"
+    r"compan(?:y|ies) (?:of|from)|contracts?|orders?|purchase orders?)\b",
+    re.IGNORECASE,
+)
+# A notice that results will be disclosed late ("Notice Regarding the
+# Disclosure of the Financial Results for the Second Quarter ...,
+# Exceeding 45 Days After the Quarter-End", Nidec). Not results, and not
+# a routine date either: a missed deadline is news, so Early.
+_RESULTS_DISCLOSURE_DELAY_PATTERN = re.compile(
+    r"\bexceed(?:s|ed|ing)?\s+\d+\s+days\s+after\b"
+    r"|\b(?:postpone(?:s|d|ment)?|delay(?:s|ed)?)\b.{0,60}\b(?:disclosure|announcement|release)\b"
+    r"|\b(?:disclosure|announcement|release)\b.{0,60}\b(?:postpone(?:s|d|ment)?|delay(?:s|ed)?)\b",
+    re.IGNORECASE,
+)
+
+
 def _timely_disclosure_hit(headline: str, table: dict[str, tuple[re.Pattern[str], ...]]) -> str | None:
     """The first matching kind in `table` for this headline, or None."""
     if not headline:
         return None
     for kind, patterns in table.items():
         if any(pattern.search(headline) for pattern in patterns):
+            if kind == "certification_or_award" and _is_material_award_or_approval(headline):
+                continue
             return kind
     return None
+
+
+# An approval that changes what the company may do — export or sell,
+# close a deal, receive public money — is not a badge.
+_REGULATORY_APPROVAL_CONTEXT_PATTERN = re.compile(
+    r"\b(?:export|licen[cs]es?|government|regulat(?:or|ors|ory)|antitrust|competition authority|ministry|"
+    r"commission|FDA|SAMR|CFIUS|FAA|FCC|to (?:sell|ship|export|build|operate|launch|acquire))\b",
+    re.IGNORECASE,
+)
+
+
+def _is_material_award_or_approval(headline: str) -> bool:
+    """True when a "certification_or_award" headline is a real event
+    after all: it also names an acquisition of a company, shares or a
+    business, a contract or order, money (a currency amount or public
+    funding), or a regulatory approval to do something."""
+    return bool(
+        _REAL_ACQUISITION_OBJECT_PATTERN.search(headline)
+        or _CURRENCY_AMOUNT_PATTERN.search(headline)
+        or _POLICY_AWARD_PATTERN.search(headline)
+        or _REGULATORY_APPROVAL_CONTEXT_PATTERN.search(headline)
+    )
+
+
+def _results_disclosure_delay_hit(headline: str) -> bool:
+    """A notice about WHEN results will be disclosed, saying it is late:
+    it names results (or their disclosure) and a delay."""
+    if not headline or not _contains_any(headline, _EARNINGS_KEYWORDS + ("results",)):
+        return False
+    return bool(_RESULTS_DISCLOSURE_DELAY_PATTERN.search(headline))
 
 
 # --- Gate D: fact-attribution language — a deterministic proxy for "new
@@ -1342,6 +1422,11 @@ def _classify_core(
         routine = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_ROUTINE_PATTERNS)
         if routine is not None:
             return NewsMaterialityTier.BACKGROUND, (f"timely_disclosure_routine:{routine}",)
+        # Before the generic Early caps: those step aside when the
+        # headline says "financial results", and this one is about
+        # results by definition.
+        if _results_disclosure_delay_hit(headline):
+            return NewsMaterialityTier.WATCHLIST, ("timely_disclosure:results_disclosure_delay",)
         early_cap = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_EARLY_CAP_PATTERNS)
         if early_cap is not None and not _headline_carries_high_event(headline):
             return NewsMaterialityTier.WATCHLIST, (f"timely_disclosure:{early_cap}",)
@@ -1829,9 +1914,13 @@ def flag_vague_headline(headline: str, reasons: tuple[str, ...]) -> tuple[str, .
     return reasons + (_VAGUE_HEADLINE_REASON,)
 
 
+_EXCERPT_ONLY_REASON_PREFIX = "excerpt_only_capped"
+
+
 def classify_issuer_story(
     headline: str | None, excerpt: str | None, source_class: SourceClass,
     *, issuer_names: IssuerNameForms | None = None, source_is_issuer_bound: bool = False,
+    headline_must_justify: bool = False,
 ) -> tuple[NewsMaterialityTier, tuple[str, ...]]:
     """Issuer-lane classification (daily_news_pipeline.py). SourceClass is
     always OFFICIAL_COMPANY in this pipeline today (see SourceClass's own
@@ -1848,7 +1937,33 @@ def classify_issuer_story(
     feed) also turns it off: such a feed names its issuer by being that
     issuer's feed.
     Issuer-lane essay headlines are recognised either way (see "Low-
-    signal formats" in the module docstring)."""
+    signal formats" in the module docstring).
+
+    `headline_must_justify` (Japan step 1 follow-up, 2026-12-16): the
+    source's card never shows its excerpt (a headline-only source) or
+    the source is configured to tier on its headline. High must then
+    be reachable from the headline alone: when it is reached only with
+    the excerpt, the tier is capped at Early and the original reasons
+    are kept behind an "excerpt_only_capped:<reason>" marker. Nothing
+    is ever raised here."""
+    combined = _classify_issuer_text(
+        headline, excerpt, source_class, issuer_names=issuer_names, source_is_issuer_bound=source_is_issuer_bound,
+    )
+    tier, reasons = combined
+    if not headline_must_justify or tier is not NewsMaterialityTier.HIGH_SIGNAL or not (excerpt or "").strip():
+        return combined
+    headline_tier, _ = _classify_issuer_text(
+        headline, None, source_class, issuer_names=issuer_names, source_is_issuer_bound=source_is_issuer_bound,
+    )
+    if headline_tier is NewsMaterialityTier.HIGH_SIGNAL:
+        return combined
+    return NewsMaterialityTier.WATCHLIST, (f"{_EXCERPT_ONLY_REASON_PREFIX}:{reasons[0]}",) + reasons
+
+
+def _classify_issuer_text(
+    headline: str | None, excerpt: str | None, source_class: SourceClass,
+    *, issuer_names: IssuerNameForms | None, source_is_issuer_bound: bool,
+) -> tuple[NewsMaterialityTier, tuple[str, ...]]:
     text = _combined_text(headline, excerpt)
     if issuer_names is not None and not source_is_issuer_bound and not _issuer_is_named(text, issuer_names):
         return NewsMaterialityTier.BACKGROUND, ("issuer_not_named",)
