@@ -29,16 +29,21 @@ import re
 from decimal import Decimal
 
 from src.data_access.daily_news.dart_structured_fields import (
+    BUSINESS_PLAN,
     CASH_DIVIDEND,
+    CONTRACT_AMENDMENT,
     DERIVATIVES_LOSS,
+    EQUITY_ACQUISITION,
     FACILITY_INVESTMENT,
     DividendChange,
     PROVISIONAL_RESULTS,
+    RESULTS_FORECAST,
     SUPPLY_CONTRACT,
     TREASURY_ACQUISITION,
     TREASURY_DISPOSAL,
     StructuredFilingFacts,
 )
+from src.data_access.daily_news.dart_event_fields import IN_GROUP_RELATIONSHIPS
 from src.models.daily_news_models import NewsMaterialityTier
 
 #: Category -> tier. Source-system-agnostic on purpose: EDGAR, DART and
@@ -84,10 +89,8 @@ FILING_CATEGORY_TIERS: dict[str, NewsMaterialityTier] = {
     # stays `financing`.
     "bonus_issue": NewsMaterialityTier.WATCHLIST,
     # 연결재무제표기준영업실적등에대한전망(공정공시): an issuer's own
-    # forecast, not results (Korea batch 2, 2026-12-16). Early: no
-    # forecast excerpt has been read yet, so no figure is taken from one,
-    # and a forecast without figures is never High (see
-    # tier_without_figures below).
+    # forecast, not results (Korea batch 2, 2026-12-16). Early, with
+    # its figures (dart_event_fields) or without them.
     "results_forecast": NewsMaterialityTier.WATCHLIST,
 
     # --- EDINET (edinet_rules.DEFAULT_CODE_CATEGORY_MAP), tiers as
@@ -131,6 +134,9 @@ DART_DOCUMENT_DEPENDENT_CATEGORIES: frozenset[str] = frozenset({
     "financing",
     "treasury_stock_activity",
     "equity_or_jv_investment",
+    # 장래사업ㆍ경영계획: its amount is read from the document
+    # (dart_event_fields), 2026-12-16.
+    "guidance",
 })
 
 #: DART report names whose card is only worth High WITH the filing's own
@@ -153,28 +159,28 @@ def dart_title_requires_figures(report_nm: str) -> bool:
     return any(marker in compact for marker in DART_FIGURES_REQUIRED_TITLE_MARKERS)
 
 
-def tier_without_figures(
-    tier: NewsMaterialityTier | None, report_nm: str, facts: StructuredFilingFacts | None,
+def tier_with_figures_invariant(
+    tier: NewsMaterialityTier | None, *, headline_has_figures: bool,
 ) -> NewsMaterialityTier | None:
-    """Never High for a results, forecast or derivatives-loss filing
-    whose own figures were not read.
+    """The one rule over every DART category: a story is High only if
+    its headline carries figures read from the filing.
 
-    Without them the card can only say "Earnings or Results Report —
-    영업(잠정)실적(공정공시)": the document type, which tells a reader
-    nothing a High card promises. Korea batch 2's backtest put four such
-    cards at High (TCK, Sanil Electric, Solus, FADU) with the document
-    fetched and nothing parsed.
+    A card that can only show the document type — "Earnings or Results
+    Report — 영업(잠정)실적(공정공시)", "Risk or Incident Disclosure —
+    중대재해발생" — tells a reader nothing a High card promises, however
+    material the document type usually is. Korea batch 2's backtests
+    found such cards at High in category after category (results,
+    forecasts, a derivatives loss, equity acquisitions, a business plan);
+    patching each category's tier missed the next. This replaces the
+    per-category `tier_without_figures` of 2026-12-16.
 
-    Early, not held. A hold already waits for the document
-    (DART_DOCUMENT_DEPENDENT_CATEGORIES and the title test in
-    filing_signal_bridge.document_hold_decision); this is what happens
-    once the document is read and yields nothing, or never arrives.
-    Holding past that would hide a real filing indefinitely, and stories
-    are insert-only, so the honest choice is to show it, below High,
-    under its document type."""
-    if tier is None or not dart_title_requires_figures(report_nm):
-        return tier
-    if facts is not None and facts.template in (PROVISIONAL_RESULTS, DERIVATIVES_LOSS) and facts.has_headline_numbers:
+    Early, not held. Filings whose headline is read from the document are
+    already held until it is read (filing_signal_bridge.document_hold_
+    decision). This is what happens once the document is read and yields
+    no figure, or never arrives: holding longer would hide a real filing
+    indefinitely, and stories are insert-only, so it is shown below High
+    under its document type. Only ever lowers."""
+    if tier is None or headline_has_figures:
         return tier
     return _at_most(tier, NewsMaterialityTier.WATCHLIST)
 
@@ -388,12 +394,35 @@ def tier_for_structured_facts(
         return None
 
     if facts.template == DERIVATIVES_LOSS:
-        if facts.ratio_percent is None:
-            # Without the filing's own share of equity the threshold
-            # cannot be tested: not High.
+        # Only a real trading loss at or above KRX's line is High. A
+        # non-cash loss (a bond option revalued, or the filing saying no
+        # cash left) is an accounting entry: Early at any size. So is a
+        # loss whose cause the excerpt does not reach, or whose share of
+        # equity was not read: what it was cannot be tested.
+        if facts.non_cash or not facts.cause_visible or facts.ratio_percent is None:
             return NewsMaterialityTier.WATCHLIST
         if facts.ratio_percent >= DERIVATIVES_LOSS_HIGH_PERCENT_OF_EQUITY:
             return NewsMaterialityTier.HIGH_SIGNAL
+        return NewsMaterialityTier.WATCHLIST
+
+    if facts.template == EQUITY_ACQUISITION:
+        # Money moving inside the issuer's own group — a subsidiary's
+        # capital call, a stake raised in an affiliate — is Early. Any
+        # other target keeps the document type's tier.
+        if facts.relationship in IN_GROUP_RELATIONSHIPS:
+            return NewsMaterialityTier.WATCHLIST
+        return None
+
+    if facts.template == RESULTS_FORECAST:
+        # Guidance, not results: Early with or without figures.
+        return NewsMaterialityTier.WATCHLIST
+
+    if facts.template == BUSINESS_PLAN:
+        # With its amount read, a plan keeps the document type's tier,
+        # as a facility investment does. Without one there are no facts.
+        return None
+
+    if facts.template == CONTRACT_AMENDMENT:
         return NewsMaterialityTier.WATCHLIST
 
     if facts.template == PROVISIONAL_RESULTS:

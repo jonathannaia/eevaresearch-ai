@@ -66,6 +66,15 @@ TREASURY_ACQUISITION = "treasury_acquisition"
 TREASURY_DISPOSAL = "treasury_disposal"
 PROVISIONAL_RESULTS = "provisional_results"
 DERIVATIVES_LOSS = "derivatives_loss"
+# Read by dart_event_fields, which builds their headlines too. Named
+# here so every template constant lives in one place.
+EQUITY_ACQUISITION = "equity_acquisition"
+BUSINESS_PLAN = "business_plan"
+RESULTS_FORECAST = "results_forecast"
+CONTRACT_AMENDMENT = "contract_amendment"
+EVENT_FIELD_TEMPLATES: frozenset[str] = frozenset({
+    EQUITY_ACQUISITION, BUSINESS_PLAN, RESULTS_FORECAST, CONTRACT_AMENDMENT,
+})
 
 #: field key -> the statutory label(s) DART prints, longest first so a
 #: label that contains another ("자기자본대비" vs "자기자본") cannot be
@@ -115,7 +124,9 @@ _TEMPLATES[TREASURY_ACQUISITION] = {
 #: "(기신고분 제외)" ("excluding amounts already reported") sits between
 #: the label and the figure, and is skipped before the figure is read.
 _TEMPLATES[DERIVATIVES_LOSS] = {
-    "amount": ("\uc190\uc2e4\ubc1c\uc0dd\uae08\uc561",),          # 손실발생금액
+    # 손실발생금액 on the KOSPI form; 손실누계잔액 on the KOSDAQ one
+    # (ADTechnology, Hana Materials), as the batch 2 backtest printed it.
+    "amount": ("\uc190\uc2e4\ubc1c\uc0dd\uae08\uc561", "\uc190\uc2e4\ub204\uacc4\uc794\uc561"),
     "equity": ("\uc790\uae30\uc790\ubcf8",),                      # 자기자본
     "ratio": ("\uc790\uae30\uc790\ubcf8\ub300\ube44",),          # 자기자본대비
     "large_corporation": ("\ub300\uaddc\ubaa8\ubc95\uc778\uc5ec\ubd80",),
@@ -143,6 +154,7 @@ _TEMPLATE_SIGNATURES: tuple[tuple[str, str], ...] = (
     (TREASURY_ACQUISITION, "\ucde8\ub4dd\uc608\uc815\uae08\uc561(\uc6d0)"),
     (TREASURY_DISPOSAL, "\ucc98\ubd84\uc608\uc815\uae08\uc561(\uc6d0)"),
     (DERIVATIVES_LOSS, "\uc190\uc2e4\ubc1c\uc0dd\uae08\uc561(\uc6d0)"),  # 손실발생금액(원)
+    (DERIVATIVES_LOSS, "\uc190\uc2e4\ub204\uacc4\uc794\uc561(\uc6d0)"),  # 손실누계잔액(원), KOSDAQ
 )
 
 # ------------------------------------------------------------
@@ -295,6 +307,15 @@ class StructuredFilingFacts:
     start_date: str | None = None
     end_date: str | None = None
     withheld: tuple[str, ...] = ()
+    # Read by dart_event_fields only; None/False/() everywhere else.
+    relationship: str | None = None          # curated English: "subsidiary", "affiliate"
+    stake_after_percent: Decimal | None = None
+    non_cash: bool = False                   # derivatives: the filing says no cash left
+    cause_visible: bool = False              # derivatives: the cause section was read
+    approximate: bool = False                # business plan: the filing says 약
+    period: str | None = None                # "2026": forecast year, plan year
+    segments: tuple[tuple[str, int], ...] = ()   # business plan: (Latin segment code, won)
+    previous_amount_won: int | None = None   # contract amendment: the figure before
 
     @property
     def amount_label(self) -> str:
@@ -320,6 +341,16 @@ class StructuredFilingFacts:
     @property
     def has_headline_numbers(self) -> bool:
         return self.amount_won is not None or self.ratio_percent is not None
+
+    @property
+    def has_figures(self) -> bool:
+        """True when at least one number read from the filing reaches
+        the headline. The bridge's one invariant rests on this: a DART
+        card without a filed figure in its headline is never High."""
+        return any(value is not None for value in (
+            self.amount_won, self.ratio_percent, self.per_share_won, self.shares,
+            self.operating_profit_won, self.stake_after_percent,
+        ))
 
 
 def is_amendment_body(text: str) -> bool:
@@ -477,6 +508,9 @@ def parse_structured_fields(excerpt: str | None) -> StructuredFilingFacts | None
         token = _first_numeric_token(span)
         return None if token is None or token in _WITHHELD_VALUES else token
 
+    non_cash, cause_visible = (
+        derivatives_loss_nature(text) if template == DERIVATIVES_LOSS else (False, False)
+    )
     amount_text = numeric("amount")
     ratio_text = numeric("ratio")
     per_share_text = numeric("per_share")
@@ -495,7 +529,49 @@ def parse_structured_fields(excerpt: str | None) -> StructuredFilingFacts | None
         end_date=present("end_date"),
         record_date=present("record_date"),
         withheld=withheld,
+        non_cash=non_cash,
+        cause_visible=cause_visible,
     )
+
+
+#: A derivatives loss that never left the company as cash. Korea
+#: batch 2's backtest and SK Hynix's own 2026-08-14 filing show the
+#: pattern: a convertible or exchangeable bond's embedded option is
+#: revalued as the share price rises, and the filing says so —
+#: "1. 파생상품거래 종류 교환사채 … 회계적으로 인식한 손실 … 실질적인
+#: 현금 유출은 없습니다". That is an accounting entry, not a trading loss.
+_NON_CASH_STATEMENT_RE = re.compile(
+    "\ud604\uae08\\s*\uc720\ucd9c[\uc740\uc774]?\\s*(?:\uc5c6|\ubc1c\uc0dd\ud558\uc9c0)"  # 현금 유출은 없 / 발생하지
+    "|\ube44\ud604\uae08"                                                         # 비현금
+)
+_BOND_INSTRUMENTS: tuple[str, ...] = (
+    "\uc804\ud658\uc0ac\ucc44",          # 전환사채 convertible bond
+    "\uad50\ud658\uc0ac\ucc44",          # 교환사채 exchangeable bond
+    "\uc2e0\uc8fc\uc778\uc218\uad8c",    # 신주인수권 warrant
+)
+_VALUATION_LOSS = "\ud3c9\uac00\uc190\uc2e4"     # 평가손실
+#: Where the form states the loss's cause. Without it in the excerpt,
+#: nothing says whether the loss was a trade or a revaluation.
+_LOSS_CAUSE_LABELS: tuple[str, ...] = (
+    "\uc8fc\uc694\uc6d0\uc778",           # 주요원인
+    "\ubc1c\uc0dd\uc0ac\uc720",           # 발생사유
+    "\uc190\uc2e4\uc0ac\uc720",           # 손실사유
+)
+
+
+def derivatives_loss_nature(text: str) -> tuple[bool, bool]:
+    """(non_cash, cause_visible) for a derivatives-loss filing.
+
+    Non-cash when the filing says no cash left, or names a valuation
+    loss (평가손실) on a convertible or exchangeable bond or a warrant.
+    cause_visible is False when the excerpt stops before the cause is
+    stated: then the loss is neither shown as non-cash nor allowed High,
+    because what it was cannot be read."""
+    compact = _normalise(text)
+    instrument = any(word in compact for word in _BOND_INSTRUMENTS)
+    non_cash = bool(_NON_CASH_STATEMENT_RE.search(compact)) or (instrument and _VALUATION_LOSS in compact)
+    cause_visible = any(label in compact for label in _LOSS_CAUSE_LABELS) or non_cash
+    return non_cash, cause_visible
 
 
 def _tracked_english_name(native: str) -> str | None:
@@ -632,6 +708,7 @@ EVENT_LABELS: dict[str, str] = {
 }
 
 AS_FILED_SUFFIX = " (as filed)"
+NON_CASH_DERIVATIVES_LOSS = "non-cash derivatives loss"
 
 #: What the card says when the issuer filed "-" for the figure. A
 #: filing that withholds its value but NAMES ITS COUNTERPARTY is still
@@ -677,6 +754,10 @@ def structured_headline(
     out of the headline for that reason, and belongs on the card as
     filed."""
     event = EVENT_LABELS[facts.template]
+    if facts.template == DERIVATIVES_LOSS and facts.non_cash:
+        # The filing itself says no cash left (or that the loss is a
+        # bond option's revaluation): it is not a trading loss.
+        event = NON_CASH_DERIVATIVES_LOSS
     counterparty = counterparty_for_display(facts.counterparty)
     if facts.amount_won is None and facts.ratio_percent is None and counterparty is None:
         # No figures and nobody named: the field table said nothing the

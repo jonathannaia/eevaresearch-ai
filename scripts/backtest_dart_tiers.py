@@ -89,6 +89,7 @@ from datetime import datetime, timezone
 from src.config.tracked_companies import TrackedCompany, get_tracked_companies_for_source
 from src.data_access.daily_news import dart_structured_fields as D
 from src.data_access.daily_news.dart_filing_candidate_adapter import map_dart_filing_to_candidate
+from src.data_access.daily_news.filing_signal_tiers import tier_for_filing_category
 from src.data_access.daily_news.filing_signal_bridge import (
     build_filing_signal_story,
     results_sibling_decisions,
@@ -387,12 +388,15 @@ def _contract_note(facts: D.StructuredFilingFacts | None) -> str:
     return f" | {amount}, {ratio}"
 
 
-#: Categories whose Early filings are listed too: the ones the figure
-#: rules move between High and Early (results, forecasts, derivatives
-#: losses, contracts under the floor), so a re-run shows where each went.
-EARLY_LISTED_CATEGORIES: frozenset[str] = frozenset({
-    "earnings", "results_forecast", "risk_disclosure", "supply_or_sales_contract",
-})
+def _listed_as_early(o: FilingOutcome) -> bool:
+    """An Early card whose document type alone would be High, or a
+    forecast: the cards the figure rules moved (no figures in the
+    headline, an in-group acquisition, a contract under the floor, a
+    non-cash derivatives loss, an amended contract), so a re-run shows
+    where each went."""
+    if o.tier != NewsMaterialityTier.WATCHLIST or not o.category:
+        return False
+    return o.category == "results_forecast" or tier_for_filing_category(o.category) == NewsMaterialityTier.HIGH_SIGNAL
 
 
 def _filing_line(o: FilingOutcome) -> str:
@@ -427,7 +431,7 @@ def format_report(
     if docs.get("over cap") or docs.get("failed"):
         lines.append(
             "  note: filings without a document are tiered as live tiers them before one "
-            "arrives; a dividend among them shows High, not Early"
+            "arrives: never High, since no figure has been read"
         )
     if notes["errors"]:
         lines.append(f"issuers skipped: {len(notes['errors'])}")
@@ -467,11 +471,8 @@ def format_report(
             lines.extend(_excerpt_lines(o))
     lines.append("")
 
-    early = [
-        o for o in outcomes
-        if o.tier == NewsMaterialityTier.WATCHLIST and (o.category or "") in EARLY_LISTED_CATEGORIES
-    ]
-    lines.append(f"Early results, forecasts, derivatives losses and contracts ({len(early)})")
+    early = [o for o in outcomes if _listed_as_early(o)]
+    lines.append(f"Early cards of High document types, and forecasts ({len(early)})")
     if not early:
         lines.append("  (none)")
     for o in sorted(early, key=lambda o: (o.filing.rcept_dt, o.company.name, o.filing.rcept_no)):

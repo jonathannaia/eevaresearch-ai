@@ -74,13 +74,18 @@ def test_quarterly_and_semi_annual_reports_are_early(report_nm):
     assert _tier(report_nm) is E
 
 
-def test_the_annual_report_stays_high():
+def test_the_annual_report_keeps_a_high_category_but_its_card_is_early():
+    # Its category stays High. Its card is the document type alone, and
+    # since 2026-12-16 no DART card is High without filed figures in its
+    # headline (filing_signal_tiers.tier_with_figures_invariant).
     assert _categories("사업보고서 (2025.12)") == {"earnings"}
-    assert _tier("사업보고서 (2025.12)") is H
+    assert FILING_CATEGORY_TIERS["earnings"] is H
+    assert _tier("사업보고서 (2025.12)") is E
 
 
-def test_an_amended_semi_annual_report_is_early():
-    assert _tier("[기재정정]반기보고서 (2026.06)") is E
+def test_an_amended_semi_annual_report_is_background():
+    # DART amendments are Background unless a contract change is read.
+    assert _tier("[기재정정]반기보고서 (2026.06)") is B
 
 
 # --- 2. results-date notices: Background ------------------------------
@@ -124,30 +129,33 @@ def test_the_issuance_results_report_is_not_earnings():
 
 # --- 5. debt-securities registrations and bonus issues: Early -----------
 
-@pytest.mark.parametrize("report_nm", [
-    "[발행조건확정]증권신고서(채무증권)",
-    "증권신고서(채무증권)",
-    "[기재정정]증권신고서(채무증권)",
+@pytest.mark.parametrize("report_nm, tier", [
+    ("[발행조건확정]증권신고서(채무증권)", E),
+    ("증권신고서(채무증권)", E),
+    ("[기재정정]증권신고서(채무증권)", B),
 ])
-def test_a_debt_securities_registration_is_early(report_nm):
+def test_a_debt_securities_registration_is_early(report_nm, tier):
     assert _categories(report_nm) == {"debt_securities_registration"}
-    assert _tier(report_nm) is E
+    assert _tier(report_nm) is tier
 
 
-def test_an_equity_registration_stays_high_financing():
+def test_an_equity_registration_stays_financing_and_is_early_without_figures():
     assert _categories("증권신고서(지분증권)") == {"financing"}
-    assert _tier("증권신고서(지분증권)") is H
+    assert FILING_CATEGORY_TIERS["financing"] is H
+    assert _tier("증권신고서(지분증권)") is E
 
 
-@pytest.mark.parametrize("report_nm", ["주요사항보고서(무상증자결정)", "[기재정정]주요사항보고서(무상증자결정)"])
-def test_a_bonus_issue_is_early(report_nm):
+@pytest.mark.parametrize("report_nm, tier", [
+    ("주요사항보고서(무상증자결정)", E), ("[기재정정]주요사항보고서(무상증자결정)", B),
+])
+def test_a_bonus_issue_is_early(report_nm, tier):
     assert _categories(report_nm) == {"bonus_issue"}
-    assert _tier(report_nm) is E
+    assert _tier(report_nm) is tier
 
 
 def test_a_rights_and_bonus_issue_stays_financing():
     assert _categories("주요사항보고서(유무상증자결정)") == {"financing"}
-    assert _tier("주요사항보고서(유무상증자결정)") is H
+    assert _tier("주요사항보고서(유무상증자결정)") is E
 
 
 @pytest.mark.parametrize("category", [
@@ -180,7 +188,8 @@ def test_a_subsidiary_filing_is_early_and_labelled(report_nm):
     assert is_dart_subsidiary_filing(report_nm)
     story = _story(_dart(LS_CORP, report_nm, "20261001000001", "2026-10-01"))
     assert story is not None
-    assert story.materiality_tier is E
+    # An amended copy is an amendment first: Background.
+    assert story.materiality_tier is (B if "[기재정정]" in report_nm else E)
     assert f"filing_label:{SUBSIDIARY_CARD_LABEL}" in story.materiality_reasons
 
 

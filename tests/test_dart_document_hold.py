@@ -14,6 +14,7 @@ import math
 import pytest
 
 from scripts import repair_dart_document_stories as repair
+from tests import dart_real_excerpts as X
 from src.data_access.daily_news import filing_signal_bridge as bridge
 from src.data_access.daily_news.filing_signal_tiers import DART_DOCUMENT_DEPENDENT_CATEGORIES
 from src.data_access.dart import dart_rules, radar_pipeline, retry_policy
@@ -312,6 +313,81 @@ def test_the_repair_leaves_subsidiary_copies_and_missing_filings_alone():
     assert "subsidiary copy" in items[0].reason
     assert "not in the store" in items[1].reason
     assert "not a DART filing story" in items[2].reason
+
+
+# --- --high-without-figures (2026-12-16) ------------------------------------
+# Rows shaped as production stores them: the bare-title ones carry no
+# filing_headline provenance, as the bridge wrote them before PR 135.
+
+SK_HYNIX = ("00164779", "000660", "SK하이닉스")
+SAMSUNG = ("00126380", "005930", "삼성전자")
+
+
+def _stored(filing, headline, tier, reasons):
+    return {
+        "id": bridge.story_id_for(filing), "headline": headline, "excerpt": None,
+        "materiality_tier": tier, "materiality_reasons": json.dumps(reasons),
+        "retrieved_at": "2026-11-24T16:25:54.029259+00:00",
+    }
+
+
+def test_the_figures_selector_takes_high_generic_and_bare_titles_only():
+    results = _filing(SK_HYNIX, "20260729800013", "연결재무제표기준영업(잠정)실적(공정공시)" + PAD)
+    amended = _filing(SK_HYNIX, "20260831800858", "[기재정정]단일판매ㆍ공급계약체결" + PAD)
+    copy = _filing(SAMSUNG, "20261209800009", "타법인주식및출자증권취득결정(종속회사의주요경영사항)")
+    good = _filing(HD_HYUNDAI_ELECTRIC, "20261215801540", FACILITY)
+    early_native = _filing(SAMSUNG, "20261214800841", "[기재정정]단일판매ㆍ공급계약체결")
+    rows = [
+        _stored(results, "연결재무제표기준영업(잠정)실적(공정공시)" + PAD, "High Signal", ["filing_event:earnings"]),
+        _stored(amended, "[기재정정]단일판매ㆍ공급계약체결" + PAD, "Watchlist", ["filing_event:supply_or_sales_contract"]),
+        _stored(copy, "Equity Stake or Investment Decision — 타법인주식및출자증권취득결정(종속회사의주요경영사항)",
+                "High Signal", ["filing_event:equity_or_jv_investment", "filing_headline:native_title"]),
+        _stored(good, "HD Hyundai Electric Co., Ltd. — ₩98.5bn new facility investment (5.32% of equity)",
+                "High Signal", ["filing_headline:structured_fields"]),
+        _stored(early_native, "Supply or Sales Contract — [기재정정]단일판매ㆍ공급계약체결", "Watchlist",
+                ["filing_headline:native_title"]),
+        {**_stored(good, "x", "High Signal", []), "id": "filing:SEC EDGAR:0001045810:x"},
+    ]
+    picked = [r["id"] for r in repair.select(rows, [], None, True)]
+    assert picked == [rows[0]["id"], rows[1]["id"], rows[2]["id"]]
+    assert repair.select(rows, [], None, False) == []
+
+
+def test_the_figures_repair_rebuilds_a_subsidiary_copy_too():
+    copy = _filing(SAMSUNG, "20261209800009", "타법인주식및출자증권취득결정(종속회사의주요경영사항)")
+    candidate = _candidate(copy, CandidateStatus.NEEDS_REVIEW, excerpt=X.SAMSUNG_MODEXUS_SUBSIDIARY_COPY,
+                           extraction=ExtractionState.EXTRACTED, attempts=1)
+    row = _stored(copy, "Equity Stake or Investment Decision — 타법인주식및출자증권취득결정(종속회사의주요경영사항)",
+                  "High Signal", ["filing_headline:native_title"])
+    pairs = [(copy, candidate)]
+    filings = {(f.corp_code, f.rcept_no): f for f, _c in pairs}
+    candidates = {(f.corp_code, f.rcept_no): c for f, c in pairs}
+    (skipped,) = repair.plan([row], filings, candidates, {}, now=NOW)
+    assert isinstance(skipped, repair.Skip)
+    (item,) = repair.plan([row], filings, candidates, {}, now=NOW, include_subsidiary_copies=True)
+    assert isinstance(item, repair.Repair)
+    assert item.after.materiality_tier.value == "Watchlist"
+    assert item.after.headline == (
+        "Samsung Electronics — subsidiary Samsung Electronics America, Inc.: ₩19.0tn acquisition of shares "
+        "in Modexus Solutions, Inc. (stake after 100%)"
+    )
+
+
+def test_a_stored_bare_title_rebuilds_to_a_real_headline_from_its_document():
+    results = _filing(SK_HYNIX, "20260729800013", "연결재무제표기준영업(잠정)실적(공정공시)" + PAD)
+    candidate = _candidate(results, CandidateStatus.NEEDS_REVIEW, excerpt=X.SK_HYNIX_RESULTS_2026Q2,
+                           extraction=ExtractionState.EXTRACTED, attempts=1)
+    (item,) = _plan([(results, candidate)], [_stored(
+        results, "연결재무제표기준영업(잠정)실적(공정공시)" + PAD, "High Signal", ["filing_event:earnings"],
+    )])
+    assert item.before["headline"].endswith(PAD)
+    assert item.after.materiality_tier.value == "High Signal"
+    assert item.after.headline.startswith("SK Hynix — ₩79.3tn provisional revenue")
+
+
+def test_the_figures_mode_records_its_own_reason():
+    assert repair.FIGURES_REPAIR_REASON == "repair_dart_figures_invariant"
+    assert repair.FIGURES_REPAIR_REASON != repair.REPAIR_REASON
 
 
 def test_the_repair_story_id_format_is_the_bridges():

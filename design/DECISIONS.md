@@ -5951,3 +5951,78 @@ share of revenue (Contec ₩4.5bn, Openedges ₩2.3bn, ROBOTIS ₩4.0bn).
 
 **Not changed.** Stories are insert-only, so no stored story changes. The
 July/August results and SK Hynix's loss keep their stored High cards.
+
+## DART figures invariant, five new readers, amendments and a repair (2026-12-16)
+
+The `--all-tracked` backtest that prompted this was meant to be pasted with
+the request, but no paste or file reached the session. The tests below use
+production's own stored excerpts, read-only; the KOSDAQ derivatives form, the
+FADU/ISC-style forecast table and the Gaonchips counterparty amendment are
+constructed from the user's description and marked so in the tests.
+
+**1. One invariant over every DART category.** A DART story is High only if
+its headline carries figures read from the filing
+(`filing_signal_tiers.tier_with_figures_invariant`, applied last in the
+bridge). A card that can only show its document type is at most Early.
+- It replaces PR 164's per-category `tier_without_figures`. Batch 2 found
+  figure-less High cards in category after category; per-category patches
+  missed the next one.
+- Early, not held. Document-dependent filings are already held until the
+  document is read. The invariant decides what happens once it is read and
+  yields no figure: holding longer would hide a real filing for good.
+- So these now publish Early unless figures are read: annual and half-year
+  reports, equity registration statements, rights issues, serious
+  accidents, contracts with a withheld value, dividends.
+
+**Raw Korean titles as headlines.** The 29 production stories headlined only
+with the raw title and trailing spaces (e.g. "[기재정정]단일판매ㆍ공급계약
+체결" + spaces, Nov 19–27) were all written before PR 135 merged
+(2026-11-27 22:18 UTC). Before it, the bridge used `title_translated or
+title_native` unstripped as the headline. The current path strips it, but a
+category without an English label could still fall back to the bare title.
+The bridge now refuses that: an unstructured headline needs an English
+category label, otherwise no story is built (fail closed).
+
+**2. Equity acquisitions** (타법인주식및출자증권취득결정): target, amount,
+% of equity and stake after are read. A target the filing calls 자회사 or
+종속회사 (subsidiary) or 계열회사 (affiliate) is Early: moving money inside
+the group is not news. A subsidiary's own filing copied to the parent is
+Early as before.
+
+**3. Business plans** (장래사업ㆍ경영계획): 예상투자금액 and its segment
+lines are read into the headline. Tiered like a facility investment, i.e. the
+category tier (High) once the amount is read. The plan prints no % of equity
+and none is computed: equity from another document would be a number the
+filing didn't state. No amount → Early.
+
+**4. Derivatives losses.**
+- The KOSDAQ form's 손실누계잔액(원) is read beside KOSPI's 손실발생금액.
+- A valuation loss on convertible, exchangeable or warrant bonds, or a filing
+  stating no cash outflow (현금 유출은 없…, 비현금), is non-cash and always
+  Early. Its headline says "non-cash derivatives loss".
+- High needs a visible cause that isn't non-cash and ≥5% of equity. If the
+  cause can't be seen in the excerpt, it's Early (fail closed).
+- The KOSDAQ 5% line is still unverified (see the previous entry).
+
+**5. Forecasts** (실적등에대한전망): the 단위 table is read into "2026
+guidance: ₩X revenue, ₩Y operating profit". Read only when the cell count
+matches the year count; otherwise nothing is read. Always Early: guidance is
+the company's own projection.
+
+**6. Same-day results pairs.** When a consolidated (연결재무제표) results
+filing has figures, its same-day standalone sibling is not published. While
+the consolidated one is still held for its document, the standalone waits
+too, so the standalone can't publish first.
+
+**7. Amendments** ([기재정정]) are Background by default. Early only when
+the amendment of a supply contract shows a changed or newly disclosed
+contract amount, or a newly revealed counterparty: "UniTest — contract
+amended to ₩9.0bn (from ₩26.9bn)". Date-only and withholding-deadline
+changes stay Background. Amendment forms that print cells in groups (Satrec)
+aren't read yet and stay Background.
+
+**8. Repair.** `scripts/repair_dart_document_stories.py --high-without-figures`
+selects stored DART stories that are High without a structured headline, or
+headlined with a bare title. It rebuilds each from its stored document and
+inserts a revision with reason `repair_dart_figures_invariant`. Dry run by
+default; it prints old → new. On 2026-12-16 it selects about 32 stories.

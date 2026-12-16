@@ -27,6 +27,7 @@ from src.data_access.daily_news.filing_signal_bridge import (
     DOCUMENT_PENDING,
     FALLBACK_WAIT_EXPIRED,
     HELD_AWAITING_DOCUMENT,
+    RESULTS_SIBLING_STANDALONE,
     RESULTS_SIBLING_WITHOUT_FIGURES,
     FilingDocumentContext,
     build_filing_signal_story,
@@ -39,7 +40,7 @@ from src.data_access.daily_news.filing_signal_tiers import (
     DERIVATIVES_LOSS_HIGH_PERCENT_OF_EQUITY,
     SUPPLY_CONTRACT_HIGH_FLOOR_WON,
     dart_title_requires_figures,
-    tier_without_figures,
+    tier_with_figures_invariant,
 )
 from src.data_access.dart import dart_rules
 from src.models.daily_news_models import NewsMaterialityTier
@@ -245,15 +246,17 @@ def test_after_the_hold_fallback_a_results_filing_is_still_not_high():
     assert projection.stories[0].materiality_tier is E
 
 
-def test_the_annual_report_is_not_caught_by_the_figures_rule():
+def test_the_annual_report_is_not_held_but_is_early_without_figures():
+    # Not held for figures by title. Its card is the document type, so
+    # since 2026-12-16 it is Early (tier_with_figures_invariant).
     assert not dart_title_requires_figures("사업보고서 (2025.12)")
     story = _story(TCK, "사업보고서 (2025.12)", None)
-    assert story.materiality_tier is H
-
-
-def test_an_amended_results_filing_stays_early():
-    story = _story(SAMSUNG, "[기재정정]" + RESULTS_TITLE, None)
     assert story.materiality_tier is E
+
+
+def test_an_amended_results_filing_is_background():
+    story = _story(SAMSUNG, "[기재정정]" + RESULTS_TITLE, None)
+    assert story.materiality_tier is NewsMaterialityTier.BACKGROUND
 
 
 # --- 2b. the forecast is its own category -----------------------------------
@@ -295,21 +298,20 @@ def _sibling_projection(second_excerpt: str | None, first_excerpt: str | None = 
 
 
 def test_of_two_same_day_results_only_the_one_with_figures_publishes():
+    # Consolidated with figures, standalone unreadable: the standalone
+    # is withheld (the consolidated-first rule covers it).
     first, second, projection = _sibling_projection("x 1. 실적내용 표 형식 미확인")
     assert [s.id for s in projection.stories] == [story_id_for(first)]
     assert projection.stories[0].materiality_tier is H
-    assert projection.withheld == {story_id_for(second): RESULTS_SIBLING_WITHOUT_FIGURES}
+    assert projection.withheld == {story_id_for(second): RESULTS_SIBLING_STANDALONE}
 
 
-def test_two_same_day_results_that_both_have_figures_both_publish():
-    _first, _second, projection = _sibling_projection(X.LG_INNOTEK_RESULTS.replace("연결실적내용", "실적내용"))
-    assert len(projection.stories) == 2
-    assert all(s.materiality_tier is H for s in projection.stories)
-
-
-def test_a_sibling_whose_document_is_unread_is_held_not_dropped():
-    _first, second, projection = _sibling_projection(None)
-    assert projection.withheld == {story_id_for(second): HELD_AWAITING_DOCUMENT}
+def test_a_standalone_with_figures_publishes_when_the_consolidated_has_none():
+    first, second, projection = _sibling_projection(
+        X.LG_INNOTEK_RESULTS.replace("연결실적내용", "실적내용"), first_excerpt="x 실적내용 ?",
+    )
+    assert [s.id for s in projection.stories] == [story_id_for(second)]
+    assert projection.withheld == {story_id_for(first): RESULTS_SIBLING_WITHOUT_FIGURES}
 
 
 def test_neither_with_figures_means_both_publish_at_early():
@@ -337,19 +339,79 @@ def test_sk_hynixs_real_derivatives_loss_is_read():
     assert str(facts.ratio_percent) == "3.3"
 
 
-def test_below_the_krx_line_it_is_early_with_an_english_headline():
+def test_sk_hynixs_loss_is_non_cash_and_early_whatever_its_size():
+    """The filing says so itself: "1. 파생상품거래 종류 교환사채", "회계적
+    으로 인식한 손실", "실질적인 현금 유출은 없습니다". An exchangeable
+    bond's option revalued: an accounting entry, not a trading loss."""
+    facts = D.parse_structured_fields(X.SK_HYNIX_DERIVATIVES_LOSS)
+    assert facts.non_cash and facts.cause_visible
     story = _story(SK_HYNIX, DERIVATIVES_TITLE, X.SK_HYNIX_DERIVATIVES_LOSS)
-    assert story.headline == "SK Hynix — ₩4.0tn derivatives trading loss (3.3% of equity)"
+    assert story.headline == "SK Hynix — ₩4.0tn non-cash derivatives loss (3.3% of equity)"
     assert story.materiality_tier is E
+    big = X.SK_HYNIX_DERIVATIVES_LOSS.replace("자기자본대비(%) 3.3", "자기자본대비(%) 12.4")
+    assert _story(SK_HYNIX, DERIVATIVES_TITLE, big).materiality_tier is E
+
+
+# SK Hynix's real form with its instrument and cause replaced by a
+# currency-forward trading loss: the one case no stored filing shows.
+TRADING_LOSS = (
+    X.SK_HYNIX_DERIVATIVES_LOSS
+    .replace("파생상품거래 종류 교환사채", "파생상품거래 종류 통화선도")
+    .split("3. 손실발생 주요원인")[0]
+    + "3. 손실발생 주요원인 - 환율 급등에 따른 통화선도 계약 정산 손실 4. 손실발생(확인)일자 2026-08-14"
+)
 
 
 @pytest.mark.parametrize("ratio, tier", [("5.0", H), ("12.4", H), ("4.99", E)])
-def test_at_or_above_five_percent_of_equity_it_is_high(ratio, tier):
-    # The real filing with its own 자기자본대비(%) changed: the one edit.
-    text = X.SK_HYNIX_DERIVATIVES_LOSS.replace("자기자본대비(%) 3.3", f"자기자본대비(%) {ratio}")
+def test_a_trading_loss_at_or_above_five_percent_of_equity_is_high(ratio, tier):
+    text = TRADING_LOSS.replace("자기자본대비(%) 3.3", f"자기자본대비(%) {ratio}")
+    facts = D.parse_structured_fields(text)
+    assert not facts.non_cash and facts.cause_visible
     story = _story(ADTECH, DERIVATIVES_TITLE, text)
     assert story.materiality_tier is tier, ratio
     assert story.headline.startswith("ADTechnology Co., Ltd. — ₩4.0tn derivatives trading loss")
+
+
+def test_a_loss_whose_cause_the_excerpt_does_not_reach_is_never_high():
+    text = TRADING_LOSS.replace("자기자본대비(%) 3.3", "자기자본대비(%) 12.4").split("3. 손실발생 주요원인")[0]
+    facts = D.parse_structured_fields(text)
+    assert not facts.cause_visible
+    assert _story(ADTECH, DERIVATIVES_TITLE, text).materiality_tier is E
+
+
+# The KOSDAQ form, as the batch 2 backtest printed its labels for
+# ADTechnology (5.56%) and Hana Materials (6.81%): 손실누계잔액(원)(기신고분
+# 제외) and 자기자본대비(%). Their full excerpts did not reach this
+# change; the rest of the table is SK Hynix's real KOSPI form.
+def _kosdaq(ratio: str, cause: str) -> str:
+    return (
+        "에이디테크놀로지/파생상품거래손실발생/파생상품거래손실발생 1. 파생상품거래 종류 통화선도 "
+        "2. 손실발생내역 손실누계잔액(원)(기신고분 제외) 4,212,000,000 자기자본(원) 75,755,395,683 "
+        f"자기자본대비(%) {ratio} 대규모법인여부 미해당 3. 손실발생 주요원인 {cause} "
+        "4. 손실발생(확인)일자 2026-11-18"
+    )
+
+
+def test_the_kosdaq_form_is_read():
+    facts = D.parse_structured_fields(_kosdaq("5.56", "- 환율 변동에 따른 통화선도 정산 손실"))
+    assert facts.template == D.DERIVATIVES_LOSS
+    assert facts.amount_won == 4_212_000_000
+    assert str(facts.ratio_percent) == "5.56"
+    story = _story(ADTECH, DERIVATIVES_TITLE, _kosdaq("5.56", "- 환율 변동에 따른 통화선도 정산 손실"))
+    assert story.headline == "ADTechnology Co., Ltd. — ₩4.2bn derivatives trading loss (5.56% of equity)"
+    assert story.materiality_tier is H
+
+
+@pytest.mark.parametrize("cause", [
+    "- 전환사채 관련 파생상품 평가손실",
+    "- 교환사채에 부여된 내재파생상품의 평가손실",
+    "- 회계상 손실로 현금 유출은 없습니다",
+    "- 비현금성 평가손실",
+])
+def test_a_kosdaq_valuation_loss_is_early_however_large(cause):
+    story = _story(ADTECH, DERIVATIVES_TITLE, _kosdaq("6.81", cause))
+    assert story.materiality_tier is E
+    assert "non-cash derivatives loss (6.81% of equity)" in story.headline
 
 
 def test_the_threshold_is_krxs_five_percent():
@@ -357,7 +419,7 @@ def test_the_threshold_is_krxs_five_percent():
 
 
 def test_a_derivatives_loss_without_its_share_of_equity_is_early():
-    text = X.SK_HYNIX_DERIVATIVES_LOSS.replace("자기자본대비(%) 3.3", "자기자본대비(%) -")
+    text = TRADING_LOSS.replace("자기자본대비(%) 3.3", "자기자본대비(%) -")
     story = _story(ADTECH, DERIVATIVES_TITLE, text)
     assert story.materiality_tier is E
     assert story.headline == "ADTechnology Co., Ltd. — ₩4.0tn derivatives trading loss"
@@ -377,10 +439,11 @@ def test_a_derivatives_loss_now_waits_for_its_document():
     assert document_hold_decision(filing, _rules(DERIVATIVES_TITLE), pending, now=NOW) == (True, HELD_AWAITING_DOCUMENT)
 
 
-def test_a_serious_accident_is_unchanged():
-    """The other risk_disclosure filings keep their tier and are not held."""
+def test_a_serious_accident_is_not_held_and_is_early_without_figures():
+    """Not held for its document, as before; no parser reads figures from
+    it, so under the 2026-12-16 invariant its card is Early."""
     story = _story(ADTECH, "중대재해발생", None)
-    assert story.materiality_tier is H
+    assert story.materiality_tier is E
     filing = _dart(ADTECH, "중대재해발생")
     pending = FilingDocumentContext(document_status=DOCUMENT_PENDING, awaiting_since="2026-12-15T23:00:00+00:00")
     assert document_hold_decision(filing, _rules("중대재해발생"), pending, now=NOW) == (False, None)
@@ -425,11 +488,11 @@ def test_the_floor_is_five_billion_won():
     assert SUPPLY_CONTRACT_HIGH_FLOOR_WON == 5_000_000_000
 
 
-def test_a_withheld_value_is_not_under_the_floor():
-    """Hanwha Aerospace's withheld value cannot be measured, so the
-    floor does not decide it: High as before."""
+def test_a_withheld_value_is_early_under_the_invariant():
+    """Hanwha Aerospace's withheld value is not under the floor (the floor
+    does not decide it), but its headline carries no figure: Early."""
     story = _story(HANWHA_AERO, CONTRACT_TITLE, X.HANWHA_AEROSPACE_INDRA_CONTRACT)
-    assert story.materiality_tier is H
+    assert story.materiality_tier is E
 
 
 def test_every_stored_contract_clears_the_floor():
@@ -446,9 +509,9 @@ def test_every_stored_contract_clears_the_floor():
 
 # --- the rule itself ------------------------------------------------------------
 
-def test_tier_without_figures_only_ever_lowers():
-    assert tier_without_figures(None, RESULTS_TITLE, None) is None
-    assert tier_without_figures(NewsMaterialityTier.BACKGROUND, RESULTS_TITLE, None) is NewsMaterialityTier.BACKGROUND
-    assert tier_without_figures(H, CONTRACT_TITLE, None) is H
-    assert tier_without_figures(H, RESULTS_TITLE, D.parse_structured_fields(X.KAI_RESULTS)) is H
-    assert tier_without_figures(H, RESULTS_TITLE, None) is E
+def test_the_figures_invariant_only_ever_lowers():
+    assert tier_with_figures_invariant(None, headline_has_figures=False) is None
+    assert tier_with_figures_invariant(NewsMaterialityTier.BACKGROUND, headline_has_figures=False) is NewsMaterialityTier.BACKGROUND
+    assert tier_with_figures_invariant(E, headline_has_figures=False) is E
+    assert tier_with_figures_invariant(H, headline_has_figures=True) is H
+    assert tier_with_figures_invariant(H, headline_has_figures=False) is E
