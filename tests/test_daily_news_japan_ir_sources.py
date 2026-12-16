@@ -315,7 +315,7 @@ HIGH, EARLY, BACKGROUND = (
     NewsMaterialityTier.HIGH_SIGNAL, NewsMaterialityTier.WATCHLIST, NewsMaterialityTier.BACKGROUND,
 )
 _LIVE_35 = (
-    ('softbank-group-ir-rss', 'Earnings Results Briefing for Q2 FY2026（Consolidated Financial Report）', HIGH, 'timely_disclosure:results'),
+    ('softbank-group-ir-rss', 'Earnings Results Briefing for Q2 FY2026（Consolidated Financial Report）', HIGH, 'formal_earnings_materials:earnings results'),
     ('softbank-group-ir-rss', 'Update on Acquisition of ABB Ltd’s Robotics Business', EARLY, 'timely_disclosure:acquisition_update'),
     ('softbank-group-ir-rss', '(Update of Disclosed Matters) Change to Completion Timing for the Acquisition of Shares of Consolidated Subsidiary LINE MAN CORPORATION PTE. LTD.', EARLY, 'timely_disclosure:acquisition_update'),
     ('softbank-group-ir-rss', 'Dividend Payout (Interim Dividend)', EARLY, 'timely_disclosure:dividend_payout'),
@@ -333,7 +333,7 @@ _LIVE_35 = (
     ('towa-ir-rss', 'Notice Regarding Change in Major Shareholder and Largest Shareholder', EARLY, 'timely_disclosure:major_shareholder_change'),
     ('towa-ir-rss', 'Financial Results for the Second Quarter of FY2026', HIGH, 'formal_earnings_materials:financial results'),
     ('towa-ir-rss', 'Notice Regarding Revisions to Earnings Forecast and Dividend Forecast for the Fiscal Year Ending March 31, 2027', HIGH, 'timely_disclosure:forecast_revision'),
-    ('towa-ir-rss', 'Business Results for the Second Quarter of FY2026', BACKGROUND, 'off_taxonomy_no_anchor'),
+    ('towa-ir-rss', 'Business Results for the Second Quarter of FY2026', HIGH, 'formal_earnings_materials:business results'),
     ('towa-ir-rss', 'Notice Regarding Completion of Payment for Issuance of New Shares as Restricted Stock Compensation', BACKGROUND, 'off_taxonomy_no_anchor'),
     ('nabtesco-ir-rss', 'Notice Regarding the Completion of the Cancellation of Treasury Shares', BACKGROUND, 'timely_disclosure_routine:own_share_status_report'),
     ('nabtesco-ir-rss', 'Notice regarding the Resignation of an Audit & Supervisory Board Member', BACKGROUND, 'off_taxonomy_no_anchor'),
@@ -371,7 +371,7 @@ def test_the_35_live_items_get_their_reviewed_tiers():
 
 def test_live_35_tier_counts():
     counts = {t: sum(1 for *_, tier, _ in _LIVE_35 if tier == t) for t in (HIGH, EARLY, BACKGROUND)}
-    assert counts == {HIGH: 11, EARLY: 10, BACKGROUND: 14}
+    assert counts == {HIGH: 12, EARLY: 10, BACKGROUND: 13}
     assert not any(reason == "issuer_not_named" for *_, reason in _LIVE_35)
 
 
