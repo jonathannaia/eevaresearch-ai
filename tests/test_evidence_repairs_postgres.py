@@ -58,10 +58,11 @@ def quote_dsn(pg_isolated_dsn, monkeypatch):  # noqa: F811
                     id, headline, publisher, source_url, published_at, retrieved_at, excerpt,
                     matched_companies_json, matched_themes_json, source_feed_id,
                     materiality_tier, materiality_reasons
-                ) VALUES (%s, 'h', 'p', 'https://example.com', '2026-12-15', '2026-12-15', %s,
+                ) VALUES (%s, 'h', 'p', %s, '2026-12-15', '2026-12-15', %s,
                           '[]', '[]', %s, 'Early', '[]')
                 """,
-                (story_id, excerpt, feed),
+                # source_url is unique (idx_editorial_stories_url).
+                (story_id, f"https://example.com/{story_id}", excerpt, feed),
             )
         conn.commit()
     _settings(monkeypatch, quotes, pg_isolated_dsn)

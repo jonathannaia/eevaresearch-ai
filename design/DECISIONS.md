@@ -6402,10 +6402,14 @@ It never rewrites text, and it recognises the note only by the exact shape
   "comparison"). The suite cannot fetch EDINET documents, so no figure is
   verified against its filing. Where the inputs are written beside a figure,
   the arithmetic is tested against them.
-- Rejected: rewording the conclusions. Shin-Etsu's "largest buyback relative
-  to its segment's forward capex plan" disagrees with the thesis's own Kioxia
-  figures. It is marked unverified and left for a curator, not silently
-  changed.
+- Shin-Etsu's company note loses "largest buyback relative to its own
+  segment's forward capex plan of the four" (decided by the owner on review).
+  The thesis's own figures contradict it: Kioxia ¥800bn against a ¥450bn plan
+  is 1.78x, Shin-Etsu ¥250bn against ¥176bn is 1.42x. A claim the thesis's
+  own evidence refutes is removed, not marked unverified.
+- Every company in this thesis is Japanese, so every figure is in yen. A test
+  keeps "₩" out of its text. The repair's dry run counts any "₩" in the
+  published thesis and corrects it to "¥". None was found.
 
 **Headlines: two kinds, each checked.**
 - CLAUDE.md and EVIDENCE_RULES R2 now say a headline is either (a)
@@ -6416,9 +6420,10 @@ It never rewrites text, and it recognises the note only by the exact shape
   won, percentage, share count, year) of a value parsed from that filing. A
   sign is allowed only on a growth rate. On failure the bridge uses the
   document-type headline, which the figures invariant then caps below High.
-- Decided: the dividend "up from ₩X" clause is dropped from headlines. ₩X is
-  the issuer's previous filing, so a strict "this filing's fields" rule
-  refuses it.
+- Decided (confirmed by the owner on review): the dividend "up from ₩X"
+  clause stays out of headlines. ₩X is the issuer's previous filing, so a
+  strict "this filing's fields" rule refuses it. It may come back later on
+  the card, with a link to that filing, never in the headline.
   - The comparison still sets the tier.
   - Rejected: letting the checker accept the prior filing's parsed value
     when it is passed explicitly. That would make the rule "this filing, or

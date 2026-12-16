@@ -7,10 +7,18 @@ written by hand from Japanese EDINET filings (scripts/create_theme.py).
 Six of its evidence items put an English rendering of the Japanese text
 in quotation marks, so it read as the filing's own words; it is Eeva's
 rendering. Seven figures (percent of a buyback cap used, return as a
-share of free cash flow, the capex increase) and two comparisons were
-computed by Eeva from the filings, and nothing said so. The page also
-headed each item "Observed:", which the UI now replaces with
-"Analyst note · Eeva's reading of the filing, not a quotation".
+share of free cash flow, the capex increase) and one comparison were
+computed by Eeva from the filings, and nothing said so. One more
+comparison, Shin-Etsu's "largest buyback relative to its own segment's
+forward capex plan of the four", is contradicted by the thesis's own
+figures (Kioxia ¥800bn against a ¥450bn plan, 1.78x; Shin-Etsu ¥250bn
+against ¥176bn, 1.42x), so it is removed. The page also headed each
+item "Observed:", which the UI now replaces with "Analyst note · Eeva's
+reading of the filing, not a quotation".
+
+CURRENCY. Every company in this thesis is Japanese, so every figure is
+in yen. The dry run counts any "₩" in the thesis's rows and the plan
+corrects it to "¥" (JAPAN_THEME_TITLES). None was found on 2026-12-16.
 
 HOW. REWRITES below is the whole change: for each (table, column,
 old text, new text) the script replaces that exact old text, wherever
@@ -130,9 +138,11 @@ REWRITES: tuple[tuple[str, str, str, str], ...] = (
         f"smallest buyback-to-capex ratio of the four ({UNVERIFIED_COMPARISON}).",
     ),
     (
+        # Removed, not marked: contradicted by the thesis's own figures.
         "theme_company_map_entries", "note",
-        "largest buyback relative to its own segment's forward capex plan of the four.",
-        f"largest buyback relative to its own segment's forward capex plan of the four ({UNVERIFIED_COMPARISON}).",
+        "Semiconductor materials (silicon wafers, photoresist); largest buyback relative to its own segment's "
+        "forward capex plan of the four.",
+        "Semiconductor materials (silicon wafers, photoresist).",
     ),
     (
         "theme_company_map_entries", "note",
@@ -152,6 +162,12 @@ REWRITES: tuple[tuple[str, str, str, str], ...] = (
 )
 
 _ID_COLUMN = {"research_themes": "id", "theme_evidence_items": "id", "theme_company_map_entries": "id"}
+
+#: Theses whose companies are all Japanese: every figure is in yen.
+JAPAN_THEME_TITLES = frozenset({
+    "Japan semiconductor supply chain: buybacks alongside AI-driven capacity investment",
+})
+WON, YEN = "₩", "¥"
 
 
 @dataclass(frozen=True)
@@ -176,8 +192,12 @@ def rewrite(table: str, column: str, text: str) -> str:
     return text
 
 
-def plan(rows_by_field: dict[tuple[str, str], list[dict]]) -> list[Change]:
-    """One Change per row whose text a rewrite changes. Pure."""
+def plan(
+    rows_by_field: dict[tuple[str, str], list[dict]],
+    yen_theme_ids: frozenset[str] = frozenset(),
+) -> list[Change]:
+    """One Change per row whose text a rewrite changes, or that holds a
+    "₩" in a thesis whose figures are all yen. Pure."""
     changes: list[Change] = []
     for (table, column), rows in rows_by_field.items():
         for row in rows:
@@ -185,6 +205,8 @@ def plan(rows_by_field: dict[tuple[str, str], list[dict]]) -> list[Change]:
             if not old:
                 continue
             new = rewrite(table, column, old)
+            if row.get("theme_id") in yen_theme_ids:
+                new = new.replace(WON, YEN)
             if new != old:
                 changes.append(Change(table, column, row["id"], old, new))
     return changes
@@ -199,22 +221,45 @@ def unmatched_rewrites(changes: list[Change]) -> list[str]:
     ]
 
 
+#: Every text column of research_themes a reader sees. Only REWRITES'
+#: columns are rewritten; all of them are checked for "₩".
+_THEME_TEXT_COLUMNS = (
+    "title", "key_question", "hypothesis", "working_thesis", "why_it_matters",
+    "what_could_change_the_view", "what_to_watch_next", "what_eeva_tested",
+)
+
+
 def _select(conn) -> dict[tuple[str, str], list[dict]]:
     published = "SELECT id FROM research_themes WHERE visibility = 'published'"
-    return {
-        ("research_themes", "what_to_watch_next"): conn.execute(
-            f"SELECT id, what_to_watch_next FROM research_themes WHERE id IN ({published}) ORDER BY id"
-        ).fetchall(),
-        ("theme_evidence_items", "fact"): conn.execute(
-            f"SELECT id, fact FROM theme_evidence_items WHERE theme_id IN ({published}) ORDER BY id"
-        ).fetchall(),
-        ("theme_evidence_items", "relevance"): conn.execute(
-            f"SELECT id, relevance FROM theme_evidence_items WHERE theme_id IN ({published}) ORDER BY id"
-        ).fetchall(),
-        ("theme_company_map_entries", "note"): conn.execute(
-            f"SELECT id, note FROM theme_company_map_entries WHERE theme_id IN ({published}) ORDER BY id"
-        ).fetchall(),
+    selected = {
+        ("research_themes", column): conn.execute(
+            f"SELECT id, id AS theme_id, {column} FROM research_themes WHERE id IN ({published}) ORDER BY id"
+        ).fetchall()
+        for column in _THEME_TEXT_COLUMNS
     }
+    for table, column in (
+        ("theme_evidence_items", "fact"), ("theme_evidence_items", "relevance"),
+        ("theme_company_map_entries", "note"),
+    ):
+        selected[(table, column)] = conn.execute(
+            f"SELECT id, theme_id, {column} FROM {table} WHERE theme_id IN ({published}) ORDER BY id"
+        ).fetchall()
+    return selected
+
+
+def _yen_theme_ids(conn) -> frozenset[str]:
+    return frozenset(row["id"] for row in conn.execute(
+        "SELECT id FROM research_themes WHERE title = ANY(%s)", (sorted(JAPAN_THEME_TITLES),),
+    ).fetchall())
+
+
+def won_in(rows_by_field: dict[tuple[str, str], list[dict]], theme_ids: frozenset[str]) -> int:
+    """How many rows of these theses hold a "₩". Pure."""
+    return sum(
+        WON in (row[column] or "")
+        for (_table, column), rows in rows_by_field.items() for row in rows
+        if row.get("theme_id") in theme_ids
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -230,7 +275,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     with connect(dsn) as conn:
-        changes = plan(_select(conn))
+        selected = _select(conn)
+        yen_themes = _yen_theme_ids(conn)
+        print(f"currency check: Japan theses {len(yen_themes)}, rows holding '{WON}': {won_in(selected, yen_themes)}"
+              f" (each is corrected to '{YEN}' below)")
+        changes = plan(selected, yen_themes)
         print(f"rows to change: {len(changes)}")
         for change in changes:
             print(f"FIX   {change.table}.{change.column}  {change.row_id}")

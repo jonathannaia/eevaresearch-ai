@@ -310,16 +310,18 @@ Severity:
   labelled "Analyst note · Eeva's reading of the filing, not a quotation" on
   the thesis page and the workspace. The six English renderings lose their
   quotation marks and say "in Eeva's English rendering (not a quotation)";
-  the seven computed figures and two comparisons say "Eeva's calculation,
-  unverified" / "Eeva's comparison, unverified". The arithmetic whose inputs
-  are written beside it is checked in `tests/test_theme_evidence_wording.py`;
-  the inputs themselves were read by hand and stay unverified. Production is
-  repaired by `scripts/repair_theme_evidence_wording.py`. Left open: the
-  workspace still accepts free text with no quote check; three buyback-pace
-  percentages do not show their inputs (R7); and Shin-Etsu's "largest buyback
-  relative to its segment's forward capex plan" is contradicted by the
-  thesis's own Kioxia figures (¥800bn against a ¥450bn plan), pending a
-  curator.
+  the seven computed figures and one comparison say "Eeva's calculation,
+  unverified" / "Eeva's comparison, unverified". Shin-Etsu's "largest buyback
+  relative to its segment's forward capex plan" is removed: the thesis's own
+  figures contradict it (Kioxia ¥800bn against a ¥450bn plan, 1.78x; Shin-Etsu
+  ¥250bn against ¥176bn, 1.42x). The arithmetic whose inputs are written
+  beside it is checked in `tests/test_theme_evidence_wording.py`, as is the
+  absence of "₩" anywhere in this all-Japanese thesis; the inputs themselves
+  were read by hand and stay unverified. Production is repaired by
+  `scripts/repair_theme_evidence_wording.py`, whose dry run also counts any
+  "₩" in the thesis (none on 2026-12-16) and corrects it to "¥". Left open:
+  the workspace still accepts free text with no quote check, and three
+  buyback-pace percentages do not show their inputs (R7).
 
 ### High
 

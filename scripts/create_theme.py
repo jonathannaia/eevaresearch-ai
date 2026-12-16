@@ -395,8 +395,11 @@ def _build_company_map_specs() -> list[dict]:
         {
             "company_name": "Shin-Etsu Chemical", "role": CompanyRole.ENABLER,
             "note": (
-                "Semiconductor materials (silicon wafers, photoresist); largest buyback relative to its own "
-                "segment's forward capex plan of the four (Eeva's comparison, unverified)."
+                # "largest buyback relative to its own segment's forward
+                # capex plan of the four" was removed (2026-12-16): the
+                # thesis's own figures contradict it (Kioxia ¥800bn / ¥450bn
+                # plan = 1.78x against Shin-Etsu ¥250bn / ¥176bn = 1.42x).
+                "Semiconductor materials (silicon wafers, photoresist)."
             ),
         },
         {

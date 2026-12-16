@@ -116,15 +116,37 @@ def test_murata_has_the_smallest_buyback_to_capex_ratio_on_the_written_figures()
     assert min(ratios, key=ratios.get) == "S100Z0S9"
 
 
-def test_the_shin_etsu_comparison_stays_marked_unverified():
-    """Shin-Etsu's note says its buyback is the largest relative to its
-    segment's forward capex plan (¥250bn / ¥176bn = 1.42). On the
-    thesis's own figures Kioxia's single-business plan is higher
-    (¥800bn / ¥450bn = 1.78), so the claim holds only if Kioxia's whole
-    plan is not counted as a segment plan. It is not verified here, and
-    must keep saying so until a curator resolves it."""
+def test_the_shin_etsu_superlative_is_removed():
+    """"Largest buyback relative to its own segment's forward capex plan
+    of the four" was contradicted by the thesis's own figures: Kioxia
+    ¥800bn against a ¥450bn plan (1.78x) beats Shin-Etsu ¥250bn against
+    ¥176bn (1.42x). Removed rather than marked (2026-12-16)."""
+    caps = {"Shin-Etsu": 250.0, "Kioxia": 800.0}
+    plans = {
+        "Shin-Etsu": _bn(_fact("#S100YE9I-p27"), "Electronic Materials sub-plan"),
+        "Kioxia": _bn(_fact("#S100YJ18-p44"), "capex plan ~"),
+    }
+    assert caps["Kioxia"] / plans["Kioxia"] > caps["Shin-Etsu"] / plans["Shin-Etsu"]
     (note,) = [spec["note"] for spec in _company_notes() if spec["company_name"] == "Shin-Etsu Chemical"]
-    assert note.endswith(f"({wording.UNVERIFIED_COMPARISON}).")
+    assert note == "Semiconductor materials (silicon wafers, photoresist)."
+
+
+def test_every_figure_in_this_japanese_thesis_is_in_yen():
+    with_won = [where for where, text in _all_prose() if wording.WON in text]
+    assert with_won == []
+    assert create_theme._THEME_TITLE in wording.JAPAN_THEME_TITLES
+
+
+def test_the_repair_corrects_won_to_yen_only_in_a_japanese_thesis():
+    rows = {
+        ("theme_company_map_entries", "note"): [
+            {"id": "jp", "theme_id": "japan", "note": "Buyback ₩150.0bn."},
+            {"id": "kr", "theme_id": "korea", "note": "Buyback ₩150.0bn."},
+        ],
+    }
+    (change,) = wording.plan(rows, frozenset({"japan"}))
+    assert (change.row_id, change.new_text) == ("jp", "Buyback ¥150.0bn.")
+    assert wording.won_in(rows, frozenset({"japan"})) == 1
 
 
 # --- the repair turns the published text into the authored text ----------
