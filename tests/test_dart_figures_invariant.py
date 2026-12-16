@@ -413,3 +413,29 @@ def test_an_amendment_of_anything_but_a_contract_is_background():
 def test_categories_cover_every_new_template():
     for category in ("equity_or_jv_investment", "guidance", "results_forecast", "supply_or_sales_contract"):
         assert category in FILING_CATEGORY_TIERS
+
+
+# ============================================================
+# Real forms from the Korea batch 2 --all-tracked backtest (2026-12-15)
+# ============================================================
+
+def test_iscs_real_forecast_form_is_read():
+    # Year columns print as "2026 사업연도", with "-" for 2027 and 2028.
+    story = _story(ISC, FORECAST, X.ISC_FORECAST)
+    assert story.headline.endswith("— 2026 guidance: ₩305.0bn revenue, ₩100.0bn operating profit")
+    assert story.materiality_tier is E
+
+
+def test_fadus_real_forecast_form_is_read():
+    story = _story(FADU, FORECAST, X.FADU_FORECAST)
+    assert story.headline == "FADU INC. — 2026 guidance: ₩420.0bn revenue, ₩85.0bn operating profit"
+    assert story.materiality_tier is E
+
+
+def test_a_grouped_cell_correction_never_publishes_a_field_label_as_counterparty():
+    # Gaonchips' real notice groups its cells by column, so the text after
+    # "계약상대방 -" is the next label ("최근 매출액(원)"), not a name.
+    assert V.parse_contract_amendment(X.GAONCHIPS_COUNTERPARTY_GROUPED) is None
+    story = _story(GAONCHIPS, AMENDED_CONTRACT, X.GAONCHIPS_COUNTERPARTY_GROUPED)
+    assert "매출액" not in story.headline
+    assert story.materiality_tier is B

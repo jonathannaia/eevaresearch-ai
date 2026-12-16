@@ -311,6 +311,10 @@ _FORECAST_ROW_LABELS: tuple[str, ...] = (
     "지배기업",                 # 지배기업…
 )
 _CELL_RE = re.compile("^(?:" + _NUMBER + "|-)$")
+#: A forecast's year columns. The real ISC and FADU forms (2026-10-27,
+#: 2026-11-25) print "2026 사업연도", not "2026년"; both are accepted.
+#: Dates such as "2026-01-01" in the 대상기간 row never match.
+_FORECAST_YEAR_RE = re.compile("(20\\d\\d)\\s*(?:년|사업연도)")   # 2026년 / 2026 사업연도
 
 
 def _row_cells(text: str, label: str) -> list[str] | None:
@@ -349,7 +353,7 @@ def parse_results_forecast(excerpt: str | None) -> StructuredFilingFacts | None:
     revenue_at = body.find(_REVENUE_ROW)
     if revenue_at < 0:
         return None
-    years = list(dict.fromkeys(_YEAR_RE.findall(body[:revenue_at])))
+    years = list(dict.fromkeys(_FORECAST_YEAR_RE.findall(body[:revenue_at])))
     if not years:
         return None
     multiplier = _UNIT_MULTIPLIERS[unit.group(1)]
@@ -412,6 +416,22 @@ _RATIO_LABEL_PREFIX = "매출액대비"  # 매출액대비
 _AMENDED_COUNTERPARTY_RE = re.compile(
     "(?:계약상대방|계약상대)\\s+-\\s+(.+?)(?=\\s\\d{1,2}\\.\\s|\\s-\\s|$)"
 )  # 계약상대(방) - <name>
+#: Words that only ever appear as a field label in DART's contract form,
+#: never in a company name. Gaonchips' real correction notice
+#: (2026-12-10) prints its 정정사항 cells grouped by column — every label,
+#: then every before-value, then every after-value — so the text after
+#: "계약상대방 -" is the next LABEL ("최근 매출액(원)"), not a name. Such a
+#: field is not read: the notice stays Background rather than publish a
+#: label as a counterparty.
+_FIELD_LABEL_MARKERS: tuple[str, ...] = (
+    "(원)", "(%)", "매출액", "주요사업", "회사와의", "관계", "판매ㆍ공급지역", "판매·공급지역",
+)
+
+
+def _looks_like_field_label(value: str) -> bool:
+    return any(marker in value for marker in _FIELD_LABEL_MARKERS)
+
+
 _WON_TOKEN_RE = re.compile("^(" + _NUMBER + ")원?$")   # 1,234원
 
 
@@ -464,7 +484,12 @@ def parse_contract_amendment(excerpt: str | None) -> StructuredFilingFacts | Non
     revealed = _AMENDED_COUNTERPARTY_RE.search(region)
     if revealed is not None:
         name = revealed.group(1).strip()
-        if name not in ("-", "") and not counterparty_is_withheld(name) and not counterparty_is_prose(name):
+        if (
+            name not in ("-", "")
+            and not counterparty_is_withheld(name)
+            and not counterparty_is_prose(name)
+            and not _looks_like_field_label(name)
+        ):
             counterparty = name
     if now is None and counterparty is None:
         return None
