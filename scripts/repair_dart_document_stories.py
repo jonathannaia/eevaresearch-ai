@@ -37,6 +37,22 @@ excerpt columns are added by schema V33, and the script refuses to run
     python -m scripts.repair_dart_document_stories --retrieved-at-prefix 2026-12-15T08:52
     python -m scripts.repair_dart_document_stories --retrieved-at-prefix 2026-12-15T08:52 --apply
 
+HIGH WITHOUT FIGURES (2026-12-16). --high-without-figures selects every
+stored DART story that breaks the bridge's invariant — High with a
+headline that carries no figure from the filing (filing_signal_tiers.
+tier_with_figures_invariant) — and every story whose headline is a bare
+Korean title, trailing spaces and all, as the bridge wrote them before
+PR 135 (2026-11-24 and 11-27). Each is rebuilt from its own stored
+document exactly as above: a real headline where the document has
+figures (Samsung's and SK Hynix's 2026 Q2 results keep High), Early or
+Background where it has none. A parent's copy of a subsidiary's filing
+is rebuilt too in this mode: the rebuild only re-tiers and re-heads it,
+which needs no batch decision. Revisions are recorded with reason
+"repair_dart_figures_invariant".
+
+    python -m scripts.repair_dart_document_stories --high-without-figures
+    python -m scripts.repair_dart_document_stories --high-without-figures --apply
+
 Dry run unless --apply (--dry-run says so explicitly). A selector is
 required: --story-id (repeatable) and/or --retrieved-at-prefix. --apply
 commits explicitly, then re-reads every changed row on a fresh
@@ -65,6 +81,10 @@ from src.models.daily_news_models import EditorialStory
 DART_SOURCE = "OpenDART / DART"
 STORY_ID_PREFIX = f"{filing_signal_bridge.STORY_ID_PREFIX}:{DART_SOURCE}:"
 REPAIR_REASON = "repair_dart_document_stories"
+FIGURES_REPAIR_REASON = "repair_dart_figures_invariant"
+_HIGH = "High Signal"
+_STRUCTURED_PROVENANCE = "filing_headline:structured_fields"
+_LABEL_SEPARATOR = " \u2014 "   # the " — " every bridge headline carries
 REPAIR_SOURCE = "dart_document_repair"
 
 
@@ -90,7 +110,22 @@ def parse_story_id(story_id: str) -> tuple[str, str] | None:
     return (parts[0], parts[1]) if len(parts) == 2 and all(parts) else None
 
 
-def plan(rows: list[dict], filings: dict, candidates: dict, dividend_history: dict, *, now: str) -> list:
+def breaks_figures_invariant(row: dict) -> bool:
+    """A stored DART story the --high-without-figures mode selects: High
+    without a structured (figure-bearing) headline, or headlined with a
+    bare title. Pure."""
+    if parse_story_id(row["id"]) is None:
+        return False
+    headline = row.get("headline") or ""
+    bare_title = _LABEL_SEPARATOR not in headline or headline != headline.strip()
+    high_generic = row.get("materiality_tier") == _HIGH and _STRUCTURED_PROVENANCE not in (row.get("materiality_reasons") or "")
+    return bare_title or high_generic
+
+
+def plan(
+    rows: list[dict], filings: dict, candidates: dict, dividend_history: dict, *, now: str,
+    include_subsidiary_copies: bool = False,
+) -> list:
     """One Repair or Skip per story row. Pure: everything it reads is
     passed in, and nothing is written."""
     planned: list = []
@@ -104,7 +139,7 @@ def plan(rows: list[dict], filings: dict, candidates: dict, dividend_history: di
         if filing is None or candidate is None:
             planned.append(Skip(story_id, "filing or candidate not in the store"))
             continue
-        if filing_signal_bridge.is_dart_subsidiary_filing(filing.report_nm):
+        if not include_subsidiary_copies and filing_signal_bridge.is_dart_subsidiary_filing(filing.report_nm):
             # Whether it duplicates the subsidiary's own filing is a
             # batch decision (subsidiary_copy_decisions), not this one's.
             planned.append(Skip(story_id, "a parent's subsidiary copy; not repaired here"))
@@ -141,21 +176,24 @@ def plan(rows: list[dict], filings: dict, candidates: dict, dividend_history: di
     return planned
 
 
-def _select_rows(conn, story_ids: list[str], retrieved_at_prefix: str | None) -> list[dict]:
-    clauses, params = ["id LIKE %s"], [STORY_ID_PREFIX.replace("%", r"\%") + "%"]
-    selectors = []
-    if story_ids:
-        selectors.append("id = ANY(%s)")
-        params.append(story_ids)
-    if retrieved_at_prefix:
-        selectors.append("retrieved_at LIKE %s")
-        params.append(retrieved_at_prefix.replace("%", r"\%") + "%")
-    clauses.append("(" + " OR ".join(selectors) + ")")
-    return conn.execute(
+def select(rows: list[dict], story_ids: list[str], retrieved_at_prefix: str | None, high_without_figures: bool) -> list[dict]:
+    """The rows any selector names. Pure."""
+    wanted = set(story_ids)
+    return [
+        row for row in rows
+        if row["id"] in wanted
+        or (retrieved_at_prefix and str(row.get("retrieved_at") or "").startswith(retrieved_at_prefix))
+        or (high_without_figures and breaks_figures_invariant(row))
+    ]
+
+
+def _select_rows(conn, story_ids: list[str], retrieved_at_prefix: str | None, high_without_figures: bool) -> list[dict]:
+    rows = conn.execute(
         "SELECT id, headline, excerpt, materiality_tier, materiality_reasons, retrieved_at "
-        f"FROM editorial_stories WHERE {' AND '.join(clauses)} ORDER BY id",
-        params,
+        "FROM editorial_stories WHERE id LIKE %s ORDER BY id",
+        [STORY_ID_PREFIX.replace("%", r"\%") + "%"],
     ).fetchall()
+    return select(rows, story_ids, retrieved_at_prefix, high_without_figures)
 
 
 def _print_plan(planned: list) -> None:
@@ -176,12 +214,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--story-id", action="append", default=[], help="a DART story id; repeatable")
     parser.add_argument("--retrieved-at-prefix", help="select stories whose retrieved_at starts with this")
+    parser.add_argument(
+        "--high-without-figures", action="store_true",
+        help="select every DART story that is High without a figure in its headline, or headlined with a bare title",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="print the plan, write nothing (the default)")
     mode.add_argument("--apply", action="store_true", help="write the repairs")
     args = parser.parse_args(argv)
-    if not args.story_id and not args.retrieved_at_prefix:
-        parser.error("give --story-id and/or --retrieved-at-prefix: this script never repairs every story")
+    if not args.story_id and not args.retrieved_at_prefix and not args.high_without_figures:
+        parser.error(
+            "give --story-id, --retrieved-at-prefix and/or --high-without-figures: "
+            "this script never repairs every story"
+        )
+    reason = FIGURES_REPAIR_REASON if args.high_without_figures else REPAIR_REASON
 
     dsn = get_settings().state_db_url
     if not dsn or not str(dsn).strip():
@@ -206,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
 
-        rows = _select_rows(conn, args.story_id, args.retrieved_at_prefix)
+        rows = _select_rows(conn, args.story_id, args.retrieved_at_prefix, args.high_without_figures)
         filings = {
             (f.corp_code, f.rcept_no): f for f in postgres_filing_events.load_filing_events(conn, DART_SOURCE)
         }
@@ -219,7 +265,10 @@ def main(argv: list[str] | None = None) -> int:
             entry for key, c in candidates.items() if key in filings
             for entry in [filing_signal_bridge.dividend_entry_for(filings[key], c)] if entry is not None
         ])
-        planned = plan(rows, filings, candidates, dividend_history, now=now)
+        planned = plan(
+            rows, filings, candidates, dividend_history, now=now,
+            include_subsidiary_copies=args.high_without_figures,
+        )
         repairs = [p for p in planned if isinstance(p, Repair)]
 
         print(f"selected: {len(rows)}   to repair: {len(repairs)}   skipped: {len(planned) - len(repairs)}")
@@ -243,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
                     item.story_id, now, row["materiality_tier"], item.after.materiality_tier.value,
                     # Companies are not changed by this repair; written
                     # as-is so the row is complete.
-                    companies, companies, REPAIR_REASON, REPAIR_SOURCE,
+                    companies, companies, reason, REPAIR_SOURCE,
                     row["materiality_reasons"], row["headline"], row["excerpt"],
                 ),
             )
@@ -268,9 +317,9 @@ def main(argv: list[str] | None = None) -> int:
         for r in read:
             print(f"  [{r['materiality_tier']}] {r['headline']}  {r['id']}")
         revisions = verify.execute(
-            "SELECT count(*) n FROM editorial_story_revisions WHERE reason = %s", (REPAIR_REASON,)
+            "SELECT count(*) n FROM editorial_story_revisions WHERE reason = %s", (reason,)
         ).fetchone()["n"]
-        print(f"\n  rows read back: {len(read)}   revision rows with reason '{REPAIR_REASON}': {revisions}")
+        print(f"\n  rows read back: {len(read)}   revision rows with reason '{reason}': {revisions}")
     return 0
 
 

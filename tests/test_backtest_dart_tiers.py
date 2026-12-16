@@ -217,14 +217,15 @@ def test_tiers_per_filing():
     _client, outcomes, _notes = _run()
     got = {r: o.tier for r, o in _by_rcept(outcomes).items()}
     H, E = NewsMaterialityTier.HIGH_SIGNAL, NewsMaterialityTier.WATCHLIST
+    B = NewsMaterialityTier.BACKGROUND
     assert got == {
         "20261103000001": H,     # supply contract
         "20261104000002": None,  # routine insider report
         "20261114000003": E,     # quarterly report: Early since the 2026-12 DART tiering
-        "20261120000004": E,     # amendment, title shows no change of terms
+        "20261120000004": B,     # amendment changing only a date: Background (2026-12-16)
         "20261125000005": None,  # ownership change: excluded category
         "20260801000006": E,     # first dividend: nothing to compare to
-        "20261015000007": H,     # supply contract, figures withheld
+        "20261015000007": E,     # supply contract, figures withheld: no figure in the headline
         "20261101000008": H,     # 150 -> 400 won: at least double
     }
 
@@ -252,12 +253,11 @@ def test_document_cap_leaves_the_rest_tiered_without_a_document():
     assert sum(1 for c in fake.calls if c[0] == "document") == 2
     assert notes["documents"]["over cap"] == len(DOCUMENTS) - 2
     by = _by_rcept(outcomes)
-    # Without a document there is no field table, so a dividend falls
-    # back to the category table ("financing" -> High), as live does
-    # before the document arrives. Both dividends show it, including the
-    # first, which with its document is Early. A cap can RAISE a tier.
-    assert by["20260801000006"].tier == NewsMaterialityTier.HIGH_SIGNAL
-    assert by["20261101000008"].tier == NewsMaterialityTier.HIGH_SIGNAL
+    # Without a document there is no field table and no figure, so no
+    # card is High (the figures invariant, 2026-12-16): the material
+    # 150 -> 400 dividend is Early until its document is read.
+    assert by["20260801000006"].tier == NewsMaterialityTier.WATCHLIST
+    assert by["20261101000008"].tier == NewsMaterialityTier.WATCHLIST
     assert by["20260801000006"].document == "over cap"
 
 
@@ -265,7 +265,7 @@ def test_report_warns_when_documents_are_missing():
     client, outcomes, notes = _run(max_documents=2)
     report = bt.format_report(outcomes, notes, _companies(PSK, TES), client.requests)
     assert "over cap 4" in report
-    assert "a dividend among them shows High, not Early" in report
+    assert "never High, since no figure has been read" in report
     client, outcomes, notes = _run()
     assert "note:" not in bt.format_report(outcomes, notes, _companies(PSK, TES), client.requests)
 
@@ -326,12 +326,12 @@ def test_report_sections():
     lines = report.splitlines()
     tiers = lines[lines.index("Per tier") + 1: lines.index("Per tier") + 5]
     assert [line.split() for line in tiers] == [
-        ["High", "3"], ["Early", "3"], ["Background", "0"], ["not", "published", "2"],
+        ["High", "2"], ["Early", "3"], ["Background", "1"], ["not", "published", "2"],
     ]
     assert f"     1  {PSK}  PSK INC." in lines
-    assert f"     2  {TES}  TES Co., Ltd." in lines
-    assert "     3  supply_or_sales_contract" not in lines
-    assert "     2  supply_or_sales_contract" in lines
+    assert f"     1  {TES}  TES Co., Ltd." in lines
+    assert "     2  supply_or_sales_contract" not in lines
+    assert "     1  supply_or_sales_contract" in lines
     assert "     1  earnings" not in lines  # the quarterly report is Early now
     assert "     1  financing" in lines
 
@@ -339,15 +339,16 @@ def test_report_sections():
 def test_high_lines_carry_the_contract_amount_and_revenue_share():
     client, outcomes, notes = _run()
     report = bt.format_report(outcomes, notes, _companies(PSK, TES), client.requests)
-    high = report.split("High filings (3)\n", 1)[1].split("\n\n", 1)[0].splitlines()
-    assert len(high) == 3
+    high = report.split("High filings (2)\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    assert len(high) == 2
     # Each line carries the receipt number, so a filing can be looked up.
-    assert high[0].startswith("  2026-10-15  20261015000007  TES Co., Ltd.  [supply_or_sales_contract]")
-    assert high[0].endswith("| amount withheld, % of revenue withheld")
-    assert high[1].startswith("  2026-11-01  20261101000008  TES Co., Ltd.  [financing]")
-    assert "|" not in high[1]
-    assert high[2].startswith("  2026-11-03  20261103000001  PSK INC.  [supply_or_sales_contract]")
-    assert high[2].endswith("| ₩48,213,000,000, 11.69% of revenue")
+    assert high[0].startswith("  2026-11-01  20261101000008  TES Co., Ltd.  [financing]")
+    assert "|" not in high[0]
+    assert high[1].startswith("  2026-11-03  20261103000001  PSK INC.  [supply_or_sales_contract]")
+    assert high[1].endswith("| ₩48,213,000,000, 11.69% of revenue")
+    # The withheld contract is listed with the Early cards it moved to.
+    early = report.split("Early cards of High document types, and forecasts (", 1)[1]
+    assert "20261015000007" in early and "| amount withheld, % of revenue withheld" in early
 
 
 def test_excerpts_are_printed_only_when_asked():
@@ -355,10 +356,10 @@ def test_excerpts_are_printed_only_when_asked():
     plain = bt.format_report(outcomes, notes, _companies(PSK, TES), client.requests)
     shown = bt.format_report(outcomes, notes, _companies(PSK, TES), client.requests, show_excerpts=True)
     assert "excerpt:" not in plain
-    high = shown.split("High filings (3)\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    high = shown.split("High filings (2)\n", 1)[1].split("\n\n", 1)[0].splitlines()
     # Every High line is followed by its excerpt: the filing's own text.
-    assert [line.startswith("      excerpt: ") for line in high] == [False, True] * 3
-    assert "48,213,000,000" in high[5]
+    assert [line.startswith("      excerpt: ") for line in high] == [False, True] * 2
+    assert "48,213,000,000" in high[3]
 
 
 def test_all_tracked_selects_every_active_dart_issuer():
@@ -398,7 +399,7 @@ def test_main_writes_nothing(monkeypatch, tmp_path, capsys):
         client_factory=lambda key: FakeDart(), sleep=lambda _s: None,
     )
     assert code == 0
-    assert "High filings (3)" in capsys.readouterr().out
+    assert "High filings (2)" in capsys.readouterr().out
     assert list(tmp_path.iterdir()) == []
 
 

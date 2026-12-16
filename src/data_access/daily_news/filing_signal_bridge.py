@@ -49,9 +49,10 @@ from src.data_access.daily_news.filing_signal_tiers import (
     tier_for_filing_category,
     tier_for_structured_facts,
     tier_for_subsidiary_filing,
-    tier_without_figures,
+    tier_with_figures_invariant,
 )
-from src.data_access.daily_news import dart_structured_fields, filing_event_headline
+from src.data_access.daily_news import dart_event_fields, dart_structured_fields, filing_event_headline
+from src.models.daily_news_models import NewsMaterialityTier
 from src.data_access.dart import retry_policy
 from src.data_access.edgar import edgar_rules
 from src.logic.filing_display import (
@@ -59,6 +60,7 @@ from src.logic.filing_display import (
     extractive_summary,
     is_readable_extracted_text,
     issuer_display_names,
+    native_category_title,
     strip_dart_cover_page_header,
     strip_edinet_summary_artifacts,
     summary_is_substantive,
@@ -339,7 +341,33 @@ def _dart_facts(filing: FilingEvent, excerpt: str | None):
     way for them to disagree after a future edit."""
     if filing.source_name != _DART_SOURCE:
         return None
+    # The four document types dart_event_fields reads are chosen by
+    # title; everything else is a field table or the results table.
+    event = dart_event_fields.parse_event_fields(filing.report_nm, excerpt)
+    if event is not None:
+        return event
+    if _DART_AMENDMENT_MARKER in (filing.report_nm or ""):
+        # An amendment's figures are read only from its 정정사항 table
+        # (above). The restated form below it says nothing about what
+        # changed.
+        return None
     return dart_structured_fields.parse_structured_fields(excerpt)
+
+
+def tier_for_dart_amendment(facts) -> NewsMaterialityTier:
+    """A DART correction notice ([기재정정]) is Background, unless its
+    정정사항 table changes a contract's amount or names a counterparty
+    that had been withheld (dart_event_fields.parse_contract_amendment):
+    then Early, under a headline saying what changed. A new date, a
+    later disclosure deadline or a contract name moves nothing a reader
+    acts on (Korea batch 2, 2026-12-16)."""
+    if facts is not None and facts.template == dart_structured_fields.CONTRACT_AMENDMENT:
+        return NewsMaterialityTier.WATCHLIST
+    return NewsMaterialityTier.BACKGROUND
+
+
+def native_category_label(source_name: str, category: str) -> str:
+    return native_category_title(source_name, category) or ""
 
 
 def _structured_dart_headline(company: str, facts, change=None):
@@ -355,7 +383,10 @@ def _structured_dart_headline(company: str, facts, change=None):
     rather than the exception."""
     if facts is None:
         return None
-    headline = dart_structured_fields.structured_headline(company, facts, change)
+    if facts.template in dart_structured_fields.EVENT_FIELD_TEMPLATES:
+        headline = dart_event_fields.event_headline(company, facts)
+    else:
+        headline = dart_structured_fields.structured_headline(company, facts, change)
     if headline is None:
         return None
     return filing_event_headline.HeadlineResult(
@@ -567,7 +598,13 @@ def build_filing_signal_story(
     # down, and the subsidiary's own filing, when the subsidiary is
     # tracked, is the primary source.
     subsidiary_copy = filing.source_name == _DART_SOURCE and is_dart_subsidiary_filing(filing.report_nm)
-    tier = tier_for_subsidiary_filing(category) if subsidiary_copy else tier_for_structured_facts(facts, change)
+    dart_amendment = filing.source_name == _DART_SOURCE and _DART_AMENDMENT_MARKER in (filing.report_nm or "")
+    if dart_amendment:
+        tier = tier_for_dart_amendment(facts)
+    elif subsidiary_copy:
+        tier = tier_for_subsidiary_filing(category)
+    else:
+        tier = tier_for_structured_facts(facts, change)
     if tier is None:
         if is_amendment_category(category) or _DART_AMENDMENT_MARKER in (filing.report_nm or ""):
             tier = tier_for_amendment(category, filing.report_nm or "")
@@ -577,11 +614,26 @@ def build_filing_signal_story(
         # An unmapped category is not guessed at. See
         # filing_signal_tiers for why there is no default.
         return None
+
+    headline_result = _event_headline(
+        filing, candidate, category, excerpt, item_anchor, facts, change,
+    )
     if filing.source_name == _DART_SOURCE:
-        # A results, forecast or derivatives-loss filing whose figures
-        # were not read is never High: its card would be the document
-        # type alone. See filing_signal_tiers.tier_without_figures.
-        tier = tier_without_figures(tier, filing.report_nm or "", facts)
+        if headline_result.provenance != filing_event_headline.PROVENANCE_STRUCTURED and not (
+            native_category_label(filing.source_name, category)
+        ):
+            # A DART card's title is never the filing's bare Korean
+            # title: an unlabelled category is not published. (Every
+            # lexicon category has a label; a test holds that.)
+            return None
+        # THE invariant: High only with filed figures in the headline.
+        tier = tier_with_figures_invariant(
+            tier,
+            headline_has_figures=(
+                headline_result.provenance == filing_event_headline.PROVENANCE_STRUCTURED
+                and facts is not None and facts.has_figures
+            ),
+        )
 
     reasons = [f"filing_event:{category}"]
     label = SUBSIDIARY_CARD_LABEL if subsidiary_copy else card_label_for(category)
@@ -590,9 +642,6 @@ def build_filing_signal_story(
     if matched_rules:
         reasons.append(f"filing_rules:{','.join(matched_rules)}")
 
-    headline_result = _event_headline(
-        filing, candidate, category, excerpt, item_anchor, facts, change,
-    )
     reasons.append(f"filing_headline:{headline_result.provenance}")
 
     company = candidate.company_name
@@ -787,12 +836,21 @@ def subsidiary_copy_decisions(
 # them yields figures, the ones that yield none are not published. Both
 # are published when both yield figures (a consolidated and a
 # non-consolidated result are different numbers), and both when neither
-# does (each then at Early, see tier_without_figures).
+# does (each then at Early, see tier_with_figures_invariant). Since
+# 2026-12-16 a consolidated result with figures also displaces a
+# same-day standalone one that has figures: one card per quarter.
 #
 # A sibling whose document has not been read yet is not decided here:
 # the document hold covers it, and the projection re-runs every tick.
 RESULTS_SIBLING_WITHOUT_FIGURES = "same-day results filing with figures published instead"
+RESULTS_SIBLING_STANDALONE = "same-day consolidated results published instead"
+RESULTS_SIBLING_AWAITING_CONSOLIDATED = "held until the same-day consolidated results are read"
 _PROVISIONAL_RESULTS_MARKER = "(\uc7a0\uc815)\uc2e4\uc801"  # (잠정)실적
+_CONSOLIDATED_MARKER = "\uc5f0\uacb0\uc7ac\ubb34\uc81c\ud45c"   # 연결재무제표
+
+
+def _is_consolidated(filing: FilingEvent) -> bool:
+    return _CONSOLIDATED_MARKER in "".join((filing.report_nm or "").split())
 
 
 def _is_provisional_results_filing(filing: FilingEvent) -> bool:
@@ -815,10 +873,21 @@ def _has_results_figures(excerpt: str | None) -> bool:
 
 def results_sibling_decisions(
     filings, excerpts_by_story_id: dict[str, str | None],
+    awaiting_story_ids: frozenset[str] | set[str] = frozenset(),
 ) -> dict[str, str]:
-    """story id -> RESULTS_SIBLING_WITHOUT_FIGURES for each provisional-
-    results filing that yielded no figures while a same-issuer, same-day
-    sibling did. Pure."""
+    """story id -> reason for each same-issuer, same-day provisional-
+    results filing that is not published. Pure.
+
+    * When a consolidated sibling (연결재무제표기준…) has figures, every
+      standalone sibling is withheld, with figures or without: one card
+      per issuer per quarter, and the consolidated result is the one the
+      market reads (Sanil Electric, 2026-11-04).
+    * While a consolidated sibling is still held for its document
+      (`awaiting_story_ids`), the standalone siblings wait too: stories
+      are insert-only, so a standalone card published first would stay
+      beside the consolidated one for good.
+    * Otherwise, when any sibling has figures, the read siblings that
+      yield none are withheld."""
     groups: dict[tuple[str, str], list[FilingEvent]] = {}
     for filing in filings:
         if _is_provisional_results_filing(filing):
@@ -828,11 +897,20 @@ def results_sibling_decisions(
     for siblings in groups.values():
         if len(siblings) < 2:
             continue
+        if any(_is_consolidated(f) and story_id_for(f) in awaiting_story_ids for f in siblings):
+            for filing in siblings:
+                if not _is_consolidated(filing) and story_id_for(filing) not in awaiting_story_ids:
+                    decisions[story_id_for(filing)] = RESULTS_SIBLING_AWAITING_CONSOLIDATED
+            continue
         parsed = {story_id_for(f): _has_results_figures(excerpts_by_story_id.get(story_id_for(f))) for f in siblings}
         if not any(parsed.values()):
             continue
+        consolidated_with_figures = any(_is_consolidated(f) and parsed[story_id_for(f)] for f in siblings)
         for filing in siblings:
             story_id = story_id_for(filing)
+            if consolidated_with_figures and not _is_consolidated(filing):
+                decisions[story_id] = RESULTS_SIBLING_STANDALONE
+                continue
             read = bool((excerpts_by_story_id.get(story_id) or "").strip())
             if read and not parsed[story_id]:
                 decisions[story_id] = RESULTS_SIBLING_WITHOUT_FIGURES
@@ -962,7 +1040,13 @@ def project_filing_signals_with_report(
     excerpts_by_story_id = {sid: doc.excerpt for sid, doc in (documents_by_story_id or {}).items()}
     batch = [filing for filing, _rules in filings_with_rules]
     withheld = subsidiary_copy_decisions(batch, excerpts_by_story_id, now=retrieved_at)
-    for story_id, reason in results_sibling_decisions(batch, excerpts_by_story_id).items():
+    awaiting = {
+        story_id_for(filing) for filing, rules in filings_with_rules
+        if document_hold_decision(
+            filing, rules, (documents_by_story_id or {}).get(story_id_for(filing), _NO_DOCUMENT), now=retrieved_at,
+        )[0]
+    }
+    for story_id, reason in results_sibling_decisions(batch, excerpts_by_story_id, awaiting).items():
         withheld.setdefault(story_id, reason)
     without_document: dict[str, str] = {}
     for filing, matched_rules in filings_with_rules:
