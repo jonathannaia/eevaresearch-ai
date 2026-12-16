@@ -514,7 +514,7 @@ def test_adapted_original_twelve_pilot_feeds_are_unchanged_and_first_in_order():
     field-for-field equal to adapting PILOT_SOURCE_REGISTRY directly,
     and are the first 12 entries of the real, live PILOT_FEEDS."""
     adapted_original_twelve = tuple(to_daily_news_feed_source(e) for e in PILOT_SOURCE_REGISTRY)
-    assert len(feed_registry.PILOT_FEEDS) == 37
+    assert len(feed_registry.PILOT_FEEDS) == 49
     assert feed_registry.PILOT_FEEDS[:12] == adapted_original_twelve
     assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[:12]) == _EXPECTED_ORIGINAL_TWELVE_COMPANY_ORDER
 
@@ -528,8 +528,9 @@ def test_final_runtime_feed_list_has_exactly_twenty_entries():
     # News Cohort 1 batch (2026-09-15) appended exactly four more
     # (28 + 4 = 32). The Japan IR feeds batch (2026-12-15) added seven
     # and retired two (murata-newsroom-rss, yaskawa-newsroom-rss), which
-    # are no longer polled (32 + 7 - 2 = 37).
-    assert len(feed_registry.PILOT_FEEDS) == 37
+    # are no longer polled (32 + 7 - 2 = 37). The Japan news-page batch
+    # (enabled 2026-12-16) added 12 (37 + 12 = 49).
+    assert len(feed_registry.PILOT_FEEDS) == 49
 
 
 def test_final_runtime_feed_list_appends_expansion_batch_1_after_the_original_twelve():
@@ -590,11 +591,22 @@ _EXPECTED_JAPAN_IR_COMPANY_ORDER = (
     "TOWA Corporation", "Nabtesco Corporation", "YASKAWA Electric Corporation",
     "Murata Manufacturing Co., Ltd.",
 )
+_EXPECTED_JAPAN_NEWS_PAGE_COMPANY_ORDER = (
+    "Kioxia Holdings Corporation", "Furukawa Electric Co., Ltd.", "FANUC CORPORATION", "Tokyo Electron Limited",
+    "Disco Corporation", "SCREEN Holdings Co., Ltd.", "Nidec Corporation", "HAMAMATSU PHOTONICS K.K.",
+    "TOKYO OHKA KOGYO CO., LTD.", "THK CO., LTD.", "ispace, inc.", "Ibiden Co., Ltd.",
+)
 
 
 def test_final_runtime_feed_list_appends_japan_ir_batch_last():
-    assert feed_registry.PILOT_FEEDS[30:] == _adapted_polled(JAPAN_IR_SOURCE_REGISTRY)
-    assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[30:]) == _EXPECTED_JAPAN_IR_COMPANY_ORDER
+    assert feed_registry.PILOT_FEEDS[30:37] == _adapted_polled(JAPAN_IR_SOURCE_REGISTRY)
+    assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[30:37]) == _EXPECTED_JAPAN_IR_COMPANY_ORDER
+
+
+def test_final_runtime_feed_list_ends_with_the_enabled_japan_news_page_batch():
+    # Enabled 2026-12-16; Advantest and KOKUSAI wait for written consent.
+    assert feed_registry.PILOT_FEEDS[37:] == _adapted_polled(JAPAN_NEWS_PAGE_SOURCE_REGISTRY)
+    assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[37:]) == _EXPECTED_JAPAN_NEWS_PAGE_COMPANY_ORDER
 
 
 def test_final_runtime_feed_list_company_order_is_exactly_the_twenty_expected():
@@ -604,7 +616,7 @@ def test_final_runtime_feed_list_company_order_is_exactly_the_twenty_expected():
         + ("Samsung Electronics", "Microchip Technology Incorporated")
         + ("Hewlett Packard Enterprise Company",)
         + ("Equinix, Inc.", "L3Harris Technologies, Inc.", "Firefly Aerospace Inc.")
-        + _EXPECTED_JAPAN_IR_COMPANY_ORDER
+        + _EXPECTED_JAPAN_IR_COMPANY_ORDER + _EXPECTED_JAPAN_NEWS_PAGE_COMPANY_ORDER
     )
 
 
@@ -612,8 +624,11 @@ def test_all_nineteen_runtime_feeds_use_rss_feed_format():
     # feed_format is informational-only (rss_atom_client.py handles both
     # RSS and Atom regardless), but every one of these 19 real sources
     # is in fact RSS — proving the adapter's "rss" default is accurate
-    # for the whole real runtime list, not just the original 12.
-    assert all(f.feed_format == "rss" for f in feed_registry.PILOT_FEEDS)
+    # for the whole real runtime list, not just the original 12. The
+    # Japan news-page sources (enabled 2026-12-16) are list pages.
+    assert all(
+        f.feed_format == ("news_page" if f.news_page is not None else "rss") for f in feed_registry.PILOT_FEEDS
+    )
 
 
 def test_all_nineteen_runtime_feeds_are_official_issuer_linked_and_no_excluded_source_present():

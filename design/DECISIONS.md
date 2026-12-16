@@ -6308,3 +6308,55 @@ source stays disabled.
 - The PR 161 feeds, read live: none of 115 items moved.
 - The 829 issuer-feed items stored in production (US, Korean, PR 161),
   via a read-only query: none carries the new wording.
+
+## Japan news sources enabled: 12 of 14 (2026-12-16)
+
+After the reviewed 90-day live backtest, these 12 are enabled (VERIFIED):
+- 10 list pages: Kioxia, Furukawa Electric, FANUC, Tokyo Electron,
+  Disco, SCREEN, Nidec, Hamamatsu, Tokyo Ohka, THK;
+- 2 feeds: ispace and Ibiden.
+
+The Daily News worker now polls 49 issuer sources (was 37).
+
+**Advantest and KOKUSAI stay disabled.**
+- Their terms require the company's prior written consent to
+  republish. We have requested it.
+- The reason is recorded on both entries in a new registry field,
+  `enable_blocked_reason`. `validate_source_entry` refuses `enabled=True`
+  while it is set, so enabling either takes a reviewed edit that clears
+  it once consent is in hand.
+
+**The first poll cannot flood the feed** (no new mechanism; checked and
+tested):
+- The pipeline's existing 7×24h freshness window and 5-per-source cap
+  apply to these sources unchanged.
+- A list page's bare date counts from its first moment anywhere (00:00
+  UTC+14). So an item is fresh only if dated within roughly the last 6
+  days.
+- A sixth fresh item is not marked seen. It is offered again at the next
+  poll while it is still inside the window. Older items never publish.
+- A simulated first poll on 2026-12-16, live and against the saved
+  pages, publishes 2 items: Nidec's results-date notice and one ispace
+  release. About 900 older items are held back as stale.
+
+**Failures reach the existing source health, by name:**
+- `LayoutChanged`, `HTTPError:<status>`, the robots.txt codes and
+  `MachineTranslatedPage` are each logged every tick as
+  `<source_id> (<company>): fetch failed (<code>)`.
+- They are also written to the source's own status row (with the HTTP
+  status) and its company feed row.
+- They count in the admin page's "Failed" total and the reader's
+  "partial" status.
+- The daily reconciliation pass warns by company name once a source has
+  had no successful fetch for 72 hours.
+- Not covered: the Daily News lane has no external dead man's switch.
+  The Healthchecks pings exist for EDGAR, DART and EDINET only.
+
+**THK's 10-second crawl delay holds within a tick:**
+- The worker polls sources one after another.
+- The news-page reader keeps the last request time per host and sleeps
+  out the gap: the larger of the configured delay and robots.txt's
+  Crawl-delay.
+- A test runs every enabled source through the worker's per-feed tick,
+  twice, an hour apart, on a simulated clock. THK's requests stay
+  ≥10 seconds apart.

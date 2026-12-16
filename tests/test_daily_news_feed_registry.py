@@ -465,8 +465,10 @@ def test_pilot_feeds_now_has_exactly_twenty_sources():
     # company (28 + 4 = 32). The Japan IR feeds batch (2026-12-15) then
     # added 7 entries and retired 2 (murata-newsroom-rss and
     # yaskawa-newsroom-rss, replaced by IR feeds for the same companies),
-    # so 32 + 7 - 2 = 37, with 5 genuinely new companies.
-    assert len(PILOT_FEEDS) == 37
+    # so 32 + 7 - 2 = 37, with 5 genuinely new companies. The Japan
+    # news-page batch (enabled 2026-12-16) added 12 more, each a new
+    # company (37 + 12 = 49).
+    assert len(PILOT_FEEDS) == 49
     assert {s.company_name for s in PILOT_FEEDS} == {
         "NVIDIA", "Intel Corp.", "Advanced Micro Devices", "Bloom Energy Corp",
         "Marvell Technology, Inc.", "MaxLinear, Inc.", "Rockwell Automation", "SK Hynix",
@@ -478,6 +480,9 @@ def test_pilot_feeds_now_has_exactly_twenty_sources():
         "Hewlett Packard Enterprise Company",
         "Equinix, Inc.", "L3Harris Technologies, Inc.", "Firefly Aerospace Inc.",
         "YASKAWA Electric Corporation",
+        "Kioxia Holdings Corporation", "Furukawa Electric Co., Ltd.", "FANUC CORPORATION", "Tokyo Electron Limited",
+        "Disco Corporation", "SCREEN Holdings Co., Ltd.", "Nidec Corporation", "HAMAMATSU PHOTONICS K.K.",
+        "TOKYO OHKA KOGYO CO., LTD.", "THK CO., LTD.", "ispace, inc.", "Ibiden Co., Ltd.",
         "SoftBank Group Corp.", "Shin-Etsu Chemical Co., Ltd.", "Mitsubishi Electric Corporation",
         "TOWA Corporation", "Nabtesco Corporation",
     }
