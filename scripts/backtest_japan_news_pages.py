@@ -22,7 +22,8 @@ pipeline calls:
                                  sources (unbounded for the others)
   tier                           materiality_classification.classify_issuer_story,
                                  headline only where the source is
-                                 headline-only
+                                 headline-only; High needs the headline
+                                 where the source tiers from it
 
 Not simulated: the 7-day freshness gate and the 5-per-poll cap (a live
 poll only ever sees the newest items; the backtest looks back N days on
@@ -62,6 +63,7 @@ from src.data_access.daily_news.source_registry import (
     to_daily_news_feed_source,
 )
 from src.models.daily_news_models import NewsMaterialityTier, SourceClass
+from src.models.published_date import calendar_date_of
 
 TIER_LABELS = {
     NewsMaterialityTier.HIGH_SIGNAL: "High",
@@ -116,7 +118,9 @@ def evaluate_entries(
         if published is None:
             outcomes.append(ItemOutcome(raw.published_at, raw.title, raw.link, None, ("Missing or unparsable date",)))
             continue
-        if published < cutoff:
+        listed_day = calendar_date_of(raw.published_at)
+        # A list page's item is in the window by its calendar date.
+        if (listed_day < cutoff.date()) if listed_day is not None else (published < cutoff):
             continue
         dated.append((published, raw))
     dated.sort(key=lambda pair: pair[0])
@@ -144,6 +148,7 @@ def evaluate_entries(
         tier, reasons = classify_issuer_story(
             title, _classification_text(excerpt), SourceClass.OFFICIAL_COMPANY,
             issuer_names=issuer_name_forms(source.company_name, ticker), source_is_issuer_bound=source.issuer_bound,
+            headline_must_justify=source.tier_from_headline or headline_only,
         )
         published_titles.append((title, published))
         outcomes.append(ItemOutcome(raw.published_at, title, raw.link, TIER_LABELS[tier], tuple(reasons)))
@@ -252,7 +257,7 @@ def render(outcomes: list[SourceOutcome], *, days: int, show_dropped: bool) -> s
     )
     lines.append(f"Not read: {', '.join(failed) if failed else 'none'}")
     lines.append(
-        "Dates on list pages are the listed day only (stored as midnight Japan time); "
+        "Dates on list pages are the listed calendar day only, stored and shown as that date; "
         "a live poll would publish at most 5 items per source per poll, items up to 7 days old."
     )
     return "\n".join(lines)

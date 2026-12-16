@@ -73,6 +73,10 @@ class FeedFetchResult:
     prefiltered: tuple[tuple[str, str], ...] = ()
 
 
+# Zone names feedparser's RFC 822 parser does not know (it treats them
+# as UTC), each with its fixed offset. Only names with no daylight time.
+_UNRECOGNISED_ZONE_OFFSETS = {"JST": timedelta(hours=9), "KST": timedelta(hours=9)}
+_UNRECOGNISED_ZONE_RE = re.compile(r"\d{1,2}:\d{2}(?::\d{2})?\s+(JST|KST)\s*$", re.IGNORECASE)
 _FUTURE_TOLERANCE = timedelta(minutes=5)  # allows ordinary clock skew, catches a genuine mislabeling
 
 
@@ -104,6 +108,12 @@ def _parse_published_at(entry: dict) -> str:
     if struct is None:
         return ""
     parsed = datetime(*struct[:6], tzinfo=timezone.utc)
+    raw = entry.get("published") if entry.get("published_parsed") else entry.get("updated")
+    unknown_zone = _UNRECOGNISED_ZONE_RE.search(raw or "")
+    if unknown_zone is not None:
+        # feedparser's RFC 822 table lacks these names and reads the
+        # wall-clock digits as UTC (Ibiden: "Mon, 30 Nov 2026 15:40:00 JST").
+        parsed -= _UNRECOGNISED_ZONE_OFFSETS[unknown_zone.group(1).upper()]
     now = datetime.now(timezone.utc)
     if parsed > now + _FUTURE_TOLERANCE:
         return now.isoformat()

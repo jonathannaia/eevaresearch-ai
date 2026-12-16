@@ -68,6 +68,7 @@ from src.data_access.daily_news import canonical_url, dedup, rss_atom_client
 from src.data_access.daily_news.feed_registry import PILOT_FEEDS
 from src.data_access.daily_news.rss_atom_client import RawFeedEntry
 from src.models.daily_news_models import NewsStory
+from src.models.published_date import published_instant
 
 MAX_DIAGNOSTIC_ENTRIES = 20
 
@@ -80,14 +81,9 @@ _PER_SOURCE_CAP = 5
 
 
 def _parse_utc_datetime(published_at: str) -> datetime | None:
-    """Byte-for-byte identical to daily_news_pipeline._parse_utc_datetime()."""
-    try:
-        dt = datetime.fromisoformat(published_at)
-    except (ValueError, TypeError):
-        return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt
+    """Same as daily_news_pipeline._parse_utc_datetime(): a bare calendar
+    date is the first moment of that date anywhere."""
+    return published_instant(published_at)
 
 
 def _is_fresh(published_dt: datetime, now: datetime) -> bool:

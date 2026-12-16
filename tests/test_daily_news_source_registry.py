@@ -469,8 +469,8 @@ def test_runtime_source_registry_is_the_twelve_then_the_seven_then_the_one_in_or
     # News Cohort 1 batch (2026-09-15) appended exactly four more
     # (28 + 4 = 32); the Japan IR feeds batch (2026-12-15) appended
     # seven (32 + 7 = 39); the Japan news-page batch (2026-12-16)
-    # appended sixteen, all disabled (39 + 16 = 55).
-    assert len(RUNTIME_SOURCE_REGISTRY) == 55
+    # appended fifteen, all disabled (39 + 15 = 54).
+    assert len(RUNTIME_SOURCE_REGISTRY) == 54
     assert RUNTIME_SOURCE_REGISTRY[:12] == PILOT_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[12:19] == EXPANSION_BATCH_1_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[19:20] == EXPANSION_BATCH_2_SOURCE_REGISTRY
@@ -497,7 +497,7 @@ def test_runtime_source_registry_has_zero_validation_violations():
 
 def test_runtime_source_registry_source_ids_are_all_unique():
     ids = [e.source_id for e in RUNTIME_SOURCE_REGISTRY]
-    assert len(ids) == len(set(ids)) == 55
+    assert len(ids) == len(set(ids)) == 54
 
 
 def test_pilot_source_registry_covers_the_same_twelve_companies_as_pilot_feeds():
@@ -709,7 +709,7 @@ def test_meta_ir_rss_remains_present_enabled_and_unchanged():
 
 
 def test_runtime_source_registry_is_nineteen_then_the_one_new_entry():
-    assert len(RUNTIME_SOURCE_REGISTRY) == 55
+    assert len(RUNTIME_SOURCE_REGISTRY) == 54
     assert RUNTIME_SOURCE_REGISTRY[:12] == PILOT_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[12:19] == EXPANSION_BATCH_1_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[19:20] == EXPANSION_BATCH_2_SOURCE_REGISTRY
@@ -1150,10 +1150,10 @@ def test_editorial_source_registry_never_appears_in_runtime_source_registry():
     # issuer-lane entry (27 -> 28); the Daily News Cohort 1 batch
     # (2026-09-15) added 4 more (28 -> 32); the Japan IR feeds batch
     # (2026-12-15) added 7 more (32 -> 39); the Japan news-page batch
-    # (2026-12-16) added 16 more, all disabled (39 -> 55) — this test's own point
+    # (2026-12-16) added 15 more, all disabled (39 -> 54) — this test's own point
     # (editorial and runtime source_ids never collide) is unaffected by
     # that count.
-    assert len(RUNTIME_SOURCE_REGISTRY) == 55
+    assert len(RUNTIME_SOURCE_REGISTRY) == 54
 
 
 # ============================================================

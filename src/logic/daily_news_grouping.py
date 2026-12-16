@@ -153,10 +153,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from src.data_access.daily_news.dedup import normalize_title_unicode
 from src.models.daily_news_models import EditorialStory, NewsStory
+from src.models.published_date import published_instant
 
 ISSUER_KIND = "issuer"
 EDITORIAL_KIND = "editorial"
@@ -271,13 +272,9 @@ def published_at_of(kind: str, item: NewsStory | EditorialStory) -> str:
 
 
 def _parse(value: str) -> datetime | None:
-    if not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-    except (ValueError, TypeError):
-        return None
-    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed
+    # A bare calendar date is the first moment of that date anywhere
+    # (models.published_date).
+    return published_instant(value)
 
 
 def significant_tokens(headline: str) -> frozenset[str]:
