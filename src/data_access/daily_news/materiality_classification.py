@@ -226,6 +226,15 @@ the first 35 items of the seven Japan IR feeds (design/DECISIONS.md):
     or recorded extraordinary gains or losses, and an update on an
     acquisition announced earlier. Not applied when the headline also
     carries a High event (_headline_carries_high_event).
+  - Added 2026-12-16 after the live Japan backtest:
+    - HIGH before any gate: a material weakness, a disclaimer of
+      opinion, an impairment loss, an extraordinary loss.
+    - HIGH: a capital investment or acquisition of fixed assets; a new
+      listing (an F-1/S-1, a public listing, a listing on an exchange).
+    - WATCHLIST as a cap: a forecast that is not a revision; a
+      preliminary sales- or shipment-figures report.
+    - "Financial announcement" counts as results; its date notice is
+      Background.
 """
 from __future__ import annotations
 
@@ -466,6 +475,10 @@ _EARNINGS_KEYWORDS: tuple[str, ...] = (
     # (results_date_notice), so it stays Background.
     "business results", "earnings results", "financial statements summary",
     "summary of financial statements",
+    # "FY2027 Q2 Financial Announcement" (TEL), "Financial announcement
+    # for the second quarter ended September 30, 2026" (SCREEN). A date
+    # notice in these words is results_date_notice, caught first.
+    "financial announcement",
 )
 
 # A future-tense/logistics signal — its presence means _EARNINGS_KEYWORDS
@@ -813,6 +826,9 @@ def _issuer_is_named(text: str, forms: IssuerNameForms) -> bool:
 # the module docstring). Issuer lane only, headline only. Each pattern is
 # grounded in a real item from the seven Japan IR feeds; the comment on
 # each names it. ---
+# What a results-date notice is about: results, or (TEL, SCREEN) a
+# "financial announcement".
+_RESULTS_OBJECT = r"(?:results\b|financial announcements?\b)"
 _TIMELY_DISCLOSURE_ROUTINE_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
     # "Notice regarding Status of Acquisition of Treasury Shares" (Murata),
     # "Notice Concerning Results of Acquisition of Own Shares Through
@@ -845,13 +861,15 @@ _TIMELY_DISCLOSURE_ROUTINE_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
     # available on the IR calendar." (KOKUSAI); "Notice Regarding
     # Determination of Disclosure Date for Financial Results ..." (Nidec).
     "results_date_notice": (
-        re.compile(r"\bscheduled date\b.{0,60}\bresults\b", re.IGNORECASE),
-        re.compile(r"\bresults\b.{0,120}\b(?:is|are|will be)\s+(?:planned|scheduled|expected)\s+(?:to be (?:announced|released|disclosed)|for)\b", re.IGNORECASE),
-        re.compile(r"\bresults\b.{0,120}\bwill be (?:announced|released|disclosed)\b", re.IGNORECASE),
-        re.compile(r"\b(?:announcement|disclosure|release) dates?\b.{0,80}\bresults\b", re.IGNORECASE),
-        re.compile(r"\bresults\b.{0,40}\b(?:announcement|disclosure|release) dates?\b", re.IGNORECASE),
+        re.compile(rf"\bscheduled date\b.{{0,60}}\b{_RESULTS_OBJECT}", re.IGNORECASE),
+        re.compile(rf"\b{_RESULTS_OBJECT}.{{0,120}}\b(?:is|are|will be)\s+(?:planned|scheduled|expected)\s+(?:to be (?:announced|released|disclosed|made)|for)\b", re.IGNORECASE),
+        re.compile(rf"\b{_RESULTS_OBJECT}.{{0,120}}\bwill be (?:announced|released|disclosed|made)\b", re.IGNORECASE),
+        re.compile(rf"\b(?:announcement|disclosure|release) dates?\b.{{0,80}}\b{_RESULTS_OBJECT}", re.IGNORECASE),
+        re.compile(rf"\b{_RESULTS_OBJECT}.{{0,40}}\b(?:announcement|disclosure|release) dates?\b", re.IGNORECASE),
         re.compile(r"\bschedule (?:of|for) (?:the )?(?:(?:financial|business|earnings) )?results (?:announcements?|releases?|disclosures?)\b", re.IGNORECASE),
         re.compile(r"\b(?:(?:financial|business|earnings) )?results (?:announcement|release|disclosure) schedule\b", re.IGNORECASE),
+        re.compile(r"\b(?:dates?|schedules?) (?:of|for) (?:the )?(?:[\w-]+ ){0,4}financial announcements?\b", re.IGNORECASE),
+        re.compile(r"\bfinancial announcements? (?:dates?|schedules?)\b", re.IGNORECASE),
     ),
     # "DISCO Acquires SBT Validation for GHG Emissions Reduction
     # Targets": a validation, certification, approval, rating, award or
@@ -914,6 +932,48 @@ _TIMELY_DISCLOSURE_HIGH_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
         re.compile(r"\b(?:absorption-type\s+)?mergers?\b", re.IGNORECASE),
         re.compile(r"\b(?:company split|share exchange)\b", re.IGNORECASE),
     ),
+    # A decision to invest in plant or equipment, like a facility
+    # investment: "Notice Regarding Capital Investment for High-
+    # Performance IC Package Substrates (Acquisition of Fixed Assets)"
+    # (Ibiden), "Notification Regarding Acquisition of Fixed Assets"
+    # (Disco), "Briefing Materials for capital expenditure for the
+    # production of HVDC cable" (Furukawa).
+    "capital_investment": (
+        re.compile(r"\bcapital (?:investments?|expenditures?)\b", re.IGNORECASE),
+        re.compile(r"\bacquisitions? of (?:non-current |tangible )?fixed assets\b", re.IGNORECASE),
+    ),
+    # A new listing: "Notice Regarding the Confidential Submission of a
+    # Draft Registration Statement on Form F-1 for the Public Listing in
+    # the U.S." and "... Preparations for Listing American Depositary
+    # Shares ... on a U.S. Stock Exchange" (Kioxia). Not "continued
+    # listing" (compliance with criteria) and not delisting.
+    "listing": (
+        re.compile(r"\bregistration statement on form [fs]-1\b", re.IGNORECASE),
+        re.compile(r"\bpublic listing\b", re.IGNORECASE),
+        re.compile(
+            r"(?<!continued )\blisting\b.{0,100}\bon (?:the |a |an )?(?:[\w.&'-]+ ){0,3}"
+            r"(?:stock exchange|nasdaq|nyse|new york stock exchange|prime market|growth market|standard market)\b",
+            re.IGNORECASE,
+        ),
+    ),
+}
+# High before any gate (issuer lane): an auditor's or internal-control
+# finding, or a recorded loss. Checked before the Early caps and the
+# earnings gate, so "Notice Concerning Disclaimer of Opinion ... for the
+# Third Quarter Financial Results" (Nidec) is High for the disclaimer,
+# not for "financial results"; and "Recording of Extraordinary Losses
+# and Gains ..." is High, where gains alone stay Early.
+_TIMELY_DISCLOSURE_PRE_GATE_HIGH_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
+    "audit_or_internal_control": (
+        re.compile(r"\bmaterial weakness(?:es)?\b", re.IGNORECASE),
+        re.compile(r"\bdisclaimers? of (?:audit |review )?(?:opinion|conclusion)\b", re.IGNORECASE),
+    ),
+    "impairment_loss": (
+        re.compile(r"\bimpairment loss(?:es)?\b", re.IGNORECASE),
+    ),
+    "extraordinary_loss": (
+        re.compile(r"\bextraordinary loss(?:es)?\b", re.IGNORECASE),
+    ),
 }
 # Early, as a cap: evaluated before the gates, so a number in the body
 # cannot lift these to High. Not applied when the headline also carries
@@ -933,7 +993,9 @@ _TIMELY_DISCLOSURE_EARLY_CAP_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = 
         re.compile(r"\bchanges? (?:in|of) (?:the )?(?:major|principal|largest)\b.{0,30}\bshareholders?\b", re.IGNORECASE),
     ),
     # "Mitsubishi Electric Expects Extraordinary Gains from Partial Return
-    # of Retirement Benefit Trust Assets".
+    # of Retirement Benefit Trust Assets". In the issuer lane a loss is
+    # High and caught first (_TIMELY_DISCLOSURE_PRE_GATE_HIGH_PATTERNS);
+    # gains or income alone stay here.
     "extraordinary_gain_or_loss": (
         re.compile(r"\bextraordinary (?:gains?|loss(?:es)?|income|profits?)\b", re.IGNORECASE),
     ),
@@ -941,6 +1003,21 @@ _TIMELY_DISCLOSURE_EARLY_CAP_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = 
     # of Disclosed Matters) Change to Completion Timing for the
     # Acquisition of Shares of Consolidated Subsidiary LINE MAN ..."
     # (SoftBank Group): news about a deal announced earlier.
+    # A forecast that is not a revision: "Business Forecast Notification"
+    # (Disco, each quarter). A revision is "forecast_revision", High, and
+    # steps over this cap.
+    "forecast_notice": (
+        re.compile(r"\b(?:business|earnings|financial|performance|results) forecasts?\s+(?:notification|notice|announcement)\b", re.IGNORECASE),
+        re.compile(r"\b(?:notification|notice|announcement)s? (?:of|regarding|concerning|on) (?:the )?(?:business|earnings|financial|performance|results) forecasts?\b", re.IGNORECASE),
+    ),
+    # A shipments or sales-figures flash before the results: "Preliminary
+    # Report on Non-Consolidated Sales Figures and Shipment Figures
+    # (Second Quarter of Fiscal Year 2026)" (Disco). Not the old
+    # "... Sales Figures and Non-Consolidated Earnings Results", which
+    # are results.
+    "preliminary_sales_figures": (
+        re.compile(r"\bpreliminary report on (?:non-)?(?:consolidated )?(?:sales|shipment) figures(?: and (?:sales|shipment) figures)?\s*(?:\(|$)", re.IGNORECASE),
+    ),
     "acquisition_update": (
         re.compile(r"\bupdates? (?:on|of|regarding|concerning|to)\b.{0,60}\bacquisitions?\b", re.IGNORECASE),
         re.compile(r"^\s*[(\[]\s*update of disclosed matters\s*[)\]].{0,80}\bacquisitions?\b", re.IGNORECASE),
@@ -1443,6 +1520,11 @@ def _classify_core(
         # Before the generic Early caps: those step aside when the
         # headline says "financial results", and this one is about
         # results by definition.
+        # Before the delay check and the Early caps: a disclaimer or a
+        # recorded loss is High whatever else the title says.
+        pre_gate_high = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_PRE_GATE_HIGH_PATTERNS)
+        if pre_gate_high is not None:
+            return NewsMaterialityTier.HIGH_SIGNAL, (f"timely_disclosure:{pre_gate_high}",)
         if _results_disclosure_delay_hit(headline):
             return NewsMaterialityTier.WATCHLIST, ("timely_disclosure:results_disclosure_delay",)
         early_cap = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_EARLY_CAP_PATTERNS)

@@ -415,10 +415,13 @@ def test_timely_disclosure_edges(headline, expected):
     ("Notice of Reorganization of Headquarters", (EARLY, "timely_disclosure:organizational_change")),
     ("Notice of Organizational Changes", (EARLY, "timely_disclosure:organizational_change")),
     ("Notice Regarding Change in Major Shareholder and Largest Shareholder", (EARLY, "timely_disclosure:major_shareholder_change")),
-    ("Notice Regarding Recording of Extraordinary Losses", (EARLY, "timely_disclosure:extraordinary_gain_or_loss")),
+    # A recorded loss is High (live Japan backtest, 2026-12-16); gains
+    # alone stay Early.
+    ("Notice Regarding Recording of Extraordinary Losses", (HIGH, "timely_disclosure:extraordinary_loss")),
+    ("Notice Regarding Recording of Extraordinary Gains", (EARLY, "timely_disclosure:extraordinary_gain_or_loss")),
     ("Update on Acquisition of ABB Ltd’s Robotics Business", (EARLY, "timely_disclosure:acquisition_update")),
     # A combined title that also announces a High event stays High.
-    ("Notice Regarding Recording of Extraordinary Losses and Revisions to Earnings Forecast",
+    ("Notice Regarding Recording of Extraordinary Gains and Revisions to Earnings Forecast",
      (HIGH, "timely_disclosure:forecast_revision")),
     ("Notice Regarding Change in Major Shareholder Following Completion of Tender Offer and Absorption-type Merger",
      (HIGH, "timely_disclosure:merger_or_split")),
