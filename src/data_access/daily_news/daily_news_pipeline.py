@@ -837,7 +837,6 @@ def run_discovery(
                 entry.title, _classification_text(item_excerpt), SourceClass.OFFICIAL_COMPANY,
                 issuer_names=issuer_name_forms(source.company_name, company.krx_code),
                 source_is_issuer_bound=source.issuer_bound,
-                headline_must_justify=source.tier_from_headline or headline_only,
             )
 
             story = NewsStory(

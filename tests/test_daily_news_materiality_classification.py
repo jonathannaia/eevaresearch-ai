@@ -335,24 +335,26 @@ def test_capital_return_vocabulary_without_magnitude_never_bypasses_the_zero_gat
 # --- Earnings: actual results vs. scheduling notices ---
 
 
-def test_amd_to_report_scheduling_notice_is_watchlist():
+# Since 2026-12-17 a scheduling notice on the issuer lane is a
+# results-date notice: Background, before any gate (it was Early).
+def test_amd_to_report_scheduling_notice_is_background():
     tier, reasons = classify_issuer_story(
         "AMD to Report Fiscal Second Quarter 2026 Financial Results",
         None,
         SourceClass.OFFICIAL_COMPANY,
     )
-    assert tier == NewsMaterialityTier.WATCHLIST
-    assert reasons == ("scheduling_notice_not_yet_substantive:financial results",)
+    assert tier == NewsMaterialityTier.BACKGROUND
+    assert reasons == ("timely_disclosure_routine:results_date_notice",)
 
 
-def test_cisco_schedules_conference_call_notice_is_watchlist():
+def test_cisco_schedules_conference_call_notice_is_background():
     tier, reasons = classify_issuer_story(
         "Cisco Schedules Conference Call for Q3 Fiscal Year 2026 Financial Results",
         None,
         SourceClass.OFFICIAL_COMPANY,
     )
-    assert tier == NewsMaterialityTier.WATCHLIST
-    assert reasons == ("scheduling_notice_not_yet_substantive:financial results",)
+    assert tier == NewsMaterialityTier.BACKGROUND
+    assert reasons == ("timely_disclosure_routine:results_date_notice",)
 
 
 def test_amd_reports_actual_results_is_high_signal():
@@ -377,8 +379,8 @@ def test_scheduling_notice_with_date_and_call_time_never_reaches_high_signal_fro
         SourceClass.OFFICIAL_COMPANY,
     )
     assert tier != NewsMaterialityTier.HIGH_SIGNAL
-    assert tier == NewsMaterialityTier.WATCHLIST
-    assert reasons == ("scheduling_notice_not_yet_substantive:financial results",)
+    assert tier == NewsMaterialityTier.BACKGROUND
+    assert reasons == ("timely_disclosure_routine:results_date_notice",)
 
 
 def test_actual_results_announcement_with_non_contiguous_quarter_reference_still_qualifies():
@@ -431,7 +433,10 @@ def test_nvidia_real_500_billion_financing_platform_remains_high_signal():
         "capital to support the buildout of AI infrastructure over time.",
         SourceClass.OFFICIAL_COMPANY,
     )
-    assert tier == NewsMaterialityTier.HIGH_SIGNAL
+    # Since G-H4 (2026-12-16) High must come from the headline: the gate
+    # still fires on the excerpt (its reason is kept), the tier is Early.
+    assert tier == NewsMaterialityTier.WATCHLIST
+    assert reasons[0].startswith("excerpt_only_capped:")
     assert any(r.startswith("quantified_change:") or r.startswith("taxonomy_anchored_consequence:") for r in reasons)
 
 
@@ -558,14 +563,14 @@ def test_deploy_family_with_a_named_partner_and_a_real_number_still_qualifies_vi
 # --- Scheduling: webcast-schedule notices ---
 
 
-def test_quanta_earnings_release_and_webcast_schedule_notice_is_watchlist():
+def test_quanta_earnings_release_and_webcast_schedule_notice_is_background():
     tier, reasons = classify_issuer_story(
         "Quanta Services Announces Second Quarter 2026 Earnings Release & Webcast Schedule",
         None,
         SourceClass.OFFICIAL_COMPANY,
     )
-    assert tier == NewsMaterialityTier.WATCHLIST
-    assert reasons == ("scheduling_notice_not_yet_substantive:earnings release",)
+    assert tier == NewsMaterialityTier.BACKGROUND
+    assert reasons == ("timely_disclosure_routine:results_date_notice",)
 
 
 def test_webcast_schedule_phrase_variants_are_all_recognized_as_scheduling():
@@ -575,8 +580,8 @@ def test_webcast_schedule_phrase_variants_are_all_recognized_as_scheduling():
             None,
             SourceClass.OFFICIAL_COMPANY,
         )
-        assert tier == NewsMaterialityTier.WATCHLIST, (phrase, tier, reasons)
-        assert reasons == ("scheduling_notice_not_yet_substantive:financial results",), (phrase, reasons)
+        assert tier == NewsMaterialityTier.BACKGROUND, (phrase, tier, reasons)
+        assert reasons == ("timely_disclosure_routine:results_date_notice",), (phrase, reasons)
 
 
 def test_actual_earnings_release_with_reported_figures_remains_high_signal_after_webcast_fix():
@@ -807,7 +812,10 @@ def test_first_party_launch_with_material_scale_evidence_reaches_high_signal():
         "subscribers, adding an estimated $2 billion in annualized subscription revenue.",
         SourceClass.OFFICIAL_COMPANY,
     )
-    assert tier == NewsMaterialityTier.HIGH_SIGNAL
+    # Since G-H4 (2026-12-16) High must come from the headline: the gate
+    # still fires on the excerpt (its reason is kept), the tier is Early.
+    assert tier == NewsMaterialityTier.WATCHLIST
+    assert reasons[0].startswith("excerpt_only_capped:")
     assert any(r.startswith("quantified_change:revenue") for r in reasons)
 
 
@@ -822,7 +830,10 @@ def test_nvidia_quantified_ai_factory_power_flexibility_remains_high_signal():
         "investment in cooling and power delivery infrastructure across the data center.",
         SourceClass.OFFICIAL_COMPANY,
     )
-    assert tier == NewsMaterialityTier.HIGH_SIGNAL
+    # Since G-H4 (2026-12-16) High must come from the headline: the gate
+    # still fires on the excerpt (its reason is kept), the tier is Early.
+    assert tier == NewsMaterialityTier.WATCHLIST
+    assert reasons[0].startswith("excerpt_only_capped:")
     assert any(r.startswith("quantified_change:") for r in reasons)
     assert any(r.startswith("taxonomy_anchored_consequence:") for r in reasons)
 
@@ -841,7 +852,10 @@ def test_nvidia_forward_looking_projection_is_still_eligible():
         "translate into higher token throughput per watt.",
         SourceClass.OFFICIAL_COMPANY,
     )
-    assert tier == NewsMaterialityTier.HIGH_SIGNAL
+    # Since G-H4 (2026-12-16) High must come from the headline: the gate
+    # still fires on the excerpt (its reason is kept), the tier is Early.
+    assert tier == NewsMaterialityTier.WATCHLIST
+    assert reasons[0].startswith("excerpt_only_capped:")
 
 
 # --- P2: space taxonomy route (Fixture C positive control; Fixture H) ---
@@ -1002,7 +1016,9 @@ def test_event_appearance_headlines_drop_from_watchlist_to_background():
     ):
         tier, reasons = _issuer(headline, "", _INTEL)
         assert tier == NewsMaterialityTier.BACKGROUND, headline
-        assert reasons[0].startswith("low_signal_format:event_appearance:"), (headline, reasons)
+        # Since G-H4 (2026-12-16) a named conference is a hard Background
+        # before any gate, so an excerpt figure can no longer lift it.
+        assert reasons == ("timely_disclosure_routine:event_appearance",), (headline, reasons)
 
 
 def test_careers_program_and_survey_report_drop_to_background():
@@ -1015,13 +1031,15 @@ def test_careers_program_and_survey_report_drop_to_background():
     assert (tier, reasons[0].split(":")[1]) == (NewsMaterialityTier.BACKGROUND, "survey_or_report")
 
 
-def test_concrete_development_announced_at_a_conference_keeps_its_normal_tier():
-    """Exception (precision refinement 2): the conference is incidental —
-    a process-milestone announcement at VLSI Symposium stays Watchlist."""
+def test_a_development_at_a_named_conference_is_background_without_a_quantified_event():
+    """Precision refinement 2 kept a process-milestone talk at VLSI
+    Symposium at Watchlist. G-H4 (2026-12-16) replaced that: an event
+    appearance is Background unless the headline itself carries a
+    quantified business event. The weak low-signal check is unchanged."""
     headline = "Intel Foundry Details Process Milestones and Future Innovation at VLSI Symposium"
     assert _low_signal_format_hit(headline, issuer_lane=True) is None
     assert _issuer(headline, "", _INTEL) == (
-        NewsMaterialityTier.WATCHLIST, ("on_taxonomy_no_anchor:semiconductors_and_equipment",),
+        NewsMaterialityTier.BACKGROUND, ("timely_disclosure_routine:event_appearance",),
     )
     # A real launch/delivery headline under an event prefix is not demoted either.
     assert _low_signal_format_hit("AAI 2026: AMD Delivers Full-Stack Compute for the Agentic AI Era", issuer_lane=True) is None
@@ -1122,8 +1140,11 @@ def test_hard_gates_survive_a_low_signal_format():
         "to support the buildout of AI infrastructure over time.",
         _NVIDIA,
     )
-    assert tier == NewsMaterialityTier.HIGH_SIGNAL
-    assert reasons[0].startswith("quantified_change:")
+    # Since G-H4 (2026-12-16) High must come from the headline: the gate
+    # still fires on the excerpt (its reason is kept), the tier is Early.
+    assert tier == NewsMaterialityTier.WATCHLIST
+    assert reasons[0] == "excerpt_only_capped:" + reasons[1]
+    assert reasons[1].startswith("quantified_change:")
     tier, reasons = _issuer(
         "Rockwell Automation to Present at Morgan Stanley Conference; Approves $1 Billion Stock Repurchase",
         "", issuer_name_forms("Rockwell Automation", "ROK"),
@@ -1138,8 +1159,8 @@ def test_real_high_signal_and_ambiguous_watchlist_controls_do_not_move():
         ("Rockwell Automation", "ROK", "Rockwell Automation Approves $1 Billion for Common Stock Repurchase and Declares Common Stock Dividend", NewsMaterialityTier.HIGH_SIGNAL),
         ("Quanta Services, Inc.", "PWR", "QUANTA SERVICES REPORTS SECOND QUARTER 2026 RESULTS", NewsMaterialityTier.HIGH_SIGNAL),
         ("Marvell Technology, Inc.", "MRVL", "Marvell Announces Availability of Industry’s First 102.4 Tbps Switch Purpose-Built for AI and Cloud Data Centers", NewsMaterialityTier.WATCHLIST),
-        ("Arista Networks, Inc.", "ANET", "Arista Networks to Announce Q2 2026 Financial Results on Tuesday, August 4, 2026", NewsMaterialityTier.WATCHLIST),
-        ("MaxLinear, Inc.", "MXL", "MaxLinear, Inc. Announces Conference Call to Review Second Quarter 2026 Financial Results", NewsMaterialityTier.WATCHLIST),
+        ("Arista Networks, Inc.", "ANET", "Arista Networks to Announce Q2 2026 Financial Results on Tuesday, August 4, 2026", NewsMaterialityTier.BACKGROUND),
+        ("MaxLinear, Inc.", "MXL", "MaxLinear, Inc. Announces Conference Call to Review Second Quarter 2026 Financial Results", NewsMaterialityTier.BACKGROUND),
         ("Quanta Services, Inc.", "PWR", "Quanta Services Announces Quarterly Cash Dividend", NewsMaterialityTier.WATCHLIST),
     ):
         assert _issuer(headline, "", issuer_name_forms(company, ticker))[0] == expected, headline
@@ -1190,6 +1211,7 @@ from src.data_access.daily_news.materiality_classification import (  # noqa: E40
 _EXISTING_HIGH_SIGNAL = (
     ('Advanced Micro Devices', 'AMD', 'AMD Reports Second Quarter 2026 Financial Results', ''),
     ('Advanced Micro Devices', 'AMD', 'AMD and Anthropic Announce Strategic Partnership to Deploy Up to 2 Gigawatts of AMD Instinct MI450 Series GPUs', ''),
+    ('NVIDIA', 'NVDA', 'AWS and NVIDIA to Deliver 2 Million Additional GPUs and Next-Generation Infrastructure for Agentic and Physical AI', 'Amazon Web Services (AWS), an Amazon.com, Inc. company (NASDAQ: AMZN), and NVIDIA (NASDAQ: NVDA) today announced a major expansion of their strategic collaboration to meet surging global demand for AI infrastructure as demand continues to accelerate.'),
     ('Arista Networks, Inc.', 'ANET', 'Arista Networks, Inc. Reports First Quarter 2026 Financial Results', ''),
     ('Arista Networks, Inc.', 'ANET', 'Arista Networks, Inc. Reports Fourth Quarter and Year End 2025 Financial Results', ''),
     ('Arista Networks, Inc.', 'ANET', 'Arista Networks, Inc. Reports Second Quarter 2026 Financial Results', ''),
@@ -1204,10 +1226,7 @@ _EXISTING_HIGH_SIGNAL = (
     ('Marvell Technology, Inc.', 'MRVL', 'Marvell Technology, Inc. Reports Second Quarter of Fiscal Year 2027 Financial Results', ''),
     ('MaxLinear, Inc.', 'MXL', 'MaxLinear, Inc. Announces First Quarter 2026 Financial Results', ''),
     ('MaxLinear, Inc.', 'MXL', 'MaxLinear, Inc. Announces Second Quarter 2026 Financial Results', ''),
-    ('NVIDIA', 'NVDA', 'AWS and NVIDIA to Deliver 2 Million Additional GPUs and Next-Generation Infrastructure for Agentic and Physical AI', 'Amazon Web Services (AWS), an Amazon.com, Inc. company (NASDAQ: AMZN), and NVIDIA (NASDAQ: NVDA) today announced a major expansion of their strategic collaboration to meet surging global demand for AI infrastructure as demand continues to accelerate.'),
-    ('NVIDIA', 'NVDA', 'NVIDIA AI Factory Compute Is Becoming an Investable Asset Class', 'We announced partnerships with Apollo, BlackRock, Blackstone, Brookfield, Goldman Sachs and KKR to establish independent financing platforms designed to mobilize over $500 billion of third-party capital to support the buildout of AI infrastructure over time. This is a major milestone for NVIDIA and '),
     ('NVIDIA', 'NVDA', 'NVIDIA Announces Financial Results for Second Quarter Fiscal 2027', ''),
-    ('NVIDIA', 'NVDA', 'NVIDIA Guarantees SB Energy’s PORTS-Pike Technology Campus in Ohio to Exclusively Host NVIDIA AI Compute', 'NVIDIA announced that it has secured land, power and shell (LPS) capacity through a partnership with SB Energy at the PORTS-Pike Technology Campus in Pike County, Ohio, to host NVIDIA compute...'),
     ('Quanta Services, Inc.', 'PWR', 'QUANTA SERVICES REPORTS FIRST QUARTER 2026 RESULTS', ''),
     ('Quanta Services, Inc.', 'PWR', 'QUANTA SERVICES REPORTS SECOND QUARTER 2026 RESULTS', ''),
     ('Quanta Services, Inc.', 'PWR', 'Quanta Services Announces Quarterly Cash Dividend and New $1 Billion Stock Repurchase Program', ''),
@@ -1235,6 +1254,26 @@ def _tier(company, ticker, headline, excerpt=""):
     )
 
 
+# High reached only through the excerpt: since G-H4 (2026-12-16) these are
+# capped at Early, with the excerpt's reason kept behind the marker. The
+# headlines name no figure the headline rules recognise (no number at
+# all). "AWS and NVIDIA to Deliver 2 Million Additional GPUs" stays High:
+# a unit quantity in the headline is a quantified event (2026-12-17).
+_EXCERPT_ONLY_HIGH_NOW_EARLY = (
+    ('NVIDIA', 'NVDA', 'NVIDIA AI Factory Compute Is Becoming an Investable Asset Class', 'We announced partnerships with Apollo, BlackRock, Blackstone, Brookfield, Goldman Sachs and KKR to establish independent financing platforms designed to mobilize over $500 billion of third-party capital to support the buildout of AI infrastructure over time. This is a major milestone for NVIDIA and '),
+    ('NVIDIA', 'NVDA', 'NVIDIA Guarantees SB Energy’s PORTS-Pike Technology Campus in Ohio to Exclusively Host NVIDIA AI Compute', 'NVIDIA announced that it has secured land, power and shell (LPS) capacity through a partnership with SB Energy at the PORTS-Pike Technology Campus in Pike County, Ohio, to host NVIDIA compute...'),
+)
+
+
+def test_excerpt_only_high_items_are_capped_at_early_with_their_reason_kept():
+    for company, ticker, headline, excerpt in _EXCERPT_ONLY_HIGH_NOW_EARLY:
+        assert excerpt, headline
+        tier, reasons = _tier(company, ticker, headline, excerpt)
+        assert tier == NewsMaterialityTier.WATCHLIST, headline
+        assert reasons[0] == "excerpt_only_capped:" + reasons[1], (headline, reasons)
+        assert _tier(company, ticker, headline)[0] is not NewsMaterialityTier.HIGH_SIGNAL, headline
+
+
 def test_existing_high_signal_items_stay_high_signal_with_their_original_first_reason():
     for company, ticker, headline, excerpt in _EXISTING_HIGH_SIGNAL:
         tier, reasons = _tier(company, ticker, headline, excerpt)
@@ -1246,7 +1285,9 @@ def test_p0_p1_background_demotions_stay_background():
     for company, ticker, headline, excerpt in _P0P1_DEMOTIONS:
         tier, reasons = _tier(company, ticker, headline, excerpt)
         assert tier == NewsMaterialityTier.BACKGROUND, headline
-        assert reasons[0].startswith(("low_signal_format:", "issuer_not_named")), (headline, reasons)
+        assert reasons[0].startswith(
+            ("low_signal_format:", "issuer_not_named", "timely_disclosure_routine:event_appearance"),
+        ), (headline, reasons)
 
 
 def test_definitive_transactions_promote_to_high_signal():

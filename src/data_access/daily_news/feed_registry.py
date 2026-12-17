@@ -94,10 +94,6 @@ class DailyNewsFeedSource:
     # read by issuer_news_page instead of an RSS/Atom feed (feed_url is
     # then the list page URL).
     news_page: NewsPageConfig | None = None
-    # Mirrors DailyNewsSourceEntry.tier_from_headline, already OR-ed
-    # with "the source is headline-only" by the adapter: High must be
-    # reachable from the headline alone.
-    tier_from_headline: bool = False
 
 
 # Derived from source_registry.RUNTIME_SOURCE_REGISTRY — see this
