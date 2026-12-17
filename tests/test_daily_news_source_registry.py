@@ -470,17 +470,19 @@ def test_runtime_source_registry_is_the_twelve_then_the_seven_then_the_one_in_or
     # (28 + 4 = 32); the Japan IR feeds batch (2026-12-15) appended
     # seven (32 + 7 = 39); the Japan news-page batch (2026-12-16)
     # appended fifteen, all disabled; Renesas was then
-    # removed (HTTP 403 from Render): 39 + 14 = 53.
-    assert len(RUNTIME_SOURCE_REGISTRY) == 53
+    # removed (HTTP 403 from Render): 39 + 14 = 53. The retired
+    # yaskawa-newsroom-rss was removed on 2026-12-17 (one Yaskawa entry
+    # per host): 52.
+    assert len(RUNTIME_SOURCE_REGISTRY) == 52
     assert RUNTIME_SOURCE_REGISTRY[:12] == PILOT_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[12:19] == EXPANSION_BATCH_1_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[19:20] == EXPANSION_BATCH_2_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[20:24] == EXPANSION_BATCH_3_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[24:27] == EXPANSION_BATCH_4_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[27:28] == EXPANSION_BATCH_5_SOURCE_REGISTRY
-    assert RUNTIME_SOURCE_REGISTRY[28:32] == EXPANSION_BATCH_6_SOURCE_REGISTRY
-    assert RUNTIME_SOURCE_REGISTRY[32:39] == JAPAN_IR_SOURCE_REGISTRY
-    assert RUNTIME_SOURCE_REGISTRY[39:] == JAPAN_NEWS_PAGE_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[28:31] == EXPANSION_BATCH_6_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[31:38] == JAPAN_IR_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[38:] == JAPAN_NEWS_PAGE_SOURCE_REGISTRY
 
 
 def test_pilot_source_registry_has_zero_validation_violations():
@@ -498,7 +500,7 @@ def test_runtime_source_registry_has_zero_validation_violations():
 
 def test_runtime_source_registry_source_ids_are_all_unique():
     ids = [e.source_id for e in RUNTIME_SOURCE_REGISTRY]
-    assert len(ids) == len(set(ids)) == 53
+    assert len(ids) == len(set(ids)) == 52
 
 
 def test_pilot_source_registry_covers_the_same_twelve_companies_as_pilot_feeds():
@@ -725,16 +727,16 @@ def test_meta_ir_rss_remains_present_enabled_and_unchanged():
 
 
 def test_runtime_source_registry_is_nineteen_then_the_one_new_entry():
-    assert len(RUNTIME_SOURCE_REGISTRY) == 53
+    assert len(RUNTIME_SOURCE_REGISTRY) == 52
     assert RUNTIME_SOURCE_REGISTRY[:12] == PILOT_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[12:19] == EXPANSION_BATCH_1_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[19:20] == EXPANSION_BATCH_2_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[20:24] == EXPANSION_BATCH_3_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[24:27] == EXPANSION_BATCH_4_SOURCE_REGISTRY
     assert RUNTIME_SOURCE_REGISTRY[27:28] == EXPANSION_BATCH_5_SOURCE_REGISTRY
-    assert RUNTIME_SOURCE_REGISTRY[28:32] == EXPANSION_BATCH_6_SOURCE_REGISTRY
-    assert RUNTIME_SOURCE_REGISTRY[32:39] == JAPAN_IR_SOURCE_REGISTRY
-    assert RUNTIME_SOURCE_REGISTRY[39:] == JAPAN_NEWS_PAGE_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[28:31] == EXPANSION_BATCH_6_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[31:38] == JAPAN_IR_SOURCE_REGISTRY
+    assert RUNTIME_SOURCE_REGISTRY[38:] == JAPAN_NEWS_PAGE_SOURCE_REGISTRY
 
 
 def test_runtime_source_registry_has_zero_violations_after_batch_2():
@@ -1166,10 +1168,11 @@ def test_editorial_source_registry_never_appears_in_runtime_source_registry():
     # issuer-lane entry (27 -> 28); the Daily News Cohort 1 batch
     # (2026-09-15) added 4 more (28 -> 32); the Japan IR feeds batch
     # (2026-12-15) added 7 more (32 -> 39); the Japan news-page batch
-    # (2026-12-16) added 15 more, all disabled, then removed Renesas (39 -> 53) — this test's own point
+    # (2026-12-16) added 15 more, all disabled, then removed Renesas (39 -> 53), and the
+    # retired yaskawa-newsroom-rss was removed on 2026-12-17 (53 -> 52) — this test's own point
     # (editorial and runtime source_ids never collide) is unaffected by
     # that count.
-    assert len(RUNTIME_SOURCE_REGISTRY) == 53
+    assert len(RUNTIME_SOURCE_REGISTRY) == 52
 
 
 # ============================================================
@@ -1472,7 +1475,6 @@ _COHORT1_ISSUER_SOURCE_IDS_TO_COMPANIES = {
     "equinix-ir-rss": "Equinix, Inc.",
     "l3harris-newsroom-rss": "L3Harris Technologies, Inc.",
     "firefly-aerospace-news-rss": "Firefly Aerospace Inc.",
-    "yaskawa-newsroom-rss": "YASKAWA Electric Corporation",
 }
 _COHORT1_EDITORIAL_SOURCE_IDS_TO_LABELS = {
     "spacenews-rss": "SpaceNews",
@@ -1480,11 +1482,12 @@ _COHORT1_EDITORIAL_SOURCE_IDS_TO_LABELS = {
 }
 
 
-def test_expansion_batch_6_has_exactly_four_entries_in_the_given_order():
-    assert len(EXPANSION_BATCH_6_SOURCE_REGISTRY) == 4
+def test_expansion_batch_6_has_exactly_three_entries_in_the_given_order():
+    # Four when added (2026-09-15); yaskawa-newsroom-rss, retired
+    # 2026-12-15, was removed on 2026-12-17.
+    assert len(EXPANSION_BATCH_6_SOURCE_REGISTRY) == 3
     assert tuple(e.issuer_name for e in EXPANSION_BATCH_6_SOURCE_REGISTRY) == (
         "Equinix, Inc.", "L3Harris Technologies, Inc.", "Firefly Aerospace Inc.",
-        "YASKAWA Electric Corporation",
     )
 
 
@@ -1501,29 +1504,30 @@ def test_expansion_batch_6_source_classes_and_domains_match_the_approved_design(
     assert by_id["l3harris-newsroom-rss"].domains == ("www.l3harris.com",)
     assert by_id["firefly-aerospace-news-rss"].category == SourceCategory.OFFICIAL_NEWSROOM
     assert by_id["firefly-aerospace-news-rss"].domains == ("fireflyspace.com",)
-    assert by_id["yaskawa-newsroom-rss"].category == SourceCategory.OFFICIAL_NEWSROOM
-    assert by_id["yaskawa-newsroom-rss"].domains == ("www.yaskawa-global.com",)
-    assert by_id["yaskawa-newsroom-rss"].jurisdiction == "Japan"
     for entry in EXPANSION_BATCH_6_SOURCE_REGISTRY:
         assert entry.format == SourceFormat.RSS_ATOM
-        if entry.source_id == "yaskawa-newsroom-rss":
-            # Retired 2026-12-15 (Japan IR feeds): replaced by yaskawa-ir-rss.
-            assert entry.enabled is False and entry.health_state == SourceHealthState.RETIRED
-            assert "yaskawa-ir-rss" in entry.notes
-            continue
         assert entry.enabled is True
         _assert_verified_or_documented_regression(entry)
 
 
-def test_yaskawa_newsroom_language_is_english_not_feed_metadata():
-    # Deliberate curation override (design/
-    # DAILY_NEWS_COHORT1_IMPLEMENTATION_DESIGN_2026_09_15.md) — the real
-    # feed's own <channel><language> tag declares "ja", but every
-    # observed item is genuinely English-language content. The curated
-    # registry value must reflect observed content, never the feed's
-    # own possibly-mislabeled metadata.
-    yaskawa = next(e for e in RUNTIME_SOURCE_REGISTRY if e.source_id == "yaskawa-newsroom-rss")
-    assert yaskawa.language == "English"
+def test_yaskawa_has_one_registry_entry_and_it_is_issuer_bound():
+    # Two entries on www.yaskawa-global.com with different issuer_bound
+    # flags (the retired site-wide feed and the IR feed) made the repair
+    # script skip every Yaskawa story (2026-12-17). One entry remains.
+    yaskawa = [e for e in RUNTIME_SOURCE_REGISTRY if e.issuer_name == "YASKAWA Electric Corporation"]
+    assert [e.source_id for e in yaskawa] == ["yaskawa-ir-rss"]
+    assert yaskawa[0].issuer_bound is True and yaskawa[0].language == "English"
+    assert "yaskawa-newsroom-rss" in yaskawa[0].notes
+
+
+def test_no_issuer_has_two_entries_on_one_host_with_different_issuer_bound_flags():
+    seen: dict[tuple[str, str], set[bool]] = {}
+    for entry in RUNTIME_SOURCE_REGISTRY:
+        if entry.issuer_agnostic or not entry.issuer_name:
+            continue
+        for host in entry.domains:
+            seen.setdefault((entry.issuer_name, host.lower()), set()).add(entry.issuer_bound)
+    assert {key: flags for key, flags in seen.items() if len(flags) > 1} == {}
 
 
 def test_other_expansion_batch_6_entries_default_to_english_language():

@@ -1059,7 +1059,9 @@ EXPANSION_BATCH_5_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
 # DAILY_NEWS_COHORT1_IMPLEMENTATION_DESIGN_2026_09_15.md for the full
 # evidence record, including the deliberate Yaskawa `language="English"`
 # curation override (that feed's own metadata declares Japanese; every
-# observed item is genuinely English-language content).
+# observed item is genuinely English-language content). The Yaskawa entry
+# (yaskawa-newsroom-rss, retired 2026-12-15) was removed on 2026-12-17:
+# yaskawa-ir-rss is now the only Yaskawa entry (see its notes).
 EXPANSION_BATCH_6_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
     DailyNewsSourceEntry(
         source_id="equinix-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,
@@ -1106,29 +1108,6 @@ EXPANSION_BATCH_6_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
             "issuer-linked `space`-theme Daily News source, pairing with L3Harris."
         ),
     ),
-    DailyNewsSourceEntry(
-        source_id="yaskawa-newsroom-rss", category=SourceCategory.OFFICIAL_NEWSROOM, format=SourceFormat.RSS_ATOM,
-        canonical_url="https://www.yaskawa-global.com/feed/",
-        domains=("www.yaskawa-global.com",),
-        jurisdiction="Japan", enabled=False, health_state=SourceHealthState.RETIRED,
-        attribution_label="YASKAWA Electric Corporation", licensing_classification=_PILOT_LICENSING_CLASSIFICATION,
-        priority=1, issuer_name="YASKAWA Electric Corporation", last_verified_at="2026-09-15",
-        language="English",
-        notes=(
-            "Daily News Cohort 1 batch (2026-09-15) — live-verified official newsroom RSS feed, "
-            "HTTP 200, RSS 2.0, dated items (newest 2026-09-13), each with a real per-article "
-            "www.yaskawa-global.com/newsrelease/.../ir/news/... link, on-domain. Second "
-            "issuer-linked `humanoids`-theme Daily News source (after Rockwell Automation). "
-            "`language=\"English\"` is a DELIBERATE curation override, not a default or an "
-            "oversight — the feed's own <channel><language> tag declares 'ja', but every "
-            "observed item's real title/content is plain English (Yaskawa's own English-"
-            "language global site); per DailyNewsSourceEntry.language's own field discipline "
-            "('a human-verified fact about the source, never derived from text'), the curated "
-            "value reflects observed content, never blindly-copied feed metadata. "
-            "RETIRED 2026-12-15 (Japan IR feeds, design/DECISIONS.md): the site-wide feed mixes "
-            "IR with corporate and product posts; replaced by yaskawa-ir-rss, Yaskawa's own IR-news feed."
-        ),
-    ),
 )
 
 # Japan IR feeds batch (2026-12-15, design/DECISIONS.md) — seven official
@@ -1150,10 +1129,13 @@ EXPANSION_BATCH_6_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
 #   as naming the issuer (headlines like "Notice Regarding Revisions to
 #   Earnings Forecast" rarely repeat the company name).
 #
-# Replaces two earlier Japan feeds, both retired above rather than
-# edited, so their scan history stays attached to what they were:
-# murata-newsroom-rss (product news only) and yaskawa-newsroom-rss
-# (site-wide feed).
+# Replaces two earlier Japan feeds: murata-newsroom-rss (product news
+# only), retired above rather than edited, and yaskawa-newsroom-rss
+# (site-wide feed), retired on 2026-12-15 and removed on 2026-12-17.
+# Both Yaskawa entries covered www.yaskawa-global.com with different
+# issuer_bound flags, so the repair script could not tell which one a
+# stored story came through; one entry per issuer and host keeps that
+# lookup unambiguous.
 _JAPAN_IR_LICENSING_CLASSIFICATION = (
     "Official company source (investor-relations RSS feed) — public IR announcements; "
     "headline, extractive excerpt and direct link only, per this project's existing "
@@ -1300,8 +1282,10 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         ),
         notes=(
             "Japan IR feeds (2026-12-15) — live-verified: HTTP 200, WordPress RSS 2.0, 10 dated items, "
-            "links on www.yaskawa-global.com. Replaces yaskawa-newsroom-rss. Results items carry "
-            "16:00 JST pubDates."
+            "links on www.yaskawa-global.com. Replaces yaskawa-newsroom-rss (the site-wide feed "
+            "https://www.yaskawa-global.com/feed/, enabled 2026-09-15, retired 2026-12-15, removed "
+            "from the registry 2026-12-17 so this is the only Yaskawa entry for the host). Results "
+            "items carry 16:00 JST pubDates."
         ),
     ),
     DailyNewsSourceEntry(
@@ -1335,9 +1319,10 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
 # 1 source, then the Daily News Cohort 1 batch's 4 sources, in the
 # exact order given (19 + 1 + 4 + 3 + 1 + 4 = 32), then the Japan IR
 # feeds batch's 7 (2026-12-15). That batch retired two earlier entries
-# (murata-newsroom-rss, yaskawa-newsroom-rss), which stay here for
-# provenance but are no longer polled (PILOT_FEEDS keeps enabled
-# entries only): 39 entries, 37 polled.
+# (murata-newsroom-rss, yaskawa-newsroom-rss). murata-newsroom-rss stays
+# here for provenance but is no longer polled (PILOT_FEEDS keeps enabled
+# entries only); yaskawa-newsroom-rss was removed on 2026-12-17, so the
+# batch leaves 38 entries, 37 polled.
 # feed_registry.PILOT_FEEDS is generated from this tuple via
 # to_daily_news_feed_source(); see that module's own updated docstring.
 # Japan coverage step 1 (2026-12-16, design/DECISIONS.md) — the issuers

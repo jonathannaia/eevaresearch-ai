@@ -6550,3 +6550,104 @@ are.
   | Background → High | 14 | earnings releases and the Intel offering |
 
   The AWS GPUs item no longer moves.
+
+## Issuer repair dry run: CEO/CFO only, program identifiers, one Yaskawa entry (2026-12-17)
+
+The repair dry run on production (`scripts/repair_issuer_story_tiers.py`,
+2026-12-17, 141 moves, not applied) showed three faults in the rules it
+re-applies.
+
+**Gate G is CEO/CFO only on the issuer lane.** It had promoted 11 stories
+from Background to High:
+- board appointments and retirements (AMD, Applied Materials, Cisco ×2,
+  Synopsys, L3Harris, Lam Research);
+- officers below the top two (Equinix's CMO, nVent's Chief Strategy and
+  Chief Revenue Officers);
+- "Arm CEO Rene Haas affirms long-term commitment to lead …", which is not
+  a change at all.
+
+The rule now:
+- High only for a change of CEO or CFO: appointed, named, promoted,
+  resigns, departs, steps down, retires, removed, replaced, reinstated,
+  interim, transition, successor.
+- "Affirms"/"reaffirms" or "commitment" in the headline is never a change.
+- A board seat ("… to Board of Directors", "Joins … Board of Directors",
+  "… from Board of Directors") is never a CEO/CFO change, even when it
+  names the new director's CEO title at another company ("ATI Chair,
+  President and Chief Executive Officer Kimberly Fields").
+- Board seats and other officers are Background, before any gate
+  (`timely_disclosure_routine:board_or_officer_change`), so no excerpt
+  figure lifts them. The exception is a quantified business event in the
+  same headline ("… and Approves $2 Billion Share Repurchase").
+- "NVIDIA Board Reinstates Jensen Huang as President, CEO and Board
+  Director" stays High.
+- "Transition" was not in the requested verb list. It is included because
+  "Marvell Announces CFO Transition" is a CFO change. That story moves
+  Background → High.
+- A chairman of the board is a board seat, so "Nabtesco Announces
+  Resignation of Chairman of the Board of Directors" is now Background (it
+  was High in a test, not in production).
+- The editorial lane keeps the broader Gate G. Its noise was not measured
+  here; narrowing it is a separate decision.
+- "Transition" and "chairman of the board = board seat" were confirmed on
+  2026-12-17.
+- CEO-equivalent roles (added 2026-12-17). At Japanese and Korean issuers
+  the top executive is the President / Representative Director.
+  - These count like CEO: "Representative Director", "Representative
+    Director and President", "President and CEO", 대표이사 and 代表取締役.
+  - "Change of/in President", "Change(s) in Representative Directors" and
+    "Change of CEO" count too. "Change" is a change word only right before
+    such a role, never on its own ("CEO Says AI Will Change …").
+  - Korean and Japanese change words count without word boundaries:
+    변경, 선임, 사임, 해임, 취임, 교체, 사퇴, 異動, 選任, 辞任, 就任, 交代,
+    退任, 解任.
+  - A bare "President" never counts: a division or subsidiary head ("Dave
+    Zack President of Space & Mission Systems", "President of Americas")
+    is another officer.
+  - "Notice Regarding Appointment of New President" is not counted either.
+    A headline of that shape, if one appears, needs its own decision.
+  - When the timely-disclosure vocabulary already names the event
+    ("Changes in Representative Directors"), that reason is kept and Gate G
+    adds none.
+  - In production no stored headline moves because of this. Five match the
+    words (President, Representative Director, "change of/in"), and each
+    plans the same before and after.
+
+**Program identifiers are not quantities.** "L3Harris Completes
+Preliminary Design Review for SDA Tranche 3 Missile Tracking Satellites"
+reached High through `quantified_units` reading "3 … Satellites". A number
+right after Tranche, Phase, Block, Gen, Generation, Mission, Batch, Lot or
+Series never counts.
+
+**One Yaskawa registry entry.** The dry run skipped all 11 Yaskawa stories
+because two entries covered `www.yaskawa-global.com`:
+- `yaskawa-newsroom-rss`, the site-wide feed, retired 2026-12-15. As an
+  official newsroom entry it may not be issuer-bound.
+- `yaskawa-ir-rss`, the IR feed, which is issuer-bound.
+
+The repair looks the flag up by company and host, so it could not tell
+which flag ingestion used.
+- The retired entry is removed. `yaskawa-ir-rss` is the only Yaskawa
+  entry, with `issuer_bound=True`, and its notes record the old feed's URL
+  and dates.
+- This replaces the 2026-12-15 choice to keep it "for provenance". That
+  provenance lives in the notes now. No runtime code reads a retired
+  entry: only enabled entries are polled.
+- Every Yaskawa story is Yaskawa's own post, so issuer-bound is true of the
+  old feed's stories too.
+- A registry test now fails if any issuer has two entries on one host with
+  different `issuer_bound` flags.
+- `murata-newsroom-rss` stays retired in place: its host (`www.murata.com`)
+  differs from the IR feed's, so nothing is ambiguous.
+
+**Effect on the dry run** (main's plan against this branch's, on the same
+production rows):
+- 141 → 132 moves.
+- Out: the 11 governance promotions and Tranche 3.
+- In:
+  - Corning "Appoints Daniel Eggers to Its Board of Directors", High →
+    Background;
+  - Marvell "CFO Transition", Background → High;
+  - Yaskawa "Consolidated Results for the First Half …", Background →
+    High (`timely_disclosure:results`).
+- The other 10 Yaskawa stories are no longer skipped and stay Background.
