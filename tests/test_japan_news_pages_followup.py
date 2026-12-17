@@ -129,7 +129,7 @@ def test_an_approval_to_do_something_is_not_a_badge():
     assert not any("certification_or_award" in r for r in reasons)
 
 
-# --- 3. High must come from the headline where the card shows no excerpt ----
+# --- 3. High must come from the headline (every issuer source since G-H4) ----
 
 _NTT = "NTT and ispace Enter into Collaboration Agreement to Realize Cislunar and Lunar Infrastructure"
 
@@ -142,42 +142,34 @@ def _ispace_excerpt(title_start: str) -> str:
 def test_excerpt_only_high_is_capped_at_early():
     names = issuer_name_forms("ispace, inc.")
     excerpt = _ispace_excerpt("NTT and ispace")
-    full = classify_issuer_story(_NTT, excerpt, SourceClass.OFFICIAL_COMPANY, issuer_names=names)
-    assert full[0] is _HIGH
-    tier, reasons = classify_issuer_story(
-        _NTT, excerpt, SourceClass.OFFICIAL_COMPANY, issuer_names=names, headline_must_justify=True,
-    )
+    headline_alone = classify_issuer_story(_NTT, None, SourceClass.OFFICIAL_COMPANY, issuer_names=names)
+    assert headline_alone[0] is not _HIGH
+    tier, reasons = classify_issuer_story(_NTT, excerpt, SourceClass.OFFICIAL_COMPANY, issuer_names=names)
     assert tier is _EARLY
-    assert reasons == (f"excerpt_only_capped:{full[1][0]}",) + full[1]
+    assert reasons[0].startswith("excerpt_only_capped:")
+    assert reasons[0] == f"excerpt_only_capped:{reasons[1]}"
 
 
 def test_headline_high_is_kept_with_the_excerpt():
     names = issuer_name_forms("ispace, inc.")
     title = "ispace Announces FY2027 Q2 Financial Results"
     excerpt = _ispace_excerpt("ispace Announces FY2027 Q2")
-    capped = classify_issuer_story(title, excerpt, SourceClass.OFFICIAL_COMPANY, issuer_names=names,
-                                   headline_must_justify=True)
-    assert capped == classify_issuer_story(title, excerpt, SourceClass.OFFICIAL_COMPANY, issuer_names=names)
-    assert capped[0] is _HIGH
+    with_excerpt = classify_issuer_story(title, excerpt, SourceClass.OFFICIAL_COMPANY, issuer_names=names)
+    assert with_excerpt[0] is _HIGH
+    assert not with_excerpt[1][0].startswith("excerpt_only_capped")
 
 
 def test_the_cap_never_raises_and_needs_an_excerpt():
-    assert _tier("Notice of Annual Meeting", None, headline_must_justify=True) == _tier("Notice of Annual Meeting")
-    assert _tier("Notice of Annual Meeting", "Revenue rose 40% to $2 billion.", headline_must_justify=True)[0] in (
-        _EARLY, _BG,
-    )
+    assert _tier("Notice of Annual Meeting", None)[0] is not _HIGH
+    assert _tier("Notice of Annual Meeting", "Revenue rose 40% to $2 billion.")[0] in (_EARLY, _BG)
 
 
-def test_headline_only_sources_always_tier_from_the_headline():
+def test_no_source_can_opt_out_of_the_headline_rule():
+    """The per-source opt-in (tier_from_headline) is gone: the cap lives in
+    classify_issuer_story itself, so a registry entry cannot turn it off."""
     for entry in JAPAN_NEWS_PAGE_SOURCE_REGISTRY + JAPAN_IR_SOURCE_REGISTRY:
-        source = to_daily_news_feed_source(entry)
-        if entry.content_policy == SourceContentPolicy.HEADLINE_LINK_DATE_ONLY:
-            assert source.tier_from_headline is True, entry.source_id
-    assert to_daily_news_feed_source(_entry("ispace-press-release-rss")).tier_from_headline is True
-    # The PR 161 excerpt feeds are unchanged (nothing moved on their live
-    # items on 2026-12-16 either way).
-    for source_id in ("shin-etsu-ir-rss", "towa-ir-rss", "nabtesco-ir-rss", "yaskawa-ir-rss", "murata-ir-rss"):
-        assert to_daily_news_feed_source(_entry(source_id)).tier_from_headline is False
+        assert not hasattr(to_daily_news_feed_source(entry), "tier_from_headline"), entry.source_id
+    assert "headline_must_justify" not in classify_issuer_story.__code__.co_varnames
 
 
 def test_ispace_backtest_moves_five_excerpt_only_highs_to_early():

@@ -249,13 +249,6 @@ class DailyNewsSourceEntry:
     # read an OFFICIAL_HTML_LISTING entry's list page (issuer_news_page.
     # NewsPageConfig). Required for, and only allowed on, that format.
     news_page: NewsPageConfig | None = None
-    # High must be reachable from the headline alone (materiality_
-    # classification.classify_issuer_story's headline_must_justify): a
-    # rule that matches only in the excerpt caps the item at Early.
-    # Always in force for a headline-only source, whatever this says
-    # (feed_registry sets it from the content policy); set here for an
-    # excerpt source whose tier should follow its headline too.
-    tier_from_headline: bool = False
     # Why this source may not be enabled yet (e.g. its terms need the
     # site owner's written consent and we are waiting for it). While set,
     # validate_source_entry refuses enabled=True, so enabling needs a
@@ -557,9 +550,6 @@ def to_daily_news_feed_source(entry: DailyNewsSourceEntry) -> DailyNewsFeedSourc
         item_filter=entry.item_filter,
         issuer_bound=entry.issuer_bound,
         news_page=entry.news_page,
-        tier_from_headline=(
-            entry.tier_from_headline or entry.content_policy == SourceContentPolicy.HEADLINE_LINK_DATE_ONLY
-        ),
     )
 
 
@@ -1635,7 +1625,6 @@ JAPAN_NEWS_PAGE_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
             "Tier from the headline (2026-12-16 follow-up): in the 90-day backtest 6 items reached High only "
             "through the excerpt's promotional prose; High must now be justified by the headline."
         ),
-        tier_from_headline=True,
     ),
     DailyNewsSourceEntry(
         source_id="ibiden-ir-rss", category=SourceCategory.OFFICIAL_IR, format=SourceFormat.RSS_ATOM,

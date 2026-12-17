@@ -148,7 +148,6 @@ def evaluate_entries(
         tier, reasons = classify_issuer_story(
             title, _classification_text(excerpt), SourceClass.OFFICIAL_COMPANY,
             issuer_names=issuer_name_forms(source.company_name, ticker), source_is_issuer_bound=source.issuer_bound,
-            headline_must_justify=source.tier_from_headline or headline_only,
         )
         published_titles.append((title, published))
         outcomes.append(ItemOutcome(raw.published_at, title, raw.link, TIER_LABELS[tier], tuple(reasons)))

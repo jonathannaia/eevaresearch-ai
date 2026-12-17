@@ -6430,3 +6430,123 @@ It never rewrites text, and it recognises the note only by the exact shape
     one the caller vouches for". Revisit if the comparison is wanted back:
     show it on the card with a link to the earlier filing (R3).
   - No live headline carried the clause.
+
+## Issuer lane: High must come from the headline, for every source (2026-12-16)
+
+EVIDENCE_RULES G-H4, issuer lane. Live noise on Today: "Samsung and Meritage
+Homes Partner To Bring Samsung Appliances…" was High through a partner's
+"reports third quarter" boilerplate in the excerpt. "[CES Innovation Awards®
+2027 Honoree] UFS 5.0…" and "SK hynix presents vision… in IEDM 2026 plenary
+keynote" were High through a capacity figure in the product copy. The Today
+High list shows no release excerpt at all, so the reader cannot see what
+raised the tier.
+
+**The cap is the default, not an option.**
+- `classify_issuer_story` caps an excerpt-only High at Early for every
+  issuer source. Before, a source opted in with `tier_from_headline`, and
+  only headline-only sources and ispace did.
+- The flag and the `headline_must_justify` argument are removed, not
+  defaulted to True. Rejected: keeping the argument with a True default. A
+  switch that nothing should turn off is a switch someone will.
+- The excerpt's own reasons are kept after `excerpt_only_capped:<reason>`,
+  so the stored row still says what the excerpt matched.
+
+**Awards and event appearances are Background before any gate.**
+- They join the issuer lane's routine-disclosure check
+  (`_TIMELY_DISCLOSURE_ROUTINE_PATTERNS`), which runs on the headline before
+  every gate. The earlier low-signal format check only blocked the weak
+  gates, so a hard gate on the excerpt (a capacity figure) still reached
+  High.
+- Awards: the existing `certification_or_award` kind now also takes
+  "honoree", any "award(s)"/"awarded" and "wins … honor". It still steps
+  aside for money ("$876 Million Award", "$7.86 Billion CHIPS Act Award"), a
+  contract or order ("NASA Awards L3Harris Contract…"), public funding, a
+  public customer awarding work, or a quantified business event in the
+  headline.
+- Event appearances, a new kind: keynote, plenary, fireside chat, a panel
+  discussion or joining a panel, "presents/shares … vision", and a named
+  conference ("at/in IEDM, CES, OCP Global Summit, ISSCC, COMPUTEX, GTC,
+  SC26…", a "CES 2027:" prefix, or "at <Name> Summit/Symposium/
+  Conference/Expo/Congress/Forum").
+  - The exception is a quantified business event in the same headline:
+    money, a quantified commitment, earnings, a dividend action, a
+    definitive transaction, a timely-disclosure High phrase, or an anchor
+    with a real magnitude. A conference year is not a magnitude.
+  - Rockwell's "to Present at Morgan Stanley Conference; Approves $1
+    Billion Stock Repurchase" stays High.
+  - A bare "panel" (display or solar panels) and a bare "vision"
+    ("Night-Vision Systems") never match.
+- The 2026-09-18 refinement that kept "Intel Foundry Details Process
+  Milestones … at VLSI Symposium" at Early is replaced: a named conference
+  without a quantified event is Background now.
+
+**Headline gates the cap would otherwise have hidden.** Once High had to
+come from the headline, real events that only the excerpt had matched fell
+short. Each is narrow and still needs its number:
+- Quarterly results in the issuer's own words: "Applied Materials Announces
+  Third Quarter 2026 Results", "reports results for the first quarter",
+  "Earnings Guidance for Third Quarter".
+  - Headline only, never the excerpt.
+  - Never a notice about results ("Earnings Date", "Conference Call",
+    "Webcast", "to Report", "Sets").
+- "USD 1 Billion" / "US$" is read as dollars.
+- "Proposed $15 Billion Common Stock Offering": stock, share, equity and
+  notes offerings are anchors. A bare "offering" never is.
+- "Award(s)" and a capital project (fab, facility, plant, campus, center,
+  headquarters) are commitment terms, tried last. The $100M / ¥10bn floor
+  still applies.
+- A unit quantity in the headline (added 2026-12-17): a number, with up to
+  two words between it and the unit, before GPUs, chips, wafers, units,
+  satellites or shipments, or an energy figure (MW, GW, TWh, MWh, GWh).
+  "AWS and NVIDIA to Deliver 2 Million Additional GPUs" is High through
+  `quantified_units:GPUs`.
+  - Never a size, node or model number ("3 nm chips", "300 mm wafers",
+    "MI450 GPUs"), a bare year ("CES 2026 Chips"), or equity or
+    organisational units ("Restricted Stock Units", "3 Business Units").
+  - Added only when no other quantified gate fired, so "Deploy up to 2.8
+    GW" keeps its single `quantified_change` reason.
+  - It also counts as a quantified business event for the award and event
+    exceptions.
+- Still not added: unquantified contract awards ("US Navy Awards L3Harris
+  Imaging Contract", "Contract with SSC Space for Two Alpha Launches").
+  They stay Early.
+
+**Scheduling notices are Background (added 2026-12-17).** US-style notices
+join the `results_date_notice` routine kind:
+- "Schedules … Earnings Release / Conference Call / Webcast";
+- "to Webcast … Conference Call", "Conference Call Notice";
+- "to Report / to Announce … Results (on <date>)";
+- "Sets (the) Date / Conference Call for … Results";
+- "Earnings (Release) Date";
+- "Conference Call to Review";
+- "… Results Webcast", "Financial Conference Call", "Webcast Schedule".
+
+They were High (when the excerpt carried figures) or Early
+(`scheduling_notice_not_yet_substantive`). A date is not news; the results
+are.
+- A headline that reports results ("Reports", "Posts", "Delivers") is never
+  a notice, even if it also names the call.
+- "Expects to Report" is not a notice: a preliminary result may follow.
+- "Qualcomm Earnings Release Available on Company's Investor Relations
+  Website" is a release, not a notice, and keeps its tier.
+
+**Stored rows.** Tiers are computed once, at ingestion.
+- `scripts/repair_issuer_story_tiers.py` re-tiers `daily_news_stories` with
+  the inputs ingestion used. It looks up `issuer_bound` in the registry by
+  company and link host, and skips a story when entries disagree.
+- Dry run by default. `--apply` writes in one transaction, guarded by
+  version and old tier, and adds a state-transition row recording the old
+  tier and reasons. It then reads the rows back.
+- `--downgrades-only` leaves promotions alone. It is not used: the decision
+  on 2026-12-17 was to keep the promotions, so `--apply` writes every move.
+- Predicted from production on 2026-12-17. These come from headline inputs;
+  the dry run is exact.
+
+  | Move | Count | What moves |
+  |---|---|---|
+  | High → Early | 66 | |
+  | High → Background | 19 | 5 awards and events, 14 scheduling notices |
+  | Early → Background | 30 | 7 events, 23 scheduling notices |
+  | Background → High | 14 | earnings releases and the Intel offering |
+
+  The AWS GPUs item no longer moves.

@@ -10,6 +10,9 @@ checker for each (G-M2, third bullet). Each fixed gap in §3 carries a
 **Status** line saying what changed and what is left. The inventory in §2
 still describes main at 44adcb4.
 
+Update, 2026-12-16 (branch `fix/issuer-high-from-headline`): G-H4 is fixed for
+the issuer lane. The editorial lane part is still open (see its Status line).
+
 This document has three parts:
 
 1. **The standard.** Every piece of text or number a reader sees has one
@@ -383,6 +386,30 @@ Severity:
 - When `translation_unavailable` is set, no description is shown, but it is
   still classified (see also G-M8).
 - Breaks R8.
+- **Status (2026-12-16, branch `fix/issuer-high-from-headline`): fixed for the
+  issuer lane.**
+  - `classify_issuer_story` now caps an excerpt-only High at Early for every
+    source. The per-source opt-in (`tier_from_headline`, the
+    `headline_must_justify` argument) is gone, so no registry entry can turn
+    it off. The excerpt's reasons are kept behind `excerpt_only_capped:`.
+  - Awards and honours ("Honoree", "Award(s)", "Awarded", "wins … honor")
+    are Background unless the headline names money, a contract or order,
+    public funding or a public customer awarding work, or a quantified
+    business event. Event appearances (keynote, plenary, panel, fireside
+    chat, "presents … vision", a named conference) are Background unless
+    the headline carries a quantified business event. Both run on the
+    headline before any gate, so no excerpt figure can lift them.
+  - Real events that are only in the headline still reach High on the
+    headline alone: quarterly results in the issuer's own words, "USD 1
+    Billion", a priced or proposed stock offering, a money award, a
+    capital project with its amount, a unit quantity ("2 Million
+    Additional GPUs", "1 GW").
+  - Scheduling notices ("Schedules … Earnings Release", "to Webcast …
+    Conference Call", "to Report … Results on <date>") are Background
+    results-date notices, before any gate.
+  - Stored rows: `scripts/repair_issuer_story_tiers.py` (dry run first).
+  - Still open: the editorial lane (`editorial_pipeline.py:490,498`) and the
+    `translation_unavailable` point.
 
 **G-H5. A future feed timestamp becomes the retrieval time, shown as the publication time.**
 - `rss_atom_client.py:117-119`: `if parsed > now + _FUTURE_TOLERANCE: return now.isoformat()`.
@@ -620,6 +647,7 @@ demonstrate". The boot read behind it (`app.py:469`) is unguarded.
 - **G-L4** Date helpers return the raw input on a parse failure (`formatting.py:30,40,72`); a missing day renders "Published " with no date (`feed_rows.py:short_date:304`, `:385`).
 - **G-L5** JSON-backend store read failures look like empty stores (`editorial_story_store.py:62-65`, `daily_news_store.py:81-84`, `theme_store.py:108-116`).
 - **G-L6** Legacy untiered stories are tiered at read time under rules that omit `headline_must_justify` (`daily_news_pipeline.py:249-252`), shown with the same badge as a stored tier.
+  **Status (2026-12-16):** the missing cap is fixed with G-H4. The cap is inside `classify_issuer_story`, so the read-time path applies it too. The shared badge is still open.
 - **G-L7** A future `last_success_at` reads "just now" on Coverage and the Company page (`coverage_health.py:99-101`).
 - **G-L8** Hard-coded or drifting copy: "Taiwan and China are not connected yet" (`dashboard.py:211`) vs the registry's gaps; Methodology feed counts omit env-enabled gated sources; About still names Dashboard, Filings and Signals and refers to price figures that no page renders (`about.py:213-225`).
 - **G-L9** NOT_MATERIAL always shows "routine ownership update" (`radar_status.py:40`), even when a different gate set it (operator page).

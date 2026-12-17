@@ -319,6 +319,14 @@ _MATERIALITY_ANCHOR_KEYWORDS: tuple[str, ...] = (
     "contract", "deploy", "deploys", "deployed", "deploying", "deployment",
     "deployments", "order", "orders", "revenue",
     "pricing", "price increase", "price cut", "expansion", "investment",
+    # A priced or proposed securities offering ("Proposed $15 Billion
+    # Common Stock Offering"), G-H4 (2026-12-16): once High had to come
+    # from the headline, the "Upsize and Pricing of $20 Billion ...
+    # Offering" headline stayed High through "pricing" while its
+    # "Proposed $15 Billion ..." sibling fell to Background. Compound
+    # forms only (never a bare "offering": "product offering"), and Gate
+    # B still needs a number in the same sentence.
+    "stock offering", "share offering", "equity offering", "notes offering",
     # "guidance" is deliberately NOT a plain member of this list —
     # financial-guidance disambiguation (Signals precision follow-up,
     # design/SIGNALS_PRECISION_FOLLOWUP_RETAIL_BOILERPLATE_GUIDANCE_
@@ -480,6 +488,49 @@ _EARNINGS_KEYWORDS: tuple[str, ...] = (
     # notice in these words is results_date_notice, caught first.
     "financial announcement",
 )
+
+# A quarterly results release named in the HEADLINE in the issuer's own
+# words, with the year or "record" between the quarter and "results":
+# "Applied Materials Announces Third Quarter 2026 Results", "Samsung
+# Electronics Announces Third Quarter 2026 Results", "Arm delivers record
+# first-quarter for total revenue" (G-H4, 2026-12-16: once High had to
+# come from the headline, these fell to Background on their headline).
+# Headline only, never the excerpt, so it adds no excerpt-only match.
+_HEADLINE_QUARTER_RESULTS_PATTERN = re.compile(
+    r"\b(?:announces|reports|posts|delivers|releases)\b[^.;:]{0,40}?"
+    r"\b(?:first|second|third|fourth|1st|2nd|3rd|4th)[- ]quarter\b[^.;:]{0,30}?\b(?:results|earnings|revenue)\b"
+    # "Arm Holdings plc reports results for the first quarter of ...",
+    # "Samsung Electronics Announces Earnings Guidance for Third Quarter
+    # 2026" (its preliminary results).
+    r"|\b(?:announces|reports|posts|releases)\s+(?:its\s+)?(?:results|earnings guidance)\s+for\s+(?:the\s+)?"
+    r"(?:first|second|third|fourth|1st|2nd|3rd|4th)[- ]quarter\b",
+    re.IGNORECASE,
+)
+
+
+# A notice ABOUT a results release, not the release: "KLA Announces Third
+# Quarter Fiscal Year 2026 Earnings Date", "... Earnings Date and Webcast",
+# "Equinix Sets Conference Call for Third-Quarter Results".
+_HEADLINE_RESULTS_LOGISTICS_PATTERN = re.compile(
+    r"\b(?:earnings|results|release|announcement)\s+dates?\b|\bdates?\s+(?:for|of)\b|\bconference calls?\b|"
+    r"\bwebcasts?\b|\bschedul\w*\b|\bto (?:review|report|announce)\b|\bsets?\b",
+    re.IGNORECASE,
+)
+
+
+def _earnings_hits(text: str, headline: str) -> tuple[str, ...]:
+    """_EARNINGS_KEYWORDS in the text, then a quarterly results release
+    named in the headline (_HEADLINE_QUARTER_RESULTS_PATTERN), never a
+    notice about one (_HEADLINE_RESULTS_LOGISTICS_PATTERN)."""
+    hits = _contains_any(text, _EARNINGS_KEYWORDS)
+    if not hits and headline:
+        if (
+            _HEADLINE_QUARTER_RESULTS_PATTERN.search(headline)
+            and not _HEADLINE_RESULTS_LOGISTICS_PATTERN.search(headline)
+        ):
+            hits = ("quarter results in headline",)
+    return hits
+
 
 # A future-tense/logistics signal — its presence means _EARNINGS_KEYWORDS
 # alone is not enough (see _classify_core). "webcast schedule"/"earnings
@@ -708,6 +759,17 @@ _COMMITMENT_TERM_PATTERN = re.compile(
     r"orders?|financ(?:e|es|ing)|fund(?:s|ed|ing)?|supply)\b",
     re.IGNORECASE,
 )
+# A money award ("... Program with $876 Million Award", L3Harris), G-H4
+# 2026-12-16: once High had to come from the headline, it needs a
+# headline gate. Tried last, so a CHIPS Act award keeps its "chips act"
+# reason; the currency floor still applies.
+_AWARD_TERM_PATTERN = re.compile(r"\b(?:awards?|awarded)\b", re.IGNORECASE)
+# A capital project named with its money ("Applied Materials Unveils $5
+# Billion EPIC Center in Silicon Valley"), G-H4 2026-12-16. Tried last;
+# the currency floor still applies.
+_CAPITAL_PROJECT_TERM_PATTERN = re.compile(
+    r"\b(?:fabs?|facilit(?:y|ies)|plants?|campus(?:es)?|cent(?:er|re)s?|headquarters)\b", re.IGNORECASE,
+)
 # Issuer-specific government/industrial-policy awards qualify as a
 # commitment term. A bare "grant" does not — only one with explicit
 # public-policy context (CHIPS Act, a government/federal/state grant, a
@@ -728,7 +790,10 @@ _CSR_IMPACT_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _CURRENCY_AMOUNT_PATTERN = re.compile(
-    r"(?P<currency>[$£€¥])\s?(?P<number>\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?(?P<unit>billion|million|bn|mn|b|m)?\b",
+    # "USD 1 Billion" / "US$1 billion" are dollars too (G-H4, 2026-12-16:
+    # "Samsung To Invest USD 1 Billion in AI Infrastructure Company Helix"
+    # was not read as money from its headline).
+    r"(?P<currency>US\$|USD\s|[$£€¥])\s?(?P<number>\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?(?P<unit>billion|million|bn|mn|b|m)?\b",
     re.IGNORECASE,
 )
 _CURRENCY_UNIT_MULTIPLIERS = {"billion": 1e9, "bn": 1e9, "b": 1e9, "million": 1e6, "mn": 1e6, "m": 1e6}
@@ -749,7 +814,8 @@ def _headline_currency_amount(headline: str) -> str | None:
     or as a full comma-grouped figure, or None. A magnitude check, not a
     valuation — no exchange-rate conversion."""
     for match in _CURRENCY_AMOUNT_PATTERN.finditer(headline):
-        floor = _COMMITMENT_AMOUNT_FLOORS.get(match.group("currency"))
+        currency = match.group("currency")
+        floor = _COMMITMENT_AMOUNT_FLOORS.get("$" if currency.upper().startswith("US") else currency)
         if floor is None:
             continue
         value = float(match.group("number").replace(",", ""))
@@ -766,8 +832,50 @@ def _definitive_transaction_hit(headline: str) -> str | None:
     return match.group(0).lower()
 
 
+# A unit quantity in the headline (2026-12-17): "AWS and NVIDIA to
+# Deliver 2 Million Additional GPUs ..." names a quantified business
+# event as surely as a dollar amount does. Units: GPUs, chips, wafers,
+# units, satellites, shipments, and energy (MW/GW/TWh/MWh/GWh). Up to
+# two words may stand between the number and the unit ("2 Million
+# Additional GPUs"). Never a size, a node or a model number ("3 nm
+# chips", "300 mm wafers", "MI450 GPUs", "Restricted Stock Units"), and
+# never a bare year ("CES 2026 Chips"). A contract award with no amount
+# stays where it was: a count of launches or missions is not a unit.
+_HEADLINE_UNIT_QUANTITY_PATTERN = re.compile(
+    r"(?<![\w.,])(?P<num>\d[\d,]*(?:\.\d+)?)(?:\s*(?P<scale>thousand|million|billion|[km])\b)?"
+    r"(?P<between>(?:\s+[A-Za-z][\w-]*){0,2}?)\s+(?P<unit>GPUs?|chips|wafers|units|satellites|shipments)\b"
+    r"|(?<![\w.,])\d[\d,]*(?:\.\d+)?\s?(?P<energy>GW|MW|TWh|GWh|MWh|gigawatts?|megawatts?|terawatt[- ]hours?)\b",
+    re.IGNORECASE,
+)
+_UNIT_QUANTITY_BLOCKING_WORDS = frozenset({
+    "nm", "mm", "millimeter", "millimeters", "millimetre", "millimetres", "inch", "inches",
+    "layer", "layers", "high", "business", "operating", "reporting", "stock", "share",
+    "restricted", "performance",
+})
+_YEAR_PATTERN = re.compile(r"(?:19|20)\d\d")
+
+
+def _headline_unit_quantity_hit(headline: str) -> str | None:
+    """The unit of the first real unit quantity in the headline, or None."""
+    if not headline:
+        return None
+    for match in _HEADLINE_UNIT_QUANTITY_PATTERN.finditer(headline):
+        if match.group("energy"):
+            return match.group("energy")
+        if not match.group("scale") and _YEAR_PATTERN.fullmatch(match.group("num")):
+            continue
+        between = {word.lower() for word in match.group("between").split()}
+        if between & _UNIT_QUANTITY_BLOCKING_WORDS:
+            continue
+        return match.group("unit")
+    return None
+
+
 def _quantified_commitment_hit(headline: str) -> str | None:
-    term = _COMMITMENT_TERM_PATTERN.search(headline) or _POLICY_AWARD_PATTERN.search(headline)
+    term = (
+        _COMMITMENT_TERM_PATTERN.search(headline) or _POLICY_AWARD_PATTERN.search(headline)
+        or _AWARD_TERM_PATTERN.search(headline) or _CAPITAL_PROJECT_TERM_PATTERN.search(headline)
+    )
     amount = _headline_currency_amount(headline)
     if not term or not amount or _CSR_IMPACT_PATTERN.search(headline):
         return None
@@ -829,6 +937,15 @@ def _issuer_is_named(text: str, forms: IssuerNameForms) -> bool:
 # What a results-date notice is about: results, or (TEL, SCREEN) a
 # "financial announcement".
 _RESULTS_OBJECT = r"(?:results\b|financial announcements?\b)"
+# Trade shows and technical conferences an issuer appears at (event
+# appearances below). Whole names only, matched as words.
+_NAMED_CONFERENCE = (
+    r"(?:IEEE\s+)?(?:IEDM|ISSCC|VLSI(?:\s+Symposium)?|CES|OCP(?:\s+Global\s+Summit)?|COMPUTEX|InnoVEX|GTC|"
+    r"MWC|Hot\s+Chips|SEMICON(?:\s+[A-Z][a-z]+)?|FMS|Flash\s+Memory\s+Summit|Future\s+of\s+Memory\s+and\s+Storage|"
+    r"Super\s*Computing|SC\d\d|ISC(?:\s+High\s+Performance)?|OFC|ECOC|DAC|IFA|Display\s+Week|IMW|"
+    r"AI\s+Infra\s+Summit|Hot\s+Interconnects|RSA\s+Conference|Embedded\s+World|electronica|"
+    r"Japan\s+Mobility\s+Show|CEATEC|SEMICON\s+Japan|Nepcon|iREX|Automate)\b"
+)
 _TIMELY_DISCLOSURE_ROUTINE_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
     # "Notice regarding Status of Acquisition of Treasury Shares" (Murata),
     # "Notice Concerning Results of Acquisition of Own Shares Through
@@ -870,6 +987,28 @@ _TIMELY_DISCLOSURE_ROUTINE_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
         re.compile(r"\b(?:(?:financial|business|earnings) )?results (?:announcement|release|disclosure) schedule\b", re.IGNORECASE),
         re.compile(r"\b(?:dates?|schedules?) (?:of|for) (?:the )?(?:[\w-]+ ){0,4}financial announcements?\b", re.IGNORECASE),
         re.compile(r"\bfinancial announcements? (?:dates?|schedules?)\b", re.IGNORECASE),
+        # US-style scheduling notices (2026-12-17): "Qualcomm Schedules
+        # Second Quarter Fiscal 2026 Earnings Release and Conference Call",
+        # "Amazon.com to Webcast Third Quarter 2026 Financial Results
+        # Conference Call", "AMD to Report Fiscal Second Quarter 2026
+        # Financial Results", "Arista Networks to Announce Q2 2026 Financial
+        # Results on Tuesday, August 4, 2026", "NVIDIA Sets Conference Call
+        # for Third-Quarter Financial Results", "L3Harris Sets Date for Third
+        # Quarter 2026 Earnings Release", "Synopsys Announces Earnings
+        # Release Date ...", "MaxLinear, Inc. Announces Conference Call to
+        # Review ...", "Cadence Announces First Quarter 2026 Financial
+        # Results Webcast", "Quanta Services Announces ... Earnings Release
+        # & Webcast Schedule". A headline that reports results ("Reports",
+        # "Posts", "Delivers") is never a notice: see _timely_disclosure_hit.
+        re.compile(r"\bschedul(?:e|es|ed|ing)\b.{0,80}\b(?:earnings (?:releases?|calls?|announcements?)|conference calls?|webcasts?)\b", re.IGNORECASE),
+        re.compile(r"\b(?:webcast|conference call) schedule\b", re.IGNORECASE),
+        re.compile(r"\bto webcast\b.{0,100}\bconference calls?\b", re.IGNORECASE),
+        re.compile(r"\bconference calls? notice\b", re.IGNORECASE),
+        re.compile(r"(?<!expects )(?<!expected )\bto (?:report|announce|release)\b.{0,100}\b(?:results|earnings)\b", re.IGNORECASE),
+        re.compile(r"\bsets? (?:the )?(?:date|conference call|webcast)\b.{0,100}\b(?:results|earnings)\b", re.IGNORECASE),
+        re.compile(r"\bearnings (?:release |announcement )?dates?\b", re.IGNORECASE),
+        re.compile(r"\b(?:conference calls?|webcasts?) to (?:review|discuss)\b", re.IGNORECASE),
+        re.compile(r"\bresults (?:webcast|conference call)s?\b|\b(?:financial|earnings) conference calls?\b", re.IGNORECASE),
     ),
     # "DISCO Acquires SBT Validation for GHG Emissions Reduction
     # Targets": a validation, certification, approval, rating, award or
@@ -883,6 +1022,48 @@ _TIMELY_DISCLOSURE_ROUTINE_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
             r"awards?|accreditations?|accredited)\b",
             re.IGNORECASE,
         ),
+        # Awards and honours (G-H4, 2026-12-16): "[CES Innovation Awards®
+        # 2027 Honoree] UFS 5.0: ..." (Samsung) and "SK hynix Wins Major
+        # Honor at GSA Awards ..." both reached High through a capacity
+        # figure in the product copy. Any "award(s)" or "honoree" in the
+        # headline is a recognition unless it names money, a contract or
+        # order, public funding or a quantified business event
+        # (_is_material_award_or_approval): "US Army Awards L3Harris $500M
+        # IDIQ Counter-UAS Contract", "$876 Million Award" and "NASA Awards
+        # L3Harris Contract ..." keep their tier.
+        re.compile(r"\bhonorees?\b", re.IGNORECASE),
+        re.compile(r"\bawards?\b|\bawarded\b", re.IGNORECASE),
+        re.compile(r"\bwins?\b.{0,60}\bhonou?rs?\b", re.IGNORECASE),
+    ),
+    # Event appearances (G-H4, 2026-12-16): a keynote, plenary, panel,
+    # fireside chat, a "presents its vision" talk, or an item framed by a
+    # named conference ("... in IEDM 2026 plenary keynote", "... at OCP
+    # Global Summit 2026"). The talk is not the news; a figure in the
+    # talk's write-up lifted "SK hynix presents vision for integrated AI
+    # memory platform in IEDM 2026 plenary keynote" to High. Background
+    # unless the headline itself also carries a quantified business event
+    # (_headline_has_quantified_business_event): "Rockwell Automation to
+    # Present at Morgan Stanley Conference; Approves $1 Billion Stock
+    # Repurchase" stays High. Never a bare "panel" ("display panel",
+    # "solar panel") or "vision" ("Night-Vision Systems").
+    "event_appearance": (
+        re.compile(r"\bkeynotes?\b", re.IGNORECASE),
+        re.compile(r"\bplenary\b", re.IGNORECASE),
+        re.compile(r"\bfireside chats?\b", re.IGNORECASE),
+        re.compile(r"\bpanel (?:discussions?|sessions?)\b|\bpanelists?\b", re.IGNORECASE),
+        re.compile(r"\b(?:joins?|joined|on|hosts?|hosted|moderates?|moderated|leads?)\s+(?:an?\s+|the\s+)?(?:[\w-]+\s+){0,3}panel\b", re.IGNORECASE),
+        re.compile(
+            r"\b(?:presents?|presented|presenting|shares?|shared|sharing|outlines?|outlined|unveils?|unveiled)\s+"
+            r"(?:its\s+|a\s+|an\s+|the\s+|their\s+|our\s+)?(?:[\w-]+\s+){0,4}visions?\b",
+            re.IGNORECASE,
+        ),
+        re.compile(rf"\b(?:at|in|during)\s+(?:the\s+)?{_NAMED_CONFERENCE}", re.IGNORECASE),
+        re.compile(rf"^\W*{_NAMED_CONFERENCE}[^:]{{0,30}}:", re.IGNORECASE),
+        re.compile(rf"\[[^\]]*{_NAMED_CONFERENCE}[^\]]*\]", re.IGNORECASE),
+        # "at <Capitalised Name> Summit/Symposium/Conference/Expo/
+        # Congress/Forum": case-sensitive on purpose, as in
+        # _PRESENTATION_OR_VENUE_PATTERNS.
+        re.compile(r"\b(?:at|in|during)\s+(?:the\s+)?(?:[A-Z][\w&'.-]*\s+){0,4}(?:Summit|Symposium|Conference|Expo|Congress|Forum)\b"),
     ),
     # "Announcement Concerning Absorption-type Merger with a Wholly Owned
     # Subsidiary and Closure of its Business Site" (Murata). An internal
@@ -1059,7 +1240,7 @@ def _headline_carries_high_event(headline: str) -> bool:
     Early caps from pulling down a combined title."""
     return (
         _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_HIGH_PATTERNS) is not None
-        or bool(_contains_any(headline, _EARNINGS_KEYWORDS))
+        or bool(_earnings_hits(headline, headline))
         or bool(_matched_dividend_actions(headline))
         or _definitive_transaction_hit(headline) is not None
     )
@@ -1073,6 +1254,14 @@ _REAL_ACQUISITION_OBJECT_PATTERN = re.compile(
     r"compan(?:y|ies) (?:of|from)|contracts?|orders?|purchase orders?)\b",
     re.IGNORECASE,
 )
+# A public customer awarding work ("NASA Awards ... Mission", "Space Force
+# Awards ..."): an award of work, not a badge, even with no contract word.
+_PUBLIC_CUSTOMER_AWARD_PATTERN = re.compile(
+    r"\b(?:NASA|ESA|JAXA|DARPA|NOAA|Space Force|Air Force|U\.?S\.? Army|US Army|Navy|Marine Corps|"
+    r"Department of (?:Defense|Energy|War)|DoD|DOE|Pentagon|Missile Defense Agency|Defence|Defense)\b.{0,40}"
+    r"\bawards?\b|\bawarded\b.{0,60}\b(?:by|from)\s+(?:the\s+)?(?:NASA|ESA|JAXA|DARPA|NOAA|"
+    r"U\.?S\.? (?:Army|Navy|Air Force|Space Force)|Department of (?:Defense|Energy|War)|Pentagon)\b",
+)
 # A notice that results will be disclosed late ("Notice Regarding the
 # Disclosure of the Financial Results for the Second Quarter ...,
 # Exceeding 45 Days After the Quarter-End", Nidec). Not results, and not
@@ -1085,6 +1274,14 @@ _RESULTS_DISCLOSURE_DELAY_PATTERN = re.compile(
 )
 
 
+# A headline that reports results is a results release, not a date
+# notice, even when it also names the call ("Reports Third Quarter
+# Results and Schedules Conference Call").
+_RESULTS_REPORTED_VERB_PATTERN = re.compile(
+    r"\b(?:reports|reported|posts|posted|delivers|delivered)\b", re.IGNORECASE,
+)
+
+
 def _timely_disclosure_hit(headline: str, table: dict[str, tuple[re.Pattern[str], ...]]) -> str | None:
     """The first matching kind in `table` for this headline, or None."""
     if not headline:
@@ -1093,8 +1290,38 @@ def _timely_disclosure_hit(headline: str, table: dict[str, tuple[re.Pattern[str]
         if any(pattern.search(headline) for pattern in patterns):
             if kind == "certification_or_award" and _is_material_award_or_approval(headline):
                 continue
+            if kind == "event_appearance" and _headline_has_quantified_business_event(
+                headline, include_transactions=True,
+            ):
+                continue
+            if kind == "results_date_notice" and _RESULTS_REPORTED_VERB_PATTERN.search(headline):
+                continue
             return kind
     return None
+
+
+def _headline_has_quantified_business_event(headline: str, *, include_transactions: bool = False) -> bool:
+    """True when the HEADLINE ITSELF carries a quantified business event:
+    money (a currency amount), a quantified commitment, earnings, a
+    dividend action, a timely-disclosure High phrase, or a materiality
+    anchor with a real magnitude ("2.8 GW", "40%"). A bare year ("IEDM
+    2026") is never a magnitude (_has_numeric_magnitude does not match
+    one). `include_transactions` adds a definitive transaction ("...
+    Acquires ...") for event appearances; the award rule leaves it out,
+    because "acquires" is exactly the verb of "DISCO Acquires SBT
+    Validation" and a real acquisition there is already recognised by
+    _REAL_ACQUISITION_OBJECT_PATTERN."""
+    return bool(
+        _CURRENCY_AMOUNT_PATTERN.search(headline)
+        or _quantified_commitment_hit(headline)
+        or _earnings_hits(headline, headline)
+        or _matched_dividend_actions(headline)
+        or _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_HIGH_PATTERNS) is not None
+        or _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_PRE_GATE_HIGH_PATTERNS) is not None
+        or (_has_numeric_magnitude(headline) and _matched_anchor_keywords(headline, _MATERIALITY_ANCHOR_KEYWORDS))
+        or _headline_unit_quantity_hit(headline) is not None
+        or (include_transactions and _definitive_transaction_hit(headline) is not None)
+    )
 
 
 # An approval that changes what the company may do — export or sell,
@@ -1110,12 +1337,15 @@ def _is_material_award_or_approval(headline: str) -> bool:
     """True when a "certification_or_award" headline is a real event
     after all: it also names an acquisition of a company, shares or a
     business, a contract or order, money (a currency amount or public
-    funding), or a regulatory approval to do something."""
+    funding), a regulatory approval to do something, or a quantified
+    business event."""
     return bool(
         _REAL_ACQUISITION_OBJECT_PATTERN.search(headline)
         or _CURRENCY_AMOUNT_PATTERN.search(headline)
         or _POLICY_AWARD_PATTERN.search(headline)
         or _REGULATORY_APPROVAL_CONTEXT_PATTERN.search(headline)
+        or _PUBLIC_CUSTOMER_AWARD_PATTERN.search(headline)
+        or _headline_has_quantified_business_event(headline)
     )
 
 
@@ -1545,7 +1775,7 @@ def _classify_core(
 
     # Gate A2 — earnings, only when not disqualified by scheduling
     # language (see "Earnings vs. scheduling" in the module docstring).
-    earnings_hit = _contains_any(text, _EARNINGS_KEYWORDS)
+    earnings_hit = _earnings_hits(text, headline)
     scheduling_hit = _contains_any(text, _SCHEDULING_KEYWORDS)
     unambiguous_actual_result = bool(_contains_any(text, _UNAMBIGUOUS_ACTUAL_RESULT_KEYWORDS))
     earnings_qualifies = bool(earnings_hit) and (not scheduling_hit or unambiguous_actual_result)
@@ -1620,6 +1850,11 @@ def _classify_core(
         commitment_hit = _quantified_commitment_hit(headline)
         if commitment_hit and not survey_content:
             reasons.append(f"quantified_commitment:{commitment_hit}")
+        unit_hit = _headline_unit_quantity_hit(headline)
+        # Only when no quantified gate has fired already: "Deploy up to
+        # 2.8 GW" keeps its single quantified_change reason.
+        if unit_hit and not survey_content and not any(r.startswith("quantified_") for r in reasons):
+            reasons.append(f"quantified_units:{unit_hit}")
         disclosure_hit = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_HIGH_PATTERNS)
         if disclosure_hit:
             reasons.append(f"timely_disclosure:{disclosure_hit}")
@@ -2020,7 +2255,6 @@ _EXCERPT_ONLY_REASON_PREFIX = "excerpt_only_capped"
 def classify_issuer_story(
     headline: str | None, excerpt: str | None, source_class: SourceClass,
     *, issuer_names: IssuerNameForms | None = None, source_is_issuer_bound: bool = False,
-    headline_must_justify: bool = False,
 ) -> tuple[NewsMaterialityTier, tuple[str, ...]]:
     """Issuer-lane classification (daily_news_pipeline.py). SourceClass is
     always OFFICIAL_COMPANY in this pipeline today (see SourceClass's own
@@ -2039,10 +2273,13 @@ def classify_issuer_story(
     Issuer-lane essay headlines are recognised either way (see "Low-
     signal formats" in the module docstring).
 
-    `headline_must_justify` (Japan step 1 follow-up, 2026-12-16): the
-    source's card never shows its excerpt (a headline-only source) or
-    the source is configured to tier on its headline. High must then
-    be reachable from the headline alone: when it is reached only with
+    High must be reachable from the headline alone, for EVERY issuer
+    source (EVIDENCE_RULES G-H4, 2026-12-16; it was opt-in per source
+    before). The Today High list and the Company timeline show no
+    release excerpt at all, and a card shows at most its first 400
+    characters, so an excerpt-only match ("battery capacity" deep in a
+    product release, "reports third quarter" in a partner's boilerplate)
+    is a tier the reader cannot check. When High is reached only with
     the excerpt, the tier is capped at Early and the original reasons
     are kept behind an "excerpt_only_capped:<reason>" marker. Nothing
     is ever raised here."""
@@ -2050,7 +2287,7 @@ def classify_issuer_story(
         headline, excerpt, source_class, issuer_names=issuer_names, source_is_issuer_bound=source_is_issuer_bound,
     )
     tier, reasons = combined
-    if not headline_must_justify or tier is not NewsMaterialityTier.HIGH_SIGNAL or not (excerpt or "").strip():
+    if tier is not NewsMaterialityTier.HIGH_SIGNAL or not (excerpt or "").strip():
         return combined
     headline_tier, _ = _classify_issuer_text(
         headline, None, source_class, issuer_names=issuer_names, source_is_issuer_bound=source_is_issuer_bound,
