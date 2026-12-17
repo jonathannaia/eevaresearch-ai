@@ -853,6 +853,12 @@ _UNIT_QUANTITY_BLOCKING_WORDS = frozenset({
     "restricted", "performance",
 })
 _YEAR_PATTERN = re.compile(r"(?:19|20)\d\d")
+# A program identifier is a name, not a quantity (2026-12-17): "SDA
+# Tranche 3 Missile Tracking Satellites", "Phase 2", "Block 5", "Gen 4",
+# "Mission 7", "Batch 3", "Lot 12", "Series 9".
+_PROGRAM_IDENTIFIER_BEFORE_PATTERN = re.compile(
+    r"\b(?:tranche|phase|block|gen|generation|mission|batch|lot|series)\s*[#-]?\s*$", re.IGNORECASE,
+)
 
 
 def _headline_unit_quantity_hit(headline: str) -> str | None:
@@ -860,6 +866,8 @@ def _headline_unit_quantity_hit(headline: str) -> str | None:
     if not headline:
         return None
     for match in _HEADLINE_UNIT_QUANTITY_PATTERN.finditer(headline):
+        if _PROGRAM_IDENTIFIER_BEFORE_PATTERN.search(headline[:match.start()]):
+            continue
         if match.group("energy"):
             return match.group("energy")
         if not match.group("scale") and _YEAR_PATTERN.fullmatch(match.group("num")):
@@ -1706,6 +1714,100 @@ _AUDIT_SUPERVISORY_BOARD_PATTERN = re.compile(
 )
 
 
+# Issuer lane (2026-12-17): High only for a change of CEO or CFO. The
+# repair dry run on 2026-12-17 showed Gate G promoting board appointments
+# and retirements ("AMD Appoints Tim Ryan to Board of Directors"), other
+# officers ("Equinix Names DD Dasgupta as Chief Marketing Officer") and a
+# non-change ("Arm CEO Rene Haas affirms long-term commitment to lead ...")
+# to High. On the issuer lane a board seat or another officer is
+# Background (_board_or_officer_change_hit); "affirms" is not a change.
+# "NVIDIA Board Reinstates Jensen Huang as President, CEO and Board
+# Director" stays High. The editorial lane keeps the broader Gate G.
+# CEO-equivalent roles (2026-12-17): at Japanese and Korean issuers the
+# top executive is the President / Representative Director (代表取締役,
+# 대표이사). Bare "President" is NOT a role: a US-style division or
+# subsidiary head ("Appoints Dave Zack President of Space & Mission
+# Systems", "Names ... President of Americas") is another officer. It
+# counts only as "President and CEO", "Representative Director and
+# President", or in "Change of/in President".
+_CEO_CFO_ROLE_PATTERN = re.compile(
+    r"\b(?:chief\s+(?:executive|financial)\s+officers?|co-?ceos?|ceos?|cfos?|"
+    r"representative\s+directors?(?:\s*(?:,|and|&)\s*president)?|"
+    r"president\s*(?:and|&)\s*(?:ceo|chief\s+executive\s+officer|representative\s+director))\b"
+    r"|대표이사|代表取締役",
+    re.IGNORECASE,
+)
+_CEO_CFO_CHANGE_PATTERN = re.compile(
+    r"\b(?:"
+    r"appoint(?:s|ed|ment|ments)?|names?|named|naming|"
+    r"promot(?:es?|ed|ion)|elevat(?:es?|ed)|"
+    r"resign(?:s|ed|ation)?|steps?\s+down|stepped\s+down|"
+    r"depart(?:s|ed|ure)?|exits?|retir(?:es?|ed|ement)|"
+    r"oust(?:s|ed|er)?|remov(?:es?|ed|al)|replac(?:es?|ed|ing|ement)|"
+    r"succeed(?:s|ed)|successor|succession|reinstat(?:es?|ed|ement)|"
+    r"interim|transition|returns?\s+as|takes?\s+over\s+as|hires?"
+    r")\b"
+    # Korean and Japanese change words; no word boundary inside CJK text
+    # ("대표이사변경", "代表取締役の異動").
+    r"|변경|선임|사임|해임|취임|교체|사퇴|異動|選任|辞任|就任|交代|退任|解任",
+    re.IGNORECASE,
+)
+# "Change of President", "Changes in Representative Directors", "Change
+# of CEO": "change" is a change word only right before a top role. It is
+# never a change word on its own ("CEO Says AI Will Change ...").
+_TOP_ROLE_CHANGE_PHRASE_PATTERN = re.compile(
+    r"\bchanges?\s+(?:of|in|to)\s+(?:the\s+|its\s+|our\s+)?(?:new\s+)?"
+    r"(?P<role>representative\s+directors?(?:\s*(?:,|and|&)\s*president)?|president(?:\s*(?:and|&)\s*(?:ceo|representative\s+director))?|"
+    r"ceo|cfo|chief\s+(?:executive|financial)\s+officer)\b",
+    re.IGNORECASE,
+)
+# Reaffirming a CEO's commitment, contract or role is not a change.
+_NOT_A_LEADERSHIP_CHANGE_PATTERN = re.compile(r"\b(?:re)?affirm(?:s|ed|ing)?\b|\bcommitment\b", re.IGNORECASE)
+# A seat on the board: "... Kimberly Fields to Board of Directors",
+# "Ellen Rubin Joins Quanta Services Board of Directors", "Retirement of
+# ... from Board of Directors". A CEO title in such a headline is the new
+# director's job elsewhere ("ATI Chair, President and Chief Executive
+# Officer"), not a change at this company.
+_BOARD_SEAT_PATTERN = re.compile(
+    r"\b(?:to|joins?|joined|from|on)\s+(?:its\s+|the\s+|our\s+)?(?:[\w&.'’-]+\s+){0,3}board\s+of\s+directors\b"
+    r"|\b(?:to|joins?|joined|from)\s+(?:its|the|our)\s+board\b",
+    re.IGNORECASE,
+)
+
+
+def _ceo_cfo_change_hit(headline: str) -> tuple[str, str] | None:
+    """(role, change) when the headline announces a change of CEO or
+    CFO, or of a CEO-equivalent (Representative Director, President in
+    "President and CEO" / "Change of President", 대표이사, 代表取締役): the
+    role and a change word within _GOVERNANCE_PROXIMITY_CHARS, or a
+    "Change of/in <role>" phrase; never a board seat or a reaffirmation."""
+    if not headline or _NOT_A_LEADERSHIP_CHANGE_PATTERN.search(headline) or _BOARD_SEAT_PATTERN.search(headline):
+        return None
+    phrase = _TOP_ROLE_CHANGE_PHRASE_PATTERN.search(headline)
+    if phrase:
+        return phrase.group("role"), "change"
+    for role in _CEO_CFO_ROLE_PATTERN.finditer(headline):
+        for change in _CEO_CFO_CHANGE_PATTERN.finditer(headline):
+            if role.start() <= change.start():
+                distance = change.start() - role.end()
+            else:
+                distance = role.start() - change.end()
+            if distance <= _GOVERNANCE_PROXIMITY_CHARS:
+                return role.group(0), change.group(0)
+    return None
+
+
+def _board_or_officer_change_hit(headline: str) -> bool:
+    """Issuer lane: a governance headline that is not a CEO/CFO change (a
+    board seat, another officer, a reaffirmation) and carries no
+    quantified business event."""
+    if not headline or _ceo_cfo_change_hit(headline) is not None:
+        return False
+    if _governance_change_hit(headline) is None and not _BOARD_SEAT_PATTERN.search(headline):
+        return False
+    return not _headline_has_quantified_business_event(headline, include_transactions=True)
+
+
 def _governance_change_hit(headline: str) -> tuple[str, str] | None:
     """(role, change) when the headline announces a change at the top
     of a company, else None. Both terms must be present and within
@@ -1755,6 +1857,11 @@ def _classify_core(
         pre_gate_high = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_PRE_GATE_HIGH_PATTERNS)
         if pre_gate_high is not None:
             return NewsMaterialityTier.HIGH_SIGNAL, (f"timely_disclosure:{pre_gate_high}",)
+        # A board seat or another officer: Background before any gate, so
+        # no excerpt figure lifts it (2026-12-17). A CEO/CFO change goes on
+        # to Gate G.
+        if _board_or_officer_change_hit(headline):
+            return NewsMaterialityTier.BACKGROUND, ("timely_disclosure_routine:board_or_officer_change",)
         if _results_disclosure_delay_hit(headline):
             return NewsMaterialityTier.WATCHLIST, ("timely_disclosure:results_disclosure_delay",)
         early_cap = _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_EARLY_CAP_PATTERNS)
@@ -1803,7 +1910,16 @@ def _classify_core(
     # Suppressed by the same rumor/interview/low-signal-format guards
     # Gates C and D use: "reportedly weighs replacing its CEO" is a
     # deliberation, not a change, and is capped to Watchlist elsewhere.
-    governance_hit = _governance_change_hit(headline)
+    # On the issuer lane a headline the timely-disclosure vocabulary
+    # already names ("Changes in Representative Directors") keeps that
+    # reason; Gate G does not add a second one for the same event.
+    if issuer_lane:
+        governance_hit = (
+            None if _timely_disclosure_hit(headline, _TIMELY_DISCLOSURE_HIGH_PATTERNS) is not None
+            else _ceo_cfo_change_hit(headline)
+        )
+    else:
+        governance_hit = _governance_change_hit(headline)
     if governance_hit and not uncertain_reporting_g and not interview_format_g and not low_signal_format:
         reasons.append(f"governance_change:{governance_hit[0].lower()}:{governance_hit[1].lower()}")
 

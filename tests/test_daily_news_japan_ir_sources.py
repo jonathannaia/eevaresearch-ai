@@ -68,13 +68,16 @@ def test_seven_japan_ir_sources_are_registered_valid_and_polled():
         assert entry.source_id in polled
 
 
-def test_replaced_murata_and_yaskawa_feeds_are_retired_not_deleted():
-    for old_id, new_id in (("murata-newsroom-rss", "murata-ir-rss"), ("yaskawa-newsroom-rss", "yaskawa-ir-rss")):
-        old = _entry(old_id)
-        assert not old.enabled and old.health_state == SourceHealthState.RETIRED
-        assert new_id in old.notes
-        assert old_id not in {f.source_id for f in PILOT_FEEDS}
-        assert _entry(new_id).issuer_name == old.issuer_name
+def test_replaced_murata_feed_is_retired_and_the_old_yaskawa_feed_is_gone():
+    old = _entry("murata-newsroom-rss")
+    assert not old.enabled and old.health_state == SourceHealthState.RETIRED
+    assert "murata-ir-rss" in old.notes
+    assert "murata-newsroom-rss" not in {f.source_id for f in PILOT_FEEDS}
+    assert _entry("murata-ir-rss").issuer_name == old.issuer_name
+    # Removed 2026-12-17: it shared www.yaskawa-global.com with
+    # yaskawa-ir-rss under a different issuer_bound flag.
+    assert "yaskawa-newsroom-rss" not in {e.source_id for e in RUNTIME_SOURCE_REGISTRY}
+    assert "yaskawa-newsroom-rss" in _entry("yaskawa-ir-rss").notes
     assert _entry("murata-ir-rss").canonical_url == "https://corporate.murata.com/en-global/newsroom/news/rssfeed"
     assert _entry("yaskawa-ir-rss").canonical_url == "https://www.yaskawa-global.com/feed?post_type=ir-news"
 
@@ -454,7 +457,12 @@ def test_routine_reports_stay_background_even_with_a_number_in_the_excerpt():
 
 
 def test_audit_board_exclusion_leaves_real_board_changes_alone():
+    # Still a board change, not an audit-board one. Since 2026-12-17 the
+    # issuer lane keeps High for a CEO/CFO change only, so a board seat
+    # (the chairman of the board included) is Background, not High.
     tier, reasons = _tier("nabtesco-ir-rss", "Nabtesco Announces Resignation of Chairman of the Board of Directors")
+    assert tier == BACKGROUND and reasons == ("timely_disclosure_routine:board_or_officer_change",)
+    tier, reasons = _tier("nabtesco-ir-rss", "Nabtesco Announces Resignation of President and CEO")
     assert tier == HIGH and reasons[0].startswith("governance_change:")
 
 
