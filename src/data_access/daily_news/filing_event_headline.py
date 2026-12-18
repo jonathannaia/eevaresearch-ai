@@ -512,6 +512,76 @@ def edgar_event_headline(
     return HeadlineResult(headline, _PROVENANCE_EXCERPT, source_sentence=source_sentence)
 
 
+#: Any Hangul syllable or jamo. A published DART headline is English:
+#: the raw Korean report title never reaches it (2026-12-18).
+_HANGUL_RE = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]")
+
+#: DART's correction marker, the prefix of an amended report's title.
+_DART_CORRECTION_MARKER = "[기재정정]"
+
+#: The reporting period DART appends to a periodic report's title —
+#: "반기보고서 (2026.06)". Digits and a dot only, so copying it carries
+#: no Korean text.
+_DART_PERIOD_RE = re.compile(r"\((\d{4}\.\d{2})\)\s*$")
+
+
+def contains_hangul(text: str | None) -> bool:
+    return bool(_HANGUL_RE.search(text or ""))
+
+
+def dart_fallback_headline(
+    *, company: str, source_name: str, category: str, report_title: str | None,
+) -> HeadlineResult | None:
+    """"[Company] — [document type] (correction)" for a Korean filing
+    with no structured headline: the fail-closed fallback, like
+    fallback_headline() for EDGAR.
+
+    Every part is already established: the company by the tracked
+    registry, the document type by filing_display.py's reviewed
+    English table, "(correction)" by DART's own [기재정정] marker and
+    the period by the digits DART appends to a periodic report's title.
+    The raw Korean report title is never part of it (design/
+    EVIDENCE_RULES.md R2, 2026-12-18): it named no company, and a
+    Korean phrase is not a headline an English reader can use. None for
+    a category with no reviewed label, so the story is not published
+    rather than titled with a guess."""
+    label = native_category_title(source_name, category)
+    name = (company or "").strip()
+    if not label or not name:
+        return None
+    title = (report_title or "").strip()
+    qualifiers = []
+    if _DART_CORRECTION_MARKER in title:
+        qualifiers.append("correction")
+    period = _DART_PERIOD_RE.search(title)
+    if period:
+        qualifiers.append(period.group(1))
+    suffix = f" ({', '.join(qualifiers)})" if qualifiers else ""
+    headline = f"{name} — {label}{suffix}"
+    if contains_hangul(headline):
+        # A registry name or a label in Korean would break the rule as
+        # surely as the title; neither exists today, and neither is
+        # published if one is ever added.
+        return None
+    return HeadlineResult(headline, _PROVENANCE_FALLBACK)
+
+
+def headline_repeats_report_title(headline: str, report_title: str | None) -> bool:
+    """True when a headline carries the filing's raw report title, or
+    any Hangul from it. The last check on every DART headline, whatever
+    path built it: the structured templates never copy the title, and
+    this keeps a future template from starting to."""
+    title = (report_title or "").strip()
+    if not title:
+        return False
+    compact = re.sub(r"\s+", "", headline or "")
+    bare_title = re.sub(r"\s+", "", title.replace(_DART_CORRECTION_MARKER, ""))
+    if bare_title and contains_hangul(bare_title) and bare_title in compact:
+        return True
+    title_words = {w for w in re.split(r"[\s()\[\]·ㆍ,]+", title) if contains_hangul(w)}
+    return any(w in (headline or "") for w in title_words if len(w) >= 2)
+
+
 def native_filing_headline(
     *, source_name: str, category: str, title: str | None,
 ) -> HeadlineResult:

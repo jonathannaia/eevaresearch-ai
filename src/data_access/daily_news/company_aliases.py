@@ -92,6 +92,24 @@ _BRAND_ALIAS_OVERLAY: dict[str, tuple[str, ...]] = {
     # a generic phrase and is never matched; its brand "Lightron" is.
     "Koh Young Technology Inc.": ("Koh Young", "고영테크놀러지"),
     "LIGHTRON FIBER-OPTIC DEVICES INC.": ("Lightron",),
+    # Bare common names (2026-12-18). Editorial headlines name these two
+    # companies by the bare name almost always ("Marvell to buy Lumentum
+    # in $115 billion all-stock deal", "Samsung expands Taylor, Texas
+    # site to five fabs"), and neither mechanical alias ("Marvell
+    # Technology", "Samsung Electronics") is in such a headline, so the
+    # headline-actor veto (editorial_admission.py) found no tracked actor
+    # and the stories lost every tag. Case-sensitive like every brand
+    # alias. "Samsung" is guarded against the separate Samsung group
+    # companies (_ALIAS_NOT_FOLLOWED_BY): "Samsung Group", "Samsung SDI",
+    # "Samsung Electro-Mechanics" (tracked on its own) are not Samsung
+    # Electronics.
+    "Marvell Technology, Inc.": ("Marvell",),
+    "Samsung Electronics": ("Samsung",),
+    # A wholly owned subsidiary's own brand names its parent (subsidiary-
+    # alias rule, design/DECISIONS.md 2026-12-18): Solidigm is SK hynix's
+    # wholly owned NAND subsidiary, so "Solidigm confirms plans to build
+    # a fab in the US" is an SK Hynix story.
+    "SK Hynix": ("Solidigm",),
 }
 
 # Short-alias guard (Korea DART expansion, 2026-12-15, design/
@@ -169,6 +187,19 @@ _FULLER_FORM_ONLY: dict[str, tuple[str, bool]] = {
 _ALIAS_NOT_FOLLOWED_BY: dict[str, tuple[str, ...]] = {
     "피에스케이": ("홀딩스",),
     "Koh Young": ("-",),
+    # "Samsung" (Samsung Electronics' brand alias) followed by the name of
+    # another Samsung group company, or by "Group" itself, is not Samsung
+    # Electronics (2026-12-18). Samsung Display is a majority-owned, not
+    # wholly owned, subsidiary, so it is excluded under the subsidiary-
+    # alias rule too. Wholly owned units and divisions ("Samsung Austin
+    # Semiconductor", "Samsung Foundry", "Samsung Semiconductor") still
+    # match. The continuation is matched case-insensitively.
+    "Samsung": (
+        "Group", "SDI", "SDS", "C&T", "Biologics", "Bioepis", "Heavy Industries", "Life Insurance",
+        "Life", "Fire", "Securities", "Card", "Asset Management", "E&A", "Engineering",
+        "Electro-Mechanics", "Electro Mechanics", "Display", "Medical Center", "Welstory", "Lions",
+        "Foundation", "Hospital",
+    ),
 }
 
 

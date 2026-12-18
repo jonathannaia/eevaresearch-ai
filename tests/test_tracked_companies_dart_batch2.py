@@ -341,6 +341,9 @@ def test_koh_young_span_is_the_brand_and_not_the_person():
     assert company_mention_spans(text, _name("098460")) == ((21, 30),)
 
 
-def test_only_the_two_reviewed_aliases_carry_an_exclusion():
-    assert company_aliases._ALIAS_NOT_FOLLOWED_BY == {"피에스케이": ("홀딩스",), "Koh Young": ("-",)}
+def test_only_the_reviewed_aliases_carry_an_exclusion():
+    # "Samsung" (2026-12-18) is pinned in tests/test_editorial_bare_name_aliases.py.
+    assert set(company_aliases._ALIAS_NOT_FOLLOWED_BY) == {"피에스케이", "Koh Young", "Samsung"}
+    assert company_aliases._ALIAS_NOT_FOLLOWED_BY["피에스케이"] == ("홀딩스",)
+    assert company_aliases._ALIAS_NOT_FOLLOWED_BY["Koh Young"] == ("-",)
     assert company_aliases.alias_not_followed_by("PSK Inc") == ()
