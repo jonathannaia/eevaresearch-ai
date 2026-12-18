@@ -35,6 +35,15 @@ Three layers, each with one job:
      150-700 ms at 857 rows), computed once per entry instead of once
      per render. Both come from the same read, so they never disagree.
 
+     Today speed pass (2026-12-18): on Postgres the same reads are cached
+     instead under a DATA VERSION of their tables (src/ui/data_version.py)
+     for 15 minutes, so a worker write shows on the very next render and
+     an idle hour no longer makes every visit cold; a miss reads on one
+     shared connection. JSON and SQLite keep the 60 s TTL above. When the
+     version read fails, the read goes to the store and nothing is
+     cached. Reconciliation now compares only same-company,
+     different-language pairs (exactly the pairs that can match).
+
   3. A PER-RERUN memo (src/ui/rerun_memo.py), so the sections of one
      render share one object instead of each unpickling its own copy of
      a cache hit.
@@ -64,7 +73,7 @@ from src.config.settings import Settings
 from src.data_access.daily_news import daily_news_backend, editorial_pipeline
 from src.data_access.daily_news.story_window import published_on_or_after_superset
 from src.models.daily_news_models import EditorialStory, NewsStory
-from src.ui import render_timing, rerun_memo
+from src.ui import data_version, render_timing, rerun_memo
 
 STORY_READ_CACHE_TTL_SECONDS = 60
 
@@ -110,21 +119,32 @@ def _close(repository) -> None:
 
 # --- the reads themselves (no cache) --------------------------------------
 
-def _read_issuer_stories(settings: Settings) -> dict[str, NewsStory]:
+def _read_issuer_stories(settings: Settings, conn: psycopg.Connection | None = None) -> dict[str, NewsStory]:
+    """`conn`, when given, is the borrowed shared connection
+    (src/ui/data_version.py): the same Postgres repository class runs on
+    it, and it is never closed here."""
     with render_timing.repository_read("daily_news_stories.all") as read:
-        repository = daily_news_backend.get_daily_news_repository(settings)
-        try:
-            stories = repository.load_stories()
-        finally:
-            _close(repository)
+        if conn is not None:
+            stories = daily_news_backend.PostgresDailyNewsRepository(conn=conn).load_stories()
+        else:
+            repository = daily_news_backend.get_daily_news_repository(settings)
+            try:
+                stories = repository.load_stories()
+            finally:
+                _close(repository)
         read.rows = len(stories)
     return stories
 
 
-def _read_editorial_stories(settings: Settings, since: date | None) -> dict[str, EditorialStory]:
+def _read_editorial_stories(
+    settings: Settings, since: date | None, conn: psycopg.Connection | None = None,
+) -> dict[str, EditorialStory]:
     name = "editorial_stories.all" if since is None else "editorial_stories.recent"
     with render_timing.repository_read(name) as read:
-        repository = daily_news_backend.get_editorial_story_repository(settings)
+        if conn is not None:
+            repository = daily_news_backend.PostgresEditorialStoryRepository(conn=conn)
+        else:
+            repository = daily_news_backend.get_editorial_story_repository(settings)
         try:
             if since is None:
                 stories = repository.load_stories()
@@ -139,7 +159,8 @@ def _read_editorial_stories(settings: Settings, since: date | None) -> dict[str,
                     if published_on_or_after_superset(story.published_at, since)
                 }
         finally:
-            _close(repository)
+            if conn is None:  # a borrowed connection is never closed here
+                _close(repository)
         read.rows = len(stories)
     return stories
 
@@ -161,10 +182,9 @@ def _issuer_bundle_cached(
     identity: tuple[str, str, bool], _settings: Settings,
 ) -> tuple[dict[str, NewsStory], dict[str, NewsStory]]:
     """(raw, canonical) from ONE read, cached together. Reconciliation is
-    a pairwise pass over every story (about 367,000 comparisons for 857
-    stories, 150-700 ms) and a pure function of the stories plus the
-    translations already cached on disk, so it is shared for the same
-    TTL as the read it came from — the two can never disagree."""
+    a pure function of the stories plus the translations already cached
+    on disk, so it is shared for the same TTL as the read it came from —
+    the two can never disagree."""
     raw = _read_issuer_stories(_settings)
     return raw, _reconcile(_settings, raw)
 
@@ -182,13 +202,80 @@ def _all_editorial_cached(identity: tuple[str, str, bool], _settings: Settings) 
     return _read_editorial_stories(_settings, None)
 
 
-def _shared(kind: str, settings: Settings, cached, uncached):
+def _issuer_bundle_uncached(settings: Settings) -> tuple[dict[str, NewsStory], dict[str, NewsStory]]:
+    raw = _read_issuer_stories(settings)
+    return raw, _reconcile(settings, raw)
+
+
+# --- the data-version cache (Postgres; see src/ui/data_version.py) --------
+#
+# Keyed on (identity, version): the entry lives VERSIONED_CACHE_TTL_SECONDS
+# but a committed write to any table behind it changes `version`, so the
+# next render misses and reads again. On a miss the read runs on the
+# shared connection (no new connection per read), falling back to the
+# factories if that fails. A read that raises is never cached.
+
+@st.cache_data(ttl=data_version.VERSIONED_CACHE_TTL_SECONDS, show_spinner=False, max_entries=4)
+def _issuer_bundle_versioned(
+    identity: tuple[str, str, bool], version: str, _settings: Settings,
+) -> tuple[dict[str, NewsStory], dict[str, NewsStory]]:
+    data_version.note_miss()
+    raw = data_version.read_shared(
+        _settings, lambda conn: _read_issuer_stories(_settings, conn), lambda: _read_issuer_stories(_settings),
+    )
+    return raw, _reconcile(_settings, raw)
+
+
+@st.cache_data(ttl=data_version.VERSIONED_CACHE_TTL_SECONDS, show_spinner=False, max_entries=4)
+def _recent_editorial_versioned(identity: tuple[str, str, bool], version: str, _settings: Settings) -> dict[str, EditorialStory]:
+    data_version.note_miss()
+    # The window start is fixed when the entry is filled; the 4-day
+    # margin of EDITORIAL_READ_WINDOW_DAYS covers an entry up to one TTL
+    # (15 minutes) old many times over.
+    since = _editorial_window_start()
+    return data_version.read_shared(
+        _settings, lambda conn: _read_editorial_stories(_settings, since, conn),
+        lambda: _read_editorial_stories(_settings, since),
+    )
+
+
+@st.cache_data(ttl=data_version.VERSIONED_CACHE_TTL_SECONDS, show_spinner=False, max_entries=4)
+def _all_editorial_versioned(identity: tuple[str, str, bool], version: str, _settings: Settings) -> dict[str, EditorialStory]:
+    data_version.note_miss()
+    return data_version.read_shared(
+        _settings, lambda conn: _read_editorial_stories(_settings, None, conn),
+        lambda: _read_editorial_stories(_settings, None),
+    )
+
+
+def _issuer_version(settings: Settings):
+    """The issuer group's version plus the translation cache file the
+    reconciliation reads (a newly cached translation can hide a
+    localized duplicate, so it must refresh the entry too)."""
+    from pathlib import Path
+
+    from src.data_access.translation import translation_service
+
+    version = data_version.version_of(settings, "issuer_stories")
+    if not isinstance(version, str):
+        return version
+    return f"{version}#{data_version.file_token(translation_service._cache_path(Path(settings.cache_dir)))}"
+
+
+def _shared(kind: str, settings: Settings, cached, uncached, versioned=None, group: str = ""):
     identity = _identity(settings)
 
     def _load():
-        if _in_script_run():
-            return cached(identity, settings)
-        return uncached(settings)
+        if not _in_script_run():
+            return uncached(settings)
+        if versioned is not None:
+            version = data_version.version_of(settings, group)
+            if version is None:
+                # The version read failed: read normally, cache nothing.
+                return uncached(settings)
+            if version is not data_version.UNSUPPORTED:
+                return versioned(identity, version, settings)
+        return cached(identity, settings)
 
     return rerun_memo.get_or_load((kind, identity), _load)
 
@@ -199,7 +286,16 @@ def _issuer_bundle(settings: Settings) -> tuple[dict[str, NewsStory], dict[str, 
     """Inside a running script only: the cached (raw, canonical) pair,
     once per rerun."""
     identity = _identity(settings)
-    return rerun_memo.get_or_load(("issuer_bundle", identity), lambda: _issuer_bundle_cached(identity, settings))
+
+    def _load():
+        version = _issuer_version(settings)
+        if version is None:
+            return _issuer_bundle_uncached(settings)  # version unknown: read normally, cache nothing
+        if version is data_version.UNSUPPORTED:
+            return _issuer_bundle_cached(identity, settings)
+        return _issuer_bundle_versioned(identity, version, settings)
+
+    return rerun_memo.get_or_load(("issuer_bundle", identity), _load)
 
 
 def issuer_stories(settings: Settings) -> dict[str, NewsStory]:
@@ -235,13 +331,19 @@ def recent_editorial_stories(settings: Settings) -> dict[str, EditorialStory]:
     days — a superset of everything the display rules (7 days at most)
     can show.
     Use only for a view that applies those rules."""
-    return _shared("recent_editorial_stories", settings, _recent_editorial_cached, _recent_editorial_uncached)
+    return _shared(
+        "recent_editorial_stories", settings, _recent_editorial_cached, _recent_editorial_uncached,
+        _recent_editorial_versioned, "editorial_stories",
+    )
 
 
 def all_editorial_stories(settings: Settings) -> dict[str, EditorialStory]:
     """Every non-suppressed editorial story, for a view with no date rule
     (Theme evidence: newest first, any age)."""
-    return _shared("all_editorial_stories", settings, _all_editorial_cached, _all_editorial_uncached)
+    return _shared(
+        "all_editorial_stories", settings, _all_editorial_cached, _all_editorial_uncached,
+        _all_editorial_versioned, "editorial_stories",
+    )
 
 
 def _recent_editorial_uncached(settings: Settings) -> dict[str, EditorialStory]:
@@ -256,5 +358,8 @@ def clear_cache() -> None:
     """Drops every cached story read. For tests (each test builds its own
     stores, often under the same default cache directory) and for any
     caller that has just written and must not wait out the TTL."""
-    for cached in (_issuer_bundle_cached, _recent_editorial_cached, _all_editorial_cached):
+    for cached in (
+        _issuer_bundle_cached, _recent_editorial_cached, _all_editorial_cached,
+        _issuer_bundle_versioned, _recent_editorial_versioned, _all_editorial_versioned,
+    ):
         cached.clear()

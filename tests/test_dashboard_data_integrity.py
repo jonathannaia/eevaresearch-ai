@@ -42,7 +42,7 @@ def _settings(tmp_path) -> Settings:
 
 def _patch_dashboard_settings(monkeypatch, settings: Settings) -> None:
     monkeypatch.setattr(dashboard, "get_settings", lambda: settings)
-    monkeypatch.setattr(dashboard, "get_repositories", lambda: get_repositories(settings))
+    monkeypatch.setattr(dashboard, "get_repositories", lambda **kwargs: get_repositories(settings, **kwargs))
 
 
 def _main_text(at: AppTest) -> str:

@@ -750,6 +750,18 @@ class PostgresSourceReads:
             return
 
 
+@dataclass(frozen=True)
+class BorrowedPostgresSourceReads(PostgresSourceReads):
+    """The same bundle around a connection the CALLER owns and keeps
+    open (Today speed pass: the dashboard's shared, autocommit read
+    connection, src/ui/data_version.py). close() leaves it open; on an
+    autocommit connection rollback() has nothing to undo and stays the
+    guarded no-op it is when a statement fails."""
+
+    def close(self) -> None:
+        return None
+
+
 def open_source_read_repositories(settings: Settings) -> SourceReadRepositories:
     """Opens one render's source-read repositories.
 

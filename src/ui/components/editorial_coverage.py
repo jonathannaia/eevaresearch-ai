@@ -31,7 +31,7 @@ import streamlit as st
 
 from src.config.settings import Settings
 from src.data_access.daily_news import daily_news_backend
-from src.ui import story_reads
+from src.ui import rerun_memo, story_reads
 from src.data_access.daily_news.editorial_pipeline import (
     select_visible_editorial_stories,
     select_visible_editorial_stories_for_company,
@@ -177,8 +177,13 @@ def get_visible_editorial_stories(settings: Settings) -> tuple[EditorialStory, .
     # Dashboard speed pass: an 11-day windowed, shared, cached read — a
     # superset of the 7 days the display rules below can show
     # (src/ui/story_reads.py). The rules themselves are unchanged.
-    stories = story_reads.recent_editorial_stories(settings)
-    return select_visible_editorial_stories(stories)
+    # Today speed pass: Today asks for this list twice in one render (the
+    # Signals feed and the "More from tracked coverage" snapshot); the
+    # selection runs once per rerun and both get the same tuple.
+    return rerun_memo.get_or_load(
+        ("visible_editorial_stories", story_reads._identity(settings)),
+        lambda: select_visible_editorial_stories(story_reads.recent_editorial_stories(settings)),
+    )
 
 
 def get_editorial_stories_for_company(settings: Settings, company_name: str) -> tuple[EditorialStory, ...]:

@@ -281,6 +281,24 @@ def _published_theme_count() -> int:
         return 0
 
 
+def _published_theme_badge_count() -> int:
+    """On Postgres, the published Theses list Today reads anyway, keyed
+    on the themes tables' data version (src/ui/shared_reads.py): no extra
+    connection, and a newly published Thesis shows on the next render
+    instead of up to 60 s later. Otherwise _published_theme_count() as
+    before. Fails closed to 0 (no badge) either way."""
+    from src.ui import data_version, shared_reads
+
+    settings = get_settings()
+    if not data_version.supported(settings):
+        return _published_theme_count()
+    try:
+        themes, _ = shared_reads.published_themes(settings)
+    except Exception:  # noqa: BLE001 — fail closed: sidebar chrome never raises
+        return 0
+    return len(themes)
+
+
 def _nav_badge_counts() -> dict[str, int]:
     """Count badges shown beside a nav item only when backed by a real,
     currently-eligible count (redesign v2): Signals = the High Signals
@@ -288,7 +306,7 @@ def _nav_badge_counts() -> dict[str, int]:
     src/ui/pages/daily_news.py), Research theses = published theses."""
     from src.ui.pages.daily_news import high_signal_count
 
-    counts = {"daily_news": high_signal_count(get_settings()), "themes": _published_theme_count()}
+    counts = {"daily_news": high_signal_count(get_settings()), "themes": _published_theme_badge_count()}
     return {key: n for key, n in counts.items() if n > 0}
 
 
@@ -324,20 +342,27 @@ def _nav_item(page, key: str, label: str, current_key: str, badge: int | None = 
 def _latest_filings_refresh_label() -> str | None:
     """"Filings refreshed HH:MM EDT" from the durable per-provider scan
     status the standalone Radar worker writes (ProviderScanStatus.
-    last_successful_at, via radar_inbox's own cached snapshot) — never a
-    page-render time. None whenever that status is not available (the
-    JSON backend has no worker status; an unreachable store; no completed
-    scan yet), so the sidebar block is omitted rather than guessed."""
+    last_successful_at) — never a page-render time. None whenever that
+    status is not available (the JSON backend has no worker status; an
+    unreachable store; no completed scan yet), so the sidebar block is
+    omitted rather than guessed.
+
+    Today speed pass (design/DECISIONS.md 2026-12-18): this reads the
+    scan-status table alone (src/ui/shared_reads.py, keyed on that
+    table's data version), the same rows radar_inbox's snapshot carried.
+    It used to build the whole Radar Inbox snapshot for these three rows:
+    readiness checks, the EDINET scope line and every filing item,
+    2.5 s of Today's cold load in production."""
     settings = get_settings()
     if (settings.db_backend or "json").strip().lower() not in ("sqlite", "postgres"):
         return None
     try:
-        from src.ui.pages.radar_inbox import _dashboard_config_fingerprint, _load_dashboard_snapshot
+        from src.ui import shared_reads
 
-        snapshot = _load_dashboard_snapshot(settings.cache_dir, _dashboard_config_fingerprint(settings), settings)
-        if snapshot.worker_status_state != "ok" or not snapshot.worker_status_statuses:
+        statuses = shared_reads.scan_statuses(settings)
+        if not statuses:
             return None
-        stamps = [st_.last_successful_at for st_ in snapshot.worker_status_statuses.values() if st_ and st_.last_successful_at]
+        stamps = [st_.last_successful_at for st_ in statuses.values() if st_ and st_.last_successful_at]
         if not stamps:
             return None
         clock, zone = fmt_time_local(max(stamps))
@@ -365,8 +390,9 @@ class DeferredRail:
     painted (dashboard speed pass, design/DECISIONS.md 2026-12-18).
 
     The count badges and the "Filings refreshed" line each sit behind a
-    60-second cache (High Signals count, published Theses count, the
-    Radar snapshot). When those expire together, the misses used to run
+    cache (High Signals count 60 s; published Theses count and the worker
+    scan status keyed on their tables' data version on Postgres, 60 s
+    otherwise; see src/ui/shared_reads.py). When those expire together, the misses used to run
     in the sidebar, BEFORE the page body: 2.5-4.5 s of a blank page in
     production. Their slots are now reserved in place and filled last.
     Same values, same fail-closed rules: a count that is not > 0, or a

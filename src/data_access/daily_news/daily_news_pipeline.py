@@ -536,6 +536,19 @@ def select_canonical_stories(stories: dict[str, NewsStory], cache_dir: Path) -> 
         return stories
     superseded_ids: set[str] = set()
     story_list = list(stories.values())
+    # Today speed pass (design/DECISIONS.md 2026-12-18): a pair can only
+    # match when localization_dedup's structural gates pass, and two of
+    # those gates are plain field comparisons: the same company_name and
+    # a different declared language. Visiting only the later stories of
+    # the candidate's own company, and skipping a same-language one,
+    # leaves out exactly the pairs for which
+    # _compare_using_cached_translation_only always returns None (it
+    # has no side effects), so the result is identical; the walk drops
+    # from every pair (about 367,000 at 858 stories) to same-company
+    # pairs only. Order is kept: each company's list is in store order.
+    later_by_company: dict[str, list[int]] = {}
+    for index, story in enumerate(story_list):
+        later_by_company.setdefault(story.company_name, []).append(index)
     for i, candidate in enumerate(story_list):
         if candidate.id in superseded_ids or not candidate.sources:
             continue
@@ -543,8 +556,13 @@ def select_canonical_stories(stories: dict[str, NewsStory], cache_dir: Path) -> 
         candidate_dt = _parse_utc_datetime(candidate_ref.published_at)
         if candidate_dt is None:
             continue
-        for other in story_list[i + 1:]:
+        for j in later_by_company[candidate.company_name]:
+            if j <= i:
+                continue
+            other = story_list[j]
             if other.id in superseded_ids or not other.sources:
+                continue
+            if other.sources[0].original_language == candidate_ref.original_language:
                 continue
             match = _compare_using_cached_translation_only(
                 cache_dir, candidate.company_name, candidate_ref.original_language,

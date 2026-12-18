@@ -53,14 +53,18 @@ def scope():
         _STATE.memo = None
 
 
-def get_or_load(key: Hashable, loader: Callable[[], T]) -> T:
+def get_or_load(key: Hashable, loader: Callable[[], T], remember: Callable[[T], bool] | None = None) -> T:
+    """`remember`, when given, decides whether a returned value is kept
+    (a value standing for a partial failure can be returned without
+    being replayed to the next caller in the rerun)."""
     memo = getattr(_STATE, "memo", None)
     if memo is None:
         return loader()
     if key in memo:
         return memo[key]
     value = loader()  # an exception propagates and nothing is stored
-    memo[key] = value
+    if remember is None or remember(value):
+        memo[key] = value
     return value
 
 
