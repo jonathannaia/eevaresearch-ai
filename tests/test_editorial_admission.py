@@ -866,7 +866,9 @@ def test_law_firm_lead_plaintiff_solicitation_rejects():
         "the Court no later than June 17, 2024.",
     )
     assert decision.admitted is False
-    assert decision.reason.startswith("law_firm_solicitation:")
+    # Since 2026-12-18 the title alone drops it
+    # (law_firm_solicitation_title:...), before the description phrases.
+    assert decision.reason.startswith("law_firm_solicitation")
 
 
 def test_substantive_independent_legal_reporting_remains_eligible():

@@ -309,6 +309,67 @@ _LAW_FIRM_SOLICITATION_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bencourages\b.{0,40}\bshareholders\b.{0,40}\bsecure counsel\b", re.IGNORECASE),
 )
 
+# --- Law-firm solicitation TITLE patterns (2026-12-18). A shareholder-
+# rights firm's press release ("INVESTOR ALERT: AST SpaceMobile, Inc.
+# Investors with Substantial Losses May Seek to Lead Class Action
+# Lawsuit, Robbins Geller Rudman & Dowd LLP Announces") is an
+# advertisement for the firm, not news about the company, and no anchor
+# in its text makes it one. These were admitted (210 stored on
+# 2026-12-18, all from PR Newswire) because the text-level phrases above
+# need the description and the "alert:" phrases could not match (see
+# _boundary_pattern), and because a quantity in the release ("November
+# 13, 2026 deadline", a share-price drop) rescued them.
+#
+# Matched on the TITLE only, never on a company or firm name: each
+# pattern is the solicitation's own wording (the alert banner, the
+# lead-plaintiff offer, the "investors with losses" address, the call to
+# contact the firm, the firm announcing or reminding). A news report
+# ABOUT a lawsuit ("Nvidia hit with securities class action over ...")
+# has none of them. A hit rejects the item outright: there is no anchor
+# rescue. ---
+_LAW_FIRM_SOLICITATION_TITLE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (label, re.compile(pattern, re.IGNORECASE)) for label, pattern in (
+        # "INVESTOR ALERT:", "SHAREHOLDER NOTICE:", "INVESTIGATION ALERT:",
+        # "INVESTOR ACTION NOTICE:", "SHAREHOLDER ACTION REMINDER:",
+        # "INVESTOR DEADLINE:", "$HAREHOLDER ALERT:", "Securities
+        # Investigation Notice", "Investigation Reminder:".
+        ("alert_banner",
+         r"(?:\b(?:investors?|shareholders?|stockholders?|investigation)|\$hareholders?)"
+         r"\s+(?:action\s+)?(?:alert|notice|deadline|reminder)\b"),
+        ("lead_plaintiff_offer", r"\b(?:opportunity|may seek|seek)\s+to\s+lead\b|\blead\s+plaintiff\b"),
+        ("investors_with_losses",
+         r"\b(?:investors|shareholders|stockholders)\s+(?:with|who\s+(?:have\s+)?(?:lost|suffered))\s+"
+         r"(?:substantial\s+)?(?:losses|money)\b"),
+        ("call_to_act", r"\binvestors\s+to\s+act\b|\bare\s+encouraged\s+to\s+contact\b"
+                        r"|\bencourages\b.{0,80}?\bto\s+contact\b|\bcontact\s+(?:the|law)\s+firm\b"),
+        ("contact_the_firm", r"[-\u2013\u2014]\s*contact\s+[A-Z]"),
+        ("deadline_countdown", r"\bdeadline\s+in\s+\d+\s+days\b"),
+        ("firm_announces",
+         r"\b(?:law\s+firm|LLP|LLC|PLLC|P\.C\.|class\s+action\s+firm)\b,?\s+"
+         r"(?:announces|reminds|urges|encourages|investigates|alerts|updates)\b"),
+        # "BA DEADLINE:", "NVDA ALERT:", "TIGR Deadline Alert:": a ticker
+        # (upper case, matched case-sensitively) opening the title.
+        # "MEDIA ALERT:" and the like are newsroom banners, not tickers.
+        ("ticker_banner",
+         r"^\s*(?!(?:MEDIA|PRESS|NEWS|EVENT|TRADE|TRAVEL|AWARD)\b)(?-i:[A-Z]{1,5})\s+"
+         r"(?:deadline\s+alert|deadline|alert)\s*:"),
+        ("reminds_investors", r"\breminds\b.{0,100}?\b(?:investors|shareholders)\b"
+                              r"|\binvestors\s+face\b.{0,60}?\bdeadline\b"),
+        ("ticker_investigation",
+         r"\((?:NASDAQ|NYSE|NYSE\s+American)\s*:\s*[A-Z.]{1,6}\)\s+investigation\b"),
+    )
+)
+
+
+def law_firm_solicitation_title(title: str) -> str | None:
+    """The label of the first law-firm solicitation pattern the title
+    matches, else None. Title only; see the patterns' comment."""
+    for label, pattern in _LAW_FIRM_SOLICITATION_TITLE_PATTERNS:
+        if pattern.search(title or ""):
+            return label
+    return None
+
+
 # --- Personnel/leadership/governance-announcement exclusion (Signals
 # admission precision fix, P0). Curated, narrow phrases naming routine
 # executive/board/organizational-change content — never a bare
@@ -629,13 +690,75 @@ def companies_vetoed_by_headline_actor(
     )
 
 
+# Lede rule (2026-12-18, the passing-mention follow-up to the
+# headline-actor veto above). "Micron-Apple Alliance Tests Korea's
+# Memory Crown" (Business Korea) was tagged Wolfspeed because its
+# description says, far down, "Micron plans to lease a portion of
+# Wolfspeed's existing cleanroom facilities": "plans to" sits within
+# _ACTOR_LOOKAHEAD_CHARS of "Wolfspeed". "Tightened power grid rules
+# stall foreign, local AI data center builds" (Korea Herald) was tagged
+# Microsoft from a background clause in the second sentence ("... could
+# move to Japan, where Microsoft unveiled a $10 billion AI investment
+# plan in April"). Both are passing mentions: an example, a comparison,
+# background. Proximity to a verb anywhere in a long description cannot
+# tell those from the subject, so position in the text decides it, as
+# the headline-actor veto does: the headline and the lede are where a
+# newsroom says whose story it is. A company the headline does not name
+# is attributed through the action-language route only when the lede
+# names it too. The lede is the description's opening sentences, at
+# least LEDE_MIN_CHARS long so that an abbreviation split ("U.S.",
+# "Dec.") does not cut it to a fragment. The action-language test itself
+# is unchanged, and so are the in_title route and the ambiguous-alias
+# rule, whose companies must be in the headline anyway.
+LEDE_MIN_CHARS = 150
+
+
+def lede(description: str | None) -> str:
+    """The description's opening sentences, joined, ending with the
+    first sentence that brings the text to LEDE_MIN_CHARS (all of it
+    when it is shorter)."""
+    opening = ""
+    for sentence in _sentences(description or ""):
+        opening = f"{opening} {sentence}".strip()
+        if len(opening) >= LEDE_MIN_CHARS:
+            break
+    return opening
+
+
+def _description_of(text: str, title: str) -> str:
+    """The description part of _combined_text(title, description)."""
+    prefix = f"{title or ''}\n"
+    return text[len(prefix):] if text.startswith(prefix) else ""
+
+
+def companies_named_in_passing(
+    title: str, description: str | None, companies: tuple[str, ...],
+) -> tuple[str, ...]:
+    """The companies in `companies` that the lede rule keeps out: named
+    neither in the headline nor in the description's lede. Used by
+    scripts/repair_editorial_passing_mentions.py."""
+    title_companies = set(match_companies(title or ""))
+    opening = lede(description)
+    return tuple(
+        company for company in companies
+        if company not in title_companies and not company_mention_spans(opening, company)
+    )
+
+
 def _has_historical_background_framing(text: str) -> bool:
     return any(pattern.search(text) for pattern in _HISTORICAL_BACKGROUND_PATTERNS)
 
 
 @lru_cache(maxsize=None)
 def _boundary_pattern(phrase: str) -> re.Pattern[str]:
-    return re.compile(r"\b" + re.escape(phrase) + r"\b", re.IGNORECASE)
+    """The phrase with a boundary at each end. A word character at the
+    edge gets \\b, as before. A punctuation edge gets a lookaround
+    instead (2026-12-18): "investor alert:" ends in ":", and \\b after
+    ":" needs a word character to follow, which never happens in
+    "INVESTOR ALERT: AST SpaceMobile", so the phrase could never match."""
+    start = r"\b" if re.match(r"\w", phrase[:1]) else r"(?<!\w)"
+    end = r"\b" if re.match(r"\w", phrase[-1:]) else ""
+    return re.compile(start + re.escape(phrase) + end, re.IGNORECASE)
 
 
 def _contains_any(text: str, phrases: tuple[str, ...]) -> tuple[str, ...]:
@@ -781,6 +904,7 @@ def _admission_attributed_companies(
     # headline that names its own actor closes the action-language
     # route for every company the headline does not name.
     headline_actor = _headline_actor(title)
+    opening = lede(_description_of(text, title))
     attributed: list[str] = []
     for company in matched_companies:
         if _contains_any(text, _RIVAL_ENTITY_EXCLUSION_PHRASES.get(company, ())):
@@ -791,10 +915,14 @@ def _admission_attributed_companies(
             and not in_title
             and not _text_defines_actor_as_company(text, headline_actor, company)
         )
+        # Lede rule (see LEDE_MIN_CHARS): a company the headline does
+        # not name must be named in the lede, not only further down.
+        named_in_passing = not in_title and not company_mention_spans(opening, company)
         has_action_language = (
             not historical_background
             and not regulatory_subject
             and not headline_actor_is_someone_else
+            and not named_in_passing
             and _company_is_grammatical_actor(text, company)
         )
         if company in _AMBIGUOUS_ALIAS_COMPANIES:
@@ -837,6 +965,12 @@ def assess_admission(
     what admits a plain, non-consumer-format company_subject story below
     regardless of anchor_evidence.
     """
+    # Law-firm solicitations are dropped on their title, before anything
+    # else and with no anchor rescue (2026-12-18).
+    solicitation = law_firm_solicitation_title(title)
+    if solicitation:
+        return AdmissionDecision(False, f"law_firm_solicitation_title:{solicitation}", ())
+
     text = _combined_text(title, description)
     attributed_companies = _admission_attributed_companies(text, title, matched_companies)
 

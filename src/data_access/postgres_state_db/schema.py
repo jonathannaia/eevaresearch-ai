@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import psycopg
 
-CURRENT_SCHEMA_VERSION = 34
+CURRENT_SCHEMA_VERSION = 35
 
 _V1_STATEMENTS: tuple[str, ...] = (
     """
@@ -1125,6 +1125,32 @@ _V34_STATEMENTS: tuple[str, ...] = (
 )
 
 
+_V35_STATEMENTS: tuple[str, ...] = (
+    # A status for editorial stories, so a stored story can be taken out
+    # of every view without deleting it — the same "Suppressed, never
+    # deleted" discipline daily_news_stories has always had (2026-12-18).
+    # Added for scripts/repair_suppress_law_firm_solicitations.py: law-firm
+    # class-action adverts ("INVESTOR ALERT: ... Robbins Geller ...
+    # Announces") had been stored as news, and until this column an
+    # editorial row could only be shown or deleted.
+    #
+    # 'published' (the default, so every existing row keeps showing) or
+    # 'suppressed'. editorial_story_repository.load_stories() and
+    # load_related_coverage() never return a suppressed row, so no page,
+    # count or company filter sees it; the row and its revisions stay.
+    #
+    # POSTGRES ONLY, like V29-V34: SQLite has no editorial_stories table.
+    # The JSON cache (editorial_story_store.py) carries the same "status"
+    # key and the same filter.
+    "ALTER TABLE editorial_stories ADD COLUMN status TEXT NOT NULL DEFAULT 'published'",
+    # The status a story had before and after a revision, for the same
+    # reason V31-V34 record the old reasons, themes, headline and note.
+    # Nullable: no revision before this column existed changed a status.
+    "ALTER TABLE editorial_story_revisions ADD COLUMN old_status TEXT",
+    "ALTER TABLE editorial_story_revisions ADD COLUMN new_status TEXT",
+)
+
+
 _MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1_STATEMENTS),
     (2, _V2_STATEMENTS),
@@ -1160,6 +1186,7 @@ _MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (32, _V32_STATEMENTS),
     (33, _V33_STATEMENTS),
     (34, _V34_STATEMENTS),
+    (35, _V35_STATEMENTS),
 )
 
 

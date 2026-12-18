@@ -316,7 +316,7 @@ def test_v34_is_registered_and_only_adds_columns():
     from src.data_access.postgres_state_db import schema
 
     versions = [v for v, _ in schema._MIGRATIONS]
-    assert versions[-1] == 34 == schema.CURRENT_SCHEMA_VERSION
+    assert versions[-1] == schema.CURRENT_SCHEMA_VERSION >= 34
     assert dict(schema._MIGRATIONS)[34] is schema._V34_STATEMENTS
     assert schema._V34_STATEMENTS == (
         "ALTER TABLE editorial_stories ADD COLUMN excerpt_origin TEXT",

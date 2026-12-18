@@ -58,8 +58,17 @@ def _row_to_story(row) -> EditorialStory:
     )
 
 
+#: editorial_stories.status (schema V35). A suppressed story is kept with
+#: its revisions but is never loaded, so no view shows it.
+STATUS_PUBLISHED = "published"
+STATUS_SUPPRESSED = "suppressed"
+
+
 def load_stories(conn: psycopg.Connection) -> dict[str, EditorialStory]:
-    rows = conn.execute("SELECT * FROM editorial_stories").fetchall()
+    """Every story that is not suppressed (schema V35)."""
+    rows = conn.execute(
+        "SELECT * FROM editorial_stories WHERE status <> %s", (STATUS_SUPPRESSED,),
+    ).fetchall()
     return {row["id"]: _row_to_story(row) for row in rows}
 
 
@@ -171,7 +180,7 @@ def load_related_coverage(conn: psycopg.Connection, story_id: str) -> list[Edito
     the "+N related reports" a card shows beneath itself. Returns []
     for a story nothing duplicates, which is almost every story."""
     rows = conn.execute(
-        "SELECT * FROM editorial_stories WHERE duplicate_of_story_id = %s ORDER BY published_at",
-        (story_id,),
+        "SELECT * FROM editorial_stories WHERE duplicate_of_story_id = %s AND status <> %s ORDER BY published_at",
+        (story_id, STATUS_SUPPRESSED),
     ).fetchall()
     return [_row_to_story(row) for row in rows]

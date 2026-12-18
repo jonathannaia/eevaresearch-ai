@@ -43,7 +43,7 @@ from src.data_access.daily_news.dart_structured_fields import (
     TREASURY_DISPOSAL,
     StructuredFilingFacts,
 )
-from src.data_access.daily_news.dart_event_fields import IN_GROUP_RELATIONSHIPS
+from src.data_access.daily_news.dart_event_fields import IN_GROUP_RELATIONSHIPS, counterparty_names_filer
 from src.models.daily_news_models import NewsMaterialityTier
 
 #: Category -> tier. Source-system-agnostic on purpose: EDGAR, DART and
@@ -375,6 +375,7 @@ DERIVATIVES_LOSS_HIGH_PERCENT_OF_EQUITY = Decimal("5")
 def tier_for_structured_facts(
     facts: StructuredFilingFacts | None,
     dividend_change: DividendChange | None = None,
+    filer_korean_name: str | None = None,
 ) -> NewsMaterialityTier | None:
     """The tier this filing's own figures justify, or None to leave
     the document-type table in charge.
@@ -408,8 +409,12 @@ def tier_for_structured_facts(
     if facts.template == EQUITY_ACQUISITION:
         # Money moving inside the issuer's own group — a subsidiary's
         # capital call, a stake raised in an affiliate — is Early. Any
-        # other target keeps the document type's tier.
-        if facts.relationship in IN_GROUP_RELATIONSHIPS:
+        # other target keeps the document type's tier. In the group: the
+        # filing's 회사와 관계 says so, or the target's name, as filed,
+        # contains the filer's own Korean name (2026-12-18).
+        if facts.relationship in IN_GROUP_RELATIONSHIPS or counterparty_names_filer(
+            facts.counterparty, filer_korean_name,
+        ):
             return NewsMaterialityTier.WATCHLIST
         return None
 
