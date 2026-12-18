@@ -7386,3 +7386,75 @@ government source or a suppressed row; dry run by default; each update
 guarded by the stored tier and reasons; one `editorial_story_revisions` row
 each (reason `commentary_tier_repair:2026_12_18`); read-back on a fresh
 connection. 28 rows on the snapshot (6 + 5 + 17).
+
+## 2026-12-18: Today speed pass: data-version keyed caches, one shared read connection
+
+**Problem.** Production `page_render_timing` (19:31 UTC, after PR 181/182):
+Today 4,602 ms cold (`ui_build_ms` 3,533) and 1,532 ms warm. With a 60 s
+TTL and little traffic, most real visits were cold.
+
+**Measured first** (stage/step logs and cProfile, local Postgres 16 seeded
+to production size and mix, 140 ms added to every connection open):
+
+- `dashboard.header`: 2,529 ms in production. The "Updated hh:mm" eyebrow
+  built the whole Radar Inbox snapshot (readiness checks, EDINET scope
+  line, all 1,081 filing items) to read three scan-status rows.
+- Connection opens: 16 per cold render and 4 per warm one, at ~140 ms
+  each (coverage, theses, signals, source reads, both story tables,
+  sidebar count, radar snapshot).
+- Issuer reconciliation compared every pair of stories (367,653 calls at
+  858 stories): ~0.7 s on each issuer cache miss.
+- The signals feed was built twice per render (Today and the sidebar
+  badge) and the visible editorial selection twice.
+- The guessed hot spots were not: grouping and cards are ~1 ms
+  (`latest_signals`); theme counts and HTML are a few ms.
+
+**Decisions.**
+- **Version, not TTL.** Each shared read is cached under a data version
+  of its own tables (`postgres_state_db/data_version.py`): one statement
+  returning `count(*)` and `sum(xmin)` per table, ~3 ms. TTL 15 min.
+  Rejected `max(updated_at)`/`count`: `editorial_stories` has no
+  `updated_at`, repair scripts update rows in place, and `max()` misses a
+  transaction that commits after a later-stamped one. Every committed
+  insert, update or delete changes the token, whoever wrote it. Rejected
+  triggers: a schema change in both backends, and a shared counter row
+  would serialize writers. The version is read before the data, so a
+  cached value is never older than its key. The groups are issuer
+  stories (plus the translation cache file reconciliation reads),
+  editorial stories, radar (candidates, transitions, filing events),
+  coverage, scan status and themes; a write invalidates only its group.
+  A test checks each group lists every table its repository module
+  reads.
+- **Fail closed.** If the version read fails, the read goes to the store
+  and nothing is cached. A failed read is never cached. A fail-closed
+  partial result (a source, lane or theme that failed) is shown as
+  before but not cached.
+- **One shared read connection per process** (`src/ui/data_version.py`;
+  psycopg_pool is not a dependency). It is autocommit, used under a lock,
+  replaced once when dead and then treated as unknown. Misses read on it
+  through the same repository classes; if a read on it fails, the read
+  is retried once through the factories (the old path). It sets a 10 s
+  `statement_timeout`, and a render waits at most 3 s for the lock: a
+  render that can't get it reads the old way and caches nothing, so a
+  stuck query never queues every session behind it.
+- **Postgres only.** JSON and SQLite (local/test) keep the 60 s TTL
+  paths exactly.
+- **Never stale.** "Updated hh:mm" and "Filings refreshed" now read the
+  scan-status rows directly under their version: a worker scan shows on
+  the next render instead of up to 60 s later.
+- **Same output.** Reconciliation only compares same-company,
+  different-language pairs (the two structural gates that are plain field
+  comparisons), with identical results. Radar Signals are built from the
+  candidates this render already read (the same filter, mapping and
+  order as the repository). The signals feed and visible editorial list
+  are built once per rerun; a partial feed is never reused. The equivalence
+  test renders Today through main's code path and the new path (miss and
+  hit) on one fixture. A local run against main shows byte-identical
+  output on cold and warm renders.
+
+**Result** (local, production-sized, 140 ms per connection open, median
+of three): cold 2,990 → 230 ms (16 → 0 opens; 385 ms when the shared
+connection must reopen), warm 900 → 150 ms (4 → 0 opens). A write to one
+group re-reads only that group (~160 ms). Production should be judged
+on the existing `page_render_timing` lines; `cache_status` is now
+`hit`/`miss` for Today.

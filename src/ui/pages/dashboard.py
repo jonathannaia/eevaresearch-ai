@@ -56,7 +56,7 @@ from src.data_access import backend_factory
 from src.logic.formatting import today_local
 from src.logic.theme_taxonomy import known_theme_slugs, theme_display_name
 from src.models.daily_news_models import NewsMaterialityTier
-from src.ui import render_timing
+from src.ui import data_version, render_timing, shared_reads
 from src.ui.components import coverage_health
 from src.ui.components.empty_state import empty_state
 from src.ui.components.feed_rows import build_entry, entries_for_events, headline_list_html, theme_href
@@ -196,7 +196,16 @@ def _published_theme_stats(settings) -> tuple[list | None, dict[str, tuple[tuple
     Fails closed (R9, G-H6): (None, {}) when the theme list cannot be
     read, which the card shows as "unavailable", never as "no thesis
     yet"; a theme whose evidence read fails maps to None, shown as
-    "counts unavailable", never as zeros."""
+    "counts unavailable", never as zeros.
+
+    On Postgres the same reads go through src/ui/shared_reads.py, cached
+    under the themes tables' data version (Today speed pass); a result
+    with a failed theme is returned but never cached."""
+    if data_version.supported(settings):
+        try:
+            return shared_reads.published_themes(settings)
+        except Exception:  # noqa: BLE001 — same fail-closed answer as below
+            return None, {}
     try:
         repository = backend_factory.get_theme_repository(settings)
         themes = repository.list_published_themes()
@@ -252,7 +261,9 @@ def _coverage_card_html(settings) -> str:
         '<div class="er-panel"><div class="er-panel-head"><span class="er-panel-title">Coverage health</span>'
         '<span class="er-panel-meta">Healthy / tracked</span></div>'
     )
-    rows = coverage_health.load_rows(settings)
+    # The same read; on Postgres cached under the coverage table's data
+    # version (None, shown as "not available", is never cached).
+    rows = shared_reads.coverage_rows(settings) if data_version.supported(settings) else coverage_health.load_rows(settings)
     if not rows:
         body = '<div class="er-panel-note">Measured scan coverage is not available right now. The Coverage page has the full picture.</div>'
     else:
@@ -268,12 +279,16 @@ def _coverage_card_html(settings) -> str:
 
 # --- below the mockup: the existing sections, unchanged --------------------
 
-def _render_priority_signals(ctx) -> None:
+def _render_priority_signals(ctx, signals=None) -> None:
     """Real signals only (ctx.signal_repository is backend_factory.
     get_signal_repository()'s RadarSignalRepository — see module
     docstring). Renders nothing at all — no header, no anchor — if zero
-    real signals qualify, rather than a placeholder caption."""
-    signals = ctx.signal_repository.get_all_signals()
+    real signals qualify, rather than a placeholder caption.
+
+    `signals`, when given, is what ctx.signal_repository.get_all_signals()
+    would return (see _signals_from_source_reads)."""
+    if signals is None:
+        signals = ctx.signal_repository.get_all_signals()
     if not signals:
         return
 
@@ -306,14 +321,91 @@ def _render_regional_brief(settings, preloaded_by_source=None) -> None:
 
 @dataclass(frozen=True)
 class SourceRead:
-    """One source's whole Dashboard-relevant read, performed once."""
+    """One source's whole Dashboard-relevant read, performed once.
+
+    `filings_read` / `candidates_read` say whether that read succeeded:
+    a failed one is the empty collection shown as before, and a result
+    holding one is never cached (Today speed pass)."""
 
     filings: list
     candidates: list
     not_material_ids: frozenset
+    filings_read: bool = True
+    candidates_read: bool = True
 
 
-def _load_source_reads(settings) -> "dict[str, SourceRead]":
+def _source_reads_complete(reads: "dict[str, SourceRead]") -> bool:
+    return all(read.filings_read and read.candidates_read for read in reads.values())
+
+
+class _IncompleteSourceReads(Exception):
+    """Returns a fail-closed result out of the cached function uncached."""
+
+    def __init__(self, reads) -> None:
+        super().__init__("incomplete source reads")
+        self.reads = reads
+
+
+@st.cache_data(ttl=data_version.VERSIONED_CACHE_TTL_SECONDS, show_spinner=False, max_entries=4)
+def _source_reads_versioned(identity: tuple, version: str, _settings) -> "dict[str, SourceRead]":
+    """_load_source_reads() on the shared connection, cached under the
+    radar tables' data version. If a source fails there, the whole read
+    is made again through its own connection, as before; a result that
+    is still incomplete is returned but not cached."""
+    data_version.note_miss()
+    reads = None
+    try:
+        with data_version.borrowed_connection(_settings) as conn:
+            if conn is not None:
+                reads = _load_source_reads(_settings, backend_factory.BorrowedPostgresSourceReads(conn=conn))
+                if not _source_reads_complete(reads):
+                    raise _IncompleteSourceReads(reads)  # drops the shared connection
+    except Exception:  # noqa: BLE001 — retried below through the factories
+        reads = None
+    if reads is None:
+        reads = _load_source_reads(_settings)
+    if not _source_reads_complete(reads):
+        raise _IncompleteSourceReads(reads)
+    return reads
+
+
+def _dashboard_source_reads(settings) -> "dict[str, SourceRead]":
+    """_load_source_reads(), cached on Postgres under the radar tables'
+    data version (src/ui/data_version.py). With any other backend, or
+    when the version read fails, it reads exactly as before."""
+    version = data_version.version_of(settings, "radar")
+    if not isinstance(version, str):
+        return _load_source_reads(settings)
+    try:
+        return _source_reads_versioned(data_version.identity(settings), version, settings)
+    except _IncompleteSourceReads as incomplete:
+        return incomplete.reads
+
+
+def _signals_from_source_reads(settings, reads: "dict[str, SourceRead]"):
+    """What PostgresSignalRepository.get_all_signals() returns, built from
+    the candidates this render already read instead of reading every
+    candidate a second time on another connection: the same filter
+    (is_eligible_for_signal) and mapping (candidate_to_signal), over the
+    same sources in the same order. None when that is not possible (not
+    Postgres, or a candidate read failed): the caller then asks the
+    repository, as before."""
+    from src.data_access.postgres_state_db.signal_repository import _SOURCES
+    from src.logic.signal_promotion import candidate_to_signal, is_eligible_for_signal
+
+    if not data_version.supported(settings):
+        return None
+    if any(source not in reads or not reads[source].candidates_read for source in _SOURCES):
+        return None
+    return [
+        candidate_to_signal(candidate)
+        for source in _SOURCES
+        for candidate in reads[source].candidates
+        if is_eligible_for_signal(candidate)
+    ]
+
+
+def _load_source_reads(settings, repositories=None) -> "dict[str, SourceRead]":
     """Phase 2B — read each source's filing events and candidates ONCE
     per Dashboard render, and derive every exclusion set from that one
     read.
@@ -357,11 +449,17 @@ def _load_source_reads(settings) -> "dict[str, SourceRead]":
     # Call order, the per-source try blocks, and the fail-closed empty
     # collections are unchanged. What sharing one connection adds is
     # rollback(): see the handlers below.
+    #
+    # `repositories`, when given, is a bundle the caller owns (the Today
+    # speed pass passes one around the borrowed shared connection, whose
+    # close() is a no-op); otherwise one is opened here as before.
     reads: dict[str, SourceRead] = {}
-    with render_timing.step("data_load.source_connection_acquire"):
-        repositories = backend_factory.open_source_read_repositories(settings)
+    if repositories is None:
+        with render_timing.step("data_load.source_connection_acquire"):
+            repositories = backend_factory.open_source_read_repositories(settings)
     try:
         for source in REGION_SOURCE.values():
+            filings_read = candidates_read = True
             try:
                 with render_timing.step("data_load.source_filing_repo"):
                     filing_repository = repositories.filing_repository(source)
@@ -369,6 +467,7 @@ def _load_source_reads(settings) -> "dict[str, SourceRead]":
                     filings = list(filing_repository.load_filing_events())
             except Exception:  # noqa: BLE001 — fail closed per source, as every call site already did
                 filings = []
+                filings_read = False
                 # A database error leaves the shared connection's
                 # transaction aborted, so without this the NEXT source
                 # would fail too and per-source isolation would be lost.
@@ -381,6 +480,7 @@ def _load_source_reads(settings) -> "dict[str, SourceRead]":
                     candidates = list(candidate_repository.load_candidates().values())
             except Exception:  # noqa: BLE001 — a read failure never hides or promotes anything
                 candidates = []
+                candidates_read = False
                 repositories.rollback()
             # Deliberately outside both try blocks, exactly where this
             # derivation already sat: it is pure and cannot raise on a
@@ -391,6 +491,8 @@ def _load_source_reads(settings) -> "dict[str, SourceRead]":
                 filings=filings,
                 candidates=candidates,
                 not_material_ids=not_material_ids,
+                filings_read=filings_read,
+                candidates_read=candidates_read,
             )
     finally:
         # Reached on success, on any per-source failure, and on an
@@ -540,9 +642,11 @@ def render() -> None:
     # not something a layout pass should decide by deleting them.
     st.markdown('<div class="er-more-heading">More from tracked coverage</div>', unsafe_allow_html=True)
     more_slot = loading_slot(lines=5)
-    ctx = get_repositories()
+    # The signal repository is opened only if Radar Signals needs it
+    # (it no longer does on Postgres: see _signals_from_source_reads).
+    ctx = get_repositories(lazy_signal_repository=True)
     with render_timing.data_load():
-        source_reads = _load_source_reads(settings)
+        source_reads = _dashboard_source_reads(settings)
         daily_news_snapshot = _load_daily_news_snapshot(settings)
     more_slot.empty()
     with render_timing.stage("dashboard.theme_activity_rows"):
@@ -563,7 +667,7 @@ def render() -> None:
             preloaded_editorial_stories=daily_news_snapshot.editorial_stories,
         )
     with render_timing.stage("dashboard.priority_signals"):
-        _render_priority_signals(ctx)
+        _render_priority_signals(ctx, _signals_from_source_reads(settings, source_reads))
     with render_timing.stage("dashboard.policy_developments"):
         render_policy_developments()
 

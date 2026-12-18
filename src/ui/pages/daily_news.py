@@ -373,6 +373,24 @@ def _region_for_company(name: str) -> str | None:
 
 
 def build_signals_feed(settings: Settings, selected_company: str, *, allow_partial: bool = False) -> SignalsFeed:
+    """See _build_signals_feed. Built once per rerun per company (Today
+    speed pass): Today's sections and the sidebar's High Signals badge
+    share one feed instead of grouping every story twice. Only a complete
+    feed is remembered, and a complete feed is the same whether or not
+    the caller allowed a partial one, so a lane that failed for one
+    caller is read again for the next, exactly as before."""
+    from src.ui import rerun_memo, story_reads
+
+    def _build() -> SignalsFeed:
+        return _build_signals_feed(settings, selected_company, allow_partial=allow_partial)
+
+    return rerun_memo.get_or_load(
+        ("signals_feed", story_reads._identity(settings), selected_company), _build,
+        remember=lambda feed: feed.is_complete,
+    )
+
+
+def _build_signals_feed(settings: Settings, selected_company: str, *, allow_partial: bool = False) -> SignalsFeed:
     """Each lane applies its own inclusion rules first (issuer: 7-day
     window + per-company stale-feed fallback; editorial: High and Early
     for 7 days uncapped, Background for 72 hours with the per-source and
