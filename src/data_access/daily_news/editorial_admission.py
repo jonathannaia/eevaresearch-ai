@@ -557,6 +557,78 @@ def _company_is_grammatical_actor(text: str, company: str) -> bool:
     return False
 
 
+# Headline-actor veto (EVIDENCE_RULES item 4 follow-up, 2026-12-18). A
+# headline that opens with a named actor followed by an action verb
+# ("Micron announces $25 billion HBM packaging facility ...") already
+# says whose story it is. _company_is_grammatical_actor() works on
+# character proximity, so an excerpt-only mention can still sit within
+# _ACTOR_LOOKBACK_CHARS of the excerpt's OWN verb ("Micron announced
+# ... after SK hynix's $4-billion project") and be attributed as a
+# subject. When the headline names its actor this way, a company that
+# is NOT in the headline is never attributed through the action-
+# language route: it is a comparison, a rival or background. The
+# in_title route is untouched, so a company the headline names keeps
+# its attribution. Deliberately narrow: the actor must be the
+# headline's first 1–4 capitalised tokens, directly followed by one of
+# _HEADLINE_ACTOR_VERBS; anything else ("Report: ...", "How ...",
+# "Intel and Micron announce ...") leaves the old behaviour in place.
+_HEADLINE_ACTOR_VERBS: tuple[str, ...] = (
+    "announces", "announced", "unveils", "unveiled", "launches", "launched",
+    "plans", "to build", "to invest", "to buy", "to acquire", "will build", "will invest",
+    "invests", "acquires", "buys", "reports", "posts", "signs", "wins",
+    "opens", "breaks ground", "expands", "raises", "cuts", "builds", "spends",
+    "debuts", "introduces", "reveals", "confirms", "starts", "begins",
+    "completes", "secures", "lands", "delivers", "ships",
+)
+_HEADLINE_ACTOR_PATTERN = re.compile(
+    r"^\s*(?P<actor>(?:[A-Z0-9][\w.&'’-]*)(?:\s+[A-Z0-9][\w.&'’-]*){0,3})\s+(?:"
+    + "|".join(re.escape(verb) for verb in _HEADLINE_ACTOR_VERBS)
+    + r")\b",
+)
+
+
+def _headline_actor(title: str) -> str | None:
+    """The headline's leading named actor, or None when the headline
+    does not open with 'Name verb'. Possessive "'s" is kept as part of
+    the actor text; it does not change which company it matches."""
+    match = _HEADLINE_ACTOR_PATTERN.match(title or "")
+    return match.group("actor") if match else None
+
+
+def _text_defines_actor_as_company(text: str, actor: str, company: str) -> bool:
+    """True when the text itself introduces the headline's actor as this
+    company's short name — "Texas Instruments Incorporated (TI)" for a
+    "TI reports ..." headline. Then the actor IS the company, so the
+    headline-actor veto must not apply to it. Only the press-release
+    pattern "<company mention> (<actor>" counts, within a few
+    characters; a guess from initials does not."""
+    actor_pattern = re.compile(r"\s*(?:[\w.,&'’ -]{0,40}?)?\(\s*" + re.escape(actor) + r"\b")
+    for _, span_end in company_mention_spans(text, company):
+        if actor_pattern.match(text, span_end):
+            return True
+    return False
+
+
+def companies_vetoed_by_headline_actor(
+    title: str, description: str | None, companies: tuple[str, ...],
+) -> tuple[str, ...]:
+    """The companies in `companies` that the headline-actor veto keeps
+    out: the headline opens with a named actor, the company is not in
+    the headline, and the text does not introduce the actor as this
+    company's short name. Such a company can only have been attributed
+    through the action-language route, which the veto closes. Used by
+    scripts/repair_editorial_headline_actor.py to correct stored rows."""
+    actor = _headline_actor(title)
+    if actor is None:
+        return ()
+    text = _combined_text(title, description)
+    title_companies = set(match_companies(title))
+    return tuple(
+        company for company in companies
+        if company not in title_companies and not _text_defines_actor_as_company(text, actor, company)
+    )
+
+
 def _has_historical_background_framing(text: str) -> bool:
     return any(pattern.search(text) for pattern in _HISTORICAL_BACKGROUND_PATTERNS)
 
@@ -705,14 +777,24 @@ def _admission_attributed_companies(
     # own block comment) — same veto scope as historical_background
     # immediately above: the action-language route only, never in_title.
     regulatory_subject = _has_regulatory_subject(title)
+    # Headline-actor veto (see _HEADLINE_ACTOR_PATTERN's comment): a
+    # headline that names its own actor closes the action-language
+    # route for every company the headline does not name.
+    headline_actor = _headline_actor(title)
     attributed: list[str] = []
     for company in matched_companies:
         if _contains_any(text, _RIVAL_ENTITY_EXCLUSION_PHRASES.get(company, ())):
             continue
         in_title = company in title_companies
+        headline_actor_is_someone_else = (
+            headline_actor is not None
+            and not in_title
+            and not _text_defines_actor_as_company(text, headline_actor, company)
+        )
         has_action_language = (
             not historical_background
             and not regulatory_subject
+            and not headline_actor_is_someone_else
             and _company_is_grammatical_actor(text, company)
         )
         if company in _AMBIGUOUS_ALIAS_COMPANIES:

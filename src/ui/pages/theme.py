@@ -147,14 +147,18 @@ def render() -> None:
     _back_link()
     companies = companies_for_theme(slug)
     activity = _activity(settings, slug)
-    visible = 0 if activity is None else len(activity[NewsMaterialityTier.HIGH_SIGNAL]) + len(activity[NewsMaterialityTier.WATCHLIST])
+    # A failed read is "unavailable", never 0 (R9, G-H6).
+    if activity is None:
+        activity_line = "High and Early items unavailable"
+    else:
+        visible = len(activity[NewsMaterialityTier.HIGH_SIGNAL]) + len(activity[NewsMaterialityTier.WATCHLIST])
+        activity_line = f"{visible} High and Early items in the last 7 days"
     st.markdown(
         f'<div class="er-co-head"><span class="er-co-name">{theme_dot_html(slug)}{esc(theme_display_name(slug))}</span></div>',
         unsafe_allow_html=True,
     )
     st.markdown(
-        f'<div class="er-page-subtitle">{len(companies)} tracked companies · '
-        f"{visible} High and Early items in the last 7 days</div>",
+        f'<div class="er-page-subtitle">{len(companies)} tracked companies · {activity_line}</div>',
         unsafe_allow_html=True,
     )
 

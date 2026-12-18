@@ -477,7 +477,9 @@ def test_mixed_source_classes_render_the_same_fixed_subtitle(tmp_path):
     assert "Showing official company updates from the past 7 days." not in all_text
 
 
-def test_fallback_summary_story_renders_the_exact_fallback_sentence(tmp_path):
+def test_a_stored_legacy_fallback_sentence_is_never_shown_as_the_publishers_summary(tmp_path):
+    """G-H1: rows stored before the fix still carry the sentence. It is
+    ours, so it is not shown, and no "Summary · {publisher}" label is."""
     daily_news_store.upsert_new_stories(tmp_path, [_story(
         id="newsitem-amd-xyz", company_name="Advanced Micro Devices", ticker="AMD",
         eeva_summary="The company published this update through its official Investor Relations channel.",
@@ -488,7 +490,9 @@ def test_fallback_summary_story_renders_the_exact_fallback_sentence(tmp_path):
         at = AppTest.from_file(str(_HARNESS), default_timeout=10)
         at.run()
 
-    assert "The company published this update through its official Investor Relations channel." in " ".join(m.value for m in at.markdown)
+    rendered = " ".join(m.value for m in at.markdown)
+    assert "official Investor Relations channel" not in rendered
+    assert "Summary · " not in rendered
 
 
 def test_translation_unavailable_story_shows_original_title_and_label(tmp_path):

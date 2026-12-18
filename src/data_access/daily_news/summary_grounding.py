@@ -22,7 +22,16 @@ import re
 from dataclasses import dataclass
 
 MAX_SUMMARY_CHARS = 400
-FALLBACK_SENTENCE = "The company published this update through its official Investor Relations channel."
+# No fallback sentence (design/EVIDENCE_RULES.md, G-H1; 2026-12-18).
+# Until then an item with no usable description got "The company
+# published this update through its official Investor Relations
+# channel." as its summary: our sentence, shown under "Summary ·
+# {publisher}" as if the publisher had written it, and untrue for
+# newsroom feeds. Now there is no summary: eeva_summary is None and
+# is_fallback says why (the source gave nothing to excerpt). Stored rows
+# that still carry the sentence are recognised by
+# evidence_labels.LEGACY_FALLBACK_SUMMARY, never shown, and repaired by
+# scripts/repair_fallback_summaries.py.
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -118,10 +127,10 @@ def generate_summary(title: str, description: str | None, has_valid_source_url: 
         return SummaryResult(eeva_summary=None, is_fallback=False, translation_unavailable=True, original_title=title)
 
     if not description or not description.strip():
-        return SummaryResult(eeva_summary=FALLBACK_SENTENCE, is_fallback=True, translation_unavailable=False, original_title=None)
+        return SummaryResult(eeva_summary=None, is_fallback=True, translation_unavailable=False, original_title=None)
 
     excerpt = _extractive_excerpt(description)
     if not excerpt:
-        return SummaryResult(eeva_summary=FALLBACK_SENTENCE, is_fallback=True, translation_unavailable=False, original_title=None)
+        return SummaryResult(eeva_summary=None, is_fallback=True, translation_unavailable=False, original_title=None)
 
     return SummaryResult(eeva_summary=excerpt, is_fallback=False, translation_unavailable=False, original_title=None)

@@ -133,6 +133,7 @@ from src.data_access.daily_news import daily_news_backend, daily_news_pipeline, 
 from src.data_access.daily_news.company_aliases import daily_news_company_names
 from src.data_access.translation import translation_service
 from src.data_access.translation.deepl_provider import DeepLProvider
+from src.logic import evidence_labels
 from src.logic.evidence_labels import SOURCE_MACHINE_TRANSLATION_LABEL
 from src.logic.daily_news_freshness import empty_feed_explanation
 from src.logic.daily_news_grouping import FeedSlot, group_feed_slots
@@ -583,10 +584,13 @@ def _render_card(
 
             if story.translation_unavailable:
                 st.caption("Translation unavailable — original text shown above.")
-            elif story.eeva_summary:
+            elif summary := evidence_labels.publisher_summary_text(story.eeva_summary, story.is_fallback_summary):
+                # Only a real excerpt of the publisher's text, never the
+                # legacy fallback sentence (G-H1).
                 st.markdown(
-                    f'<div class="er-inset"><div class="er-inset-label">Summary · {esc(source.publisher)}</div>'
-                    f'<div class="er-excerpt">{esc(story.eeva_summary)}</div></div>',
+                    f'<div class="er-inset"><div class="er-inset-label">'
+                    f'{esc(evidence_labels.publisher_summary_label(source.publisher))}</div>'
+                    f'<div class="er-excerpt">{esc(summary)}</div></div>',
                     unsafe_allow_html=True,
                 )
 

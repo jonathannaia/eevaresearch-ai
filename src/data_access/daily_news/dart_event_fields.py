@@ -33,6 +33,8 @@ from src.data_access.daily_news.dart_structured_fields import (
     counterparty_for_display,
     counterparty_is_prose,
     counterparty_is_withheld,
+    WON_UNIT,
+    FiledFigure,
     exact_won,
     is_amendment_body,
     rounded_won,
@@ -159,6 +161,7 @@ def parse_equity_acquisition(excerpt: str | None) -> StructuredFilingFacts | Non
     return StructuredFilingFacts(
         template=EQUITY_ACQUISITION,
         amount_won=_won(amount.group(1)) if amount else None,
+        amount_filed=FiledFigure(amount.group(1), WON_UNIT) if amount and _won(amount.group(1)) is not None else None,
         ratio_percent=_decimal(ratio.group(1)) if ratio else None,
         stake_after_percent=_decimal(stake.group(1)) if stake else None,
         counterparty=target,
@@ -244,20 +247,24 @@ def parse_business_plan(excerpt: str | None) -> StructuredFilingFacts | None:
     if amount is None:
         return None
     segments = []
+    segments_filed = []
     for match in _PLAN_SEGMENT_RE.finditer(region[total.end():]):
         value = _won(match.group(2), _UNIT_MULTIPLIERS[match.group(3)])
         if value is None:
-            segments = []
+            segments, segments_filed = [], []
             break
         segments.append((match.group(1), value))
+        segments_filed.append((match.group(1), FiledFigure(match.group(2), match.group(3))))
     subject_match = _PLAN_SUBJECT_RE.search(text)
     subject = subject_match.group(1) if subject_match else ""
     year = _YEAR_RE.search(subject)
     return StructuredFilingFacts(
         template=BUSINESS_PLAN,
         amount_won=amount,
+        amount_filed=FiledFigure(total.group(2), total.group(3), approximate=bool(total.group(1))),
         approximate=bool(total.group(1)),
         segments=tuple(segments),
+        segments_filed=tuple(segments_filed),
         period=year.group(1) if year else None,
         kind="facility" if _FACILITY_WORD in subject else None,
     )
@@ -330,16 +337,20 @@ def _row_cells(text: str, label: str) -> list[str] | None:
     return cells
 
 
-def _forecast_value(cells: list[str] | None, years: list[str], multiplier: int) -> int | None:
+def _forecast_cell(cells: list[str] | None, years: list[str]) -> str | None:
+    """The first year's cell exactly as filed, or None."""
     if not cells:
         return None
-    if len(years) == 1:
-        first = cells[0]
-    elif len(cells) == len(years):
+    if len(years) == 1 or len(cells) == len(years):
         first = cells[0]
     else:
         return None
-    return None if first == "-" else _won(first, multiplier)
+    return None if first == "-" else first
+
+
+def _forecast_value(cells: list[str] | None, years: list[str], multiplier: int) -> int | None:
+    cell = _forecast_cell(cells, years)
+    return None if cell is None else _won(cell, multiplier)
 
 
 def parse_results_forecast(excerpt: str | None) -> StructuredFilingFacts | None:
@@ -357,14 +368,20 @@ def parse_results_forecast(excerpt: str | None) -> StructuredFilingFacts | None:
     if not years:
         return None
     multiplier = _UNIT_MULTIPLIERS[unit.group(1)]
-    revenue = _forecast_value(_row_cells(body, _REVENUE_ROW), years, multiplier)
-    operating = _forecast_value(_row_cells(body, _OPERATING_ROW), years, multiplier)
+    revenue_cells = _row_cells(body, _REVENUE_ROW)
+    operating_cells = _row_cells(body, _OPERATING_ROW)
+    revenue = _forecast_value(revenue_cells, years, multiplier)
+    operating = _forecast_value(operating_cells, years, multiplier)
     if revenue is None and operating is None:
         return None
     return StructuredFilingFacts(
         template=RESULTS_FORECAST,
         amount_won=revenue,
+        amount_filed=FiledFigure(_forecast_cell(revenue_cells, years), unit.group(1)) if revenue is not None else None,
         operating_profit_won=operating,
+        operating_profit_filed=(
+            FiledFigure(_forecast_cell(operating_cells, years), unit.group(1)) if operating is not None else None
+        ),
         period=years[0],
     )
 
@@ -442,10 +459,19 @@ def _won_token(token: str | None) -> int | None:
     return _won(match.group(1)) if match else None
 
 
-def _amended_amounts(region: str) -> tuple[int | None, int | None] | None:
-    """(before, after) from the 정정사항 table; before is None when it
-    was filed as "-". None when no amount was amended or the cells do
-    not have a shape this reads."""
+def _filed_won(token: str | None) -> FiledFigure | None:
+    """A 정정사항 cell exactly as filed, without the 원 the cell may
+    carry (the unit is said once, by FiledFigure.unit)."""
+    if token is None:
+        return None
+    match = _WON_TOKEN_RE.match(token)
+    return FiledFigure(match.group(1), WON_UNIT) if match and _won(match.group(1)) is not None else None
+
+
+def _amended_cells(region: str) -> tuple[str | None, str | None] | None:
+    """(before, after) cells from the 정정사항 table, exactly as filed;
+    before is None when it was filed as "-". None when no amount was
+    amended or the cells do not have a shape this reads."""
     for label in _AMENDED_AMOUNT_LABELS:
         at = region.find(label)
         if at < 0:
@@ -453,18 +479,19 @@ def _amended_amounts(region: str) -> tuple[int | None, int | None] | None:
         tokens = region[at + len(label):].split()[:6]
         first, second = (tokens + [None, None])[:2]
         if _won_token(first) is not None and _won_token(second) is not None:
-            return _won_token(first), _won_token(second)
+            return first, second
         if first == "-" and _won_token(second) is not None:
-            return None, _won_token(second)
+            return None, second
         if (
             first == "-" and second is not None and second.startswith(_RATIO_LABEL_PREFIX)
             and len(tokens) >= 6 and tokens[2].endswith("원") and tokens[4].endswith("원")
         ):
             # Amount and ratio rows printed as one: before-amount,
             # before-ratio, after-amount, after-ratio.
-            return _won_token(tokens[2]), _won_token(tokens[4])
+            return tokens[2], tokens[4]
         return None
     return None
+
 
 
 def parse_contract_amendment(excerpt: str | None) -> StructuredFilingFacts | None:
@@ -476,8 +503,9 @@ def parse_contract_amendment(excerpt: str | None) -> StructuredFilingFacts | Non
     restated = _RESTATED_FORM_RE.search(region)
     if restated is not None:
         region = region[: restated.start()]
-    amounts = _amended_amounts(region)
-    before, now = amounts if amounts else (None, None)
+    cells = _amended_cells(region)
+    before_cell, now_cell = cells if cells else (None, None)
+    before, now = _won_token(before_cell), _won_token(now_cell)
     if before is not None and before == now:
         now = None
     counterparty = None
@@ -496,7 +524,9 @@ def parse_contract_amendment(excerpt: str | None) -> StructuredFilingFacts | Non
     return StructuredFilingFacts(
         template=CONTRACT_AMENDMENT,
         amount_won=now,
+        amount_filed=_filed_won(now_cell) if now is not None else None,
         previous_amount_won=before,
+        previous_amount_filed=_filed_won(before_cell) if before is not None else None,
         counterparty=counterparty,
     )
 

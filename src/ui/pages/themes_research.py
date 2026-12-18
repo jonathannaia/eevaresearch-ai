@@ -239,7 +239,9 @@ def _render_index(repository: ThemeRepositoryProtocol) -> None:
                 evidence = repository.evidence_for_theme(theme.id)
                 company_map = repository.company_map_for_theme(theme.id)
             except Exception:  # noqa: BLE001 — one theme's count lookup failing must not take down the whole index
-                evidence, company_map = (), ()
+                # None, not (): the card says "unavailable", never "0
+                # items" (R9, G-H6).
+                evidence, company_map = None, None
             _render_card(theme, evidence, company_map, detail_page, tickers)
     with side_col:
         _render_reading_legend()
@@ -321,9 +323,13 @@ def _render_card(theme: ResearchTheme, evidence, company_map, detail_page, ticke
     mapped companies with their tracked-company codes, and the existing
     Open link. Same container key prefix (card-theme-) as before."""
     tickers = tickers or {}
-    distinct_companies = {item.company for item in evidence} | {entry.company_name for entry in company_map}
-    counts = Counter(getattr(item.direction, "value", item.direction) for item in evidence)
-    bar_counts = {label: counts.get(label, 0) for label, _ in EVIDENCE_DIRECTIONS}
+    # evidence/company_map are None when their read failed: the card then
+    # says "unavailable" rather than showing 0 items and an empty bar.
+    unavailable = evidence is None or company_map is None
+    if not unavailable:
+        distinct_companies = {item.company for item in evidence} | {entry.company_name for entry in company_map}
+        counts = Counter(getattr(item.direction, "value", item.direction) for item in evidence)
+        bar_counts = {label: counts.get(label, 0) for label, _ in EVIDENCE_DIRECTIONS}
     with st.container(key=f"card-theme-{theme.id}"):
         status_variant = "info" if theme.status == ThemeStatus.NEW else "neutral"
         st.markdown(
@@ -334,7 +340,7 @@ def _render_card(theme: ResearchTheme, evidence, company_map, detail_page, ticke
         )
         st.markdown(f'<div class="er-card-title er-serif-title">{_esc(theme.title)}</div>', unsafe_allow_html=True)
         st.markdown(f'<div class="er-thesis-summary">{_esc(theme.working_thesis)}</div>', unsafe_allow_html=True)
-        theme_tags = _theme_tags_html(company_map)
+        theme_tags = "" if unavailable else _theme_tags_html(company_map)
         if theme_tags:
             st.markdown(f'<div style="margin-top:0.4rem;">{theme_tags}</div>', unsafe_allow_html=True)
         st.markdown(
@@ -342,23 +348,30 @@ def _render_card(theme: ResearchTheme, evidence, company_map, detail_page, ticke
             f'<div class="er-serif-question">{_esc(theme.key_question)}</div></div>',
             unsafe_allow_html=True,
         )
-        ev_col, co_col = st.columns([1.1, 1], gap="medium")
-        with ev_col:
+        if unavailable:
             st.markdown(
-                f'<div class="er-split-head" style="margin:0.9rem 0 0.4rem 0;"><div class="er-inset-label" style="margin:0;">Evidence</div>'
-                f'<div class="er-mono">{len(evidence)} items</div></div>{evidence_bar_html(bar_counts)}',
+                '<div class="er-muted" style="margin:0.9rem 0 0.4rem 0;">'
+                "Evidence and company counts are temporarily unavailable.</div>",
                 unsafe_allow_html=True,
             )
-        with co_col:
-            st.markdown(
-                f'<div class="er-split-head" style="margin:0.9rem 0 0.4rem 0;"><div class="er-inset-label" style="margin:0;">Companies</div>'
-                f'<div class="er-mono">{len(distinct_companies)}</div></div>'
-                f'<div class="er-chip-row">{_company_chips_html(company_map, tickers)}</div>',
-                unsafe_allow_html=True,
-            )
+        else:
+            ev_col, co_col = st.columns([1.1, 1], gap="medium")
+            with ev_col:
+                st.markdown(
+                    f'<div class="er-split-head" style="margin:0.9rem 0 0.4rem 0;"><div class="er-inset-label" style="margin:0;">Evidence</div>'
+                    f'<div class="er-mono">{len(evidence)} items</div></div>{evidence_bar_html(bar_counts)}',
+                    unsafe_allow_html=True,
+                )
+            with co_col:
+                st.markdown(
+                    f'<div class="er-split-head" style="margin:0.9rem 0 0.4rem 0;"><div class="er-inset-label" style="margin:0;">Companies</div>'
+                    f'<div class="er-mono">{len(distinct_companies)}</div></div>'
+                    f'<div class="er-chip-row">{_company_chips_html(company_map, tickers)}</div>',
+                    unsafe_allow_html=True,
+                )
         foot_cols = st.columns([3, 1.2], vertical_alignment="center")
         with foot_cols[0]:
-            review = bar_counts["Mixed"] + bar_counts["Contradicts"]
+            review = 0 if unavailable else bar_counts["Mixed"] + bar_counts["Contradicts"]
             if review:
                 st.markdown(
                     f'<div class="er-muted"><span class="er-evdot er-ev-mixed"></span> {review} item{"s" if review != 1 else ""} '
