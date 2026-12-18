@@ -230,7 +230,13 @@ def test_signals_renders_no_non_functional_escalation_controls(monkeypatch, tmp_
 
 def test_signals_count_line_reflects_the_real_high_signal_count(monkeypatch, tmp_path):
     now = datetime.now(timezone.utc)
-    at = _run_signals(monkeypatch, [_story("a", now - timedelta(hours=1)), _story("b", now - timedelta(hours=5))], tmp_path)
+    # Two companies: one company's same-day releases would be one card
+    # (tests/test_signal_selection_events.py), and the line counts cards.
+    at = _run_signals(
+        monkeypatch,
+        [_story("a", now - timedelta(hours=1)), _story("b", now - timedelta(hours=5), company="Intel Corp.")],
+        tmp_path,
+    )
     assert "2 shown · tracked coverage" in _text(at)
 
 

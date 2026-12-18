@@ -167,15 +167,15 @@ def _tag_chips_html(matched_companies: tuple[str, ...], matched_themes: tuple[st
 
 
 def get_visible_editorial_stories(settings: Settings) -> tuple[EditorialStory, ...]:
-    """Unchanged filtering: load every persisted EditorialStory via the
-    existing repository factory, then apply editorial_pipeline's own
-    72-hour freshness + per-source/total display caps — the exact same
-    call sequence render_editorial_coverage() used to make internally.
+    """Load the windowed EditorialStory read, then apply
+    editorial_pipeline.select_visible_editorial_stories(): High and Early
+    for 7 days with no cap, Background for 72 hours with the per-source
+    and total caps (Signals selection fix, 2026-12-18).
     Returns the already-decided display list for the caller (daily_news.
     render()) to merge with the issuer list; applies no additional
     filtering of its own."""
-    # Dashboard speed pass: a 7-day windowed, shared, cached read — a
-    # superset of the 72 hours the display rules below can show
+    # Dashboard speed pass: an 11-day windowed, shared, cached read — a
+    # superset of the 7 days the display rules below can show
     # (src/ui/story_reads.py). The rules themselves are unchanged.
     stories = story_reads.recent_editorial_stories(settings)
     return select_visible_editorial_stories(stories)

@@ -63,12 +63,14 @@ inclusive 7*24-hour window (compared in UTC; naive timestamps treated as
 UTC, matching src.logic.formatting.days_ago()'s own convention) in the
 default "All companies" view. Older stories stay in the underlying store
 untouched; this page only ever hides them, never deletes anything.
-Editorial stories keep their own separate 72-hour freshness window and
-per-source/total caps (editorial_pipeline.select_visible_editorial_stories()),
-entirely independent of the issuer 7-day window — see
+Editorial stories (filings included) apply their own selection
+(editorial_pipeline.select_visible_editorial_stories(), Signals selection
+fix, design/DECISIONS.md 2026-12-18): High and Early for the same 7 days
+with no per-source or total cap; Background for 72 hours with the
+per-source and total caps, which may only ever drop Background. See
 _merge_feed_items() for how the two independently-filtered lists are
-combined for display only. This "All companies" path is byte-for-byte
-unchanged by the system-wide company-matched-news fix below.
+combined, and src/logic/signal_events.py for how they become one card
+per event (display only).
 
 Company selector and universe (system-wide company-matched-news fix,
 design/DECISIONS.md): the selector lists every company in the Daily News
@@ -88,9 +90,9 @@ company_name matches; editorial stories are queried fresh from the FULL
 persisted editorial store via
 editorial_coverage.get_editorial_stories_for_company() — never from
 visible_editorial, the "All companies" view's own cross-company
-top-20-capped list — so a story correctly matched to this company but
-ranked outside that shared list by other companies'/themes' newer
-coverage still appears here. Same 72-hour freshness and per-source cap
+Background-capped list — so a story correctly matched to this company
+but ranked outside that shared list by other companies'/themes' newer
+coverage still appears here. Same windows and Background per-source cap
 as the "All companies" editorial list; no cross-company total cap, since
 that cap exists only to bound the shared list's own length. A
 theme-only editorial story with no matched company is only ever visible
@@ -114,7 +116,7 @@ also no fresh qualified editorial coverage to display alongside it
 "no company news" when real, current editorial coverage exists. This
 fallback is issuer-only: it is never triggered or satisfied by editorial
 stories, and activating it never waives editorial stories' own
-independent 72-hour freshness window. A company with zero persisted
+independent freshness windows. A company with zero persisted
 PUBLISHED issuer stories and zero qualified editorial stories still gets
 the original, true, honest empty state — reachable now for any company
 in the universe, not only ones that already have a persisted issuer
@@ -137,6 +139,7 @@ from src.logic import evidence_labels
 from src.logic.evidence_labels import SOURCE_MACHINE_TRANSLATION_LABEL
 from src.logic.daily_news_freshness import empty_feed_explanation
 from src.logic.daily_news_grouping import FeedSlot, group_feed_slots
+from src.logic.signal_events import SignalEvent, date_only, events_of_tier, group_signal_events
 from src.logic.theme_taxonomy import known_theme_slugs, theme_display_name
 from src.logic.formatting import fmt_datetime_local, fmt_day_label, fmt_time_local, local_date, today_local
 from src.ui.components.tier_labels import tier_display_label
@@ -150,7 +153,15 @@ from src.ui.components.editorial_coverage import (
 )
 from src.ui.components.daily_news_status import render_ingestion_status
 from src.ui.components.empty_state import empty_state
-from src.ui.components.feed_rows import FeedEntry, build_entry, entries_for_buckets, feed_table_html
+from src.ui.components.feed_rows import (
+    FeedEntry,
+    build_entry,
+    entries_for_buckets,
+    entries_for_events,
+    feed_table_html,
+    issuer_for_name,
+    region_for,
+)
 from src.ui.components.primitives import chip_html, cjk_html, esc, page_header
 from src.ui.components.section import section_header
 from src.ui.components.skeletons import loading_slot
@@ -271,15 +282,16 @@ def _handle_tier_pills_change(widget_key: str) -> None:
         st.query_params[_TIER_QUERY_PARAM] = canonical
 
 
-def _render_tier_pills(active_tiers: tuple[str, ...], counts: dict[str, int]) -> None:
+def _render_tier_pills(active_tiers: tuple[str, ...], counts: dict[str, int] | None) -> None:
     """Keyed off the resolved selection itself, like the control it
-    replaces, so a URL edited by hand always wins over a stale widget."""
+    replaces, so a URL edited by hand always wins over a stale widget.
+    `counts` are cards (events); None (a partial feed) shows no counts."""
     widget_key = f"feed-tier-pills-{'-'.join(active_tiers)}"
     st.pills(
         "Tier", options=list(_VALID_TIER_QUERY_VALUES), selection_mode="multi",
         default=list(active_tiers),
         format_func=lambda value: (
-            f"{_TIER_PILL_LABELS[value]} · {counts[value]}" if value != _BACKGROUND_QUERY_VALUE
+            f"{_TIER_PILL_LABELS[value]} · {counts[value]}" if value != _BACKGROUND_QUERY_VALUE and counts is not None
             else _TIER_PILL_LABELS[value]
         ),
         key=widget_key, on_change=_handle_tier_pills_change, args=(widget_key,),
@@ -309,43 +321,101 @@ def _render_view_switch(active_view: str) -> None:
     )
 
 
+#: Lane names a reader sees when that lane's read failed (fail closed).
+ISSUER_LANE_LABEL = "Company releases"
+EDITORIAL_LANE_LABEL = "Filings and news"
+
+
 @dataclass(frozen=True)
 class SignalsFeed:
     """The already-decided, already-ordered Signals feed for one company
-    selection, partitioned by tier — exactly what render() below used to
-    compute inline. Built by build_signals_feed(); shared with the
-    sidebar count badge and the Dashboard's Latest signals module so
-    every surface shows the same eligible items."""
+    selection. Built by build_signals_feed(); shared with the sidebar
+    count badge, the Dashboard's High list and its subtitle, so every
+    surface shows the same events.
+
+    `high_signal` / `watchlist` / `background` are the selected ITEMS,
+    each under its own stored tier (what theme counts and per-company
+    views read). `events` are the CARDS (src/logic/signal_events.py):
+    one per event, under the event's tier; Today's High list, its
+    subtitle count, the Feed's rows and pill counts, and the sidebar
+    badge all read these.
+
+    `unavailable_lanes` names any lane whose read failed (only when the
+    caller asked for a partial feed): the other lane's items are then
+    NOT complete, and every surface must say so."""
     high_signal: tuple[tuple[str, NewsStory | EditorialStory], ...]
     watchlist: tuple[tuple[str, NewsStory | EditorialStory], ...]
     background: tuple[tuple[str, NewsStory | EditorialStory], ...]
     fallback_notice: str | None
     issuer_items_are_historical: bool
+    events: tuple[SignalEvent, ...] = ()
+    unavailable_lanes: tuple[str, ...] = ()
+
+    @property
+    def high_events(self) -> tuple[SignalEvent, ...]:
+        return events_of_tier(self.events, NewsMaterialityTier.HIGH_SIGNAL)
+
+    @property
+    def early_events(self) -> tuple[SignalEvent, ...]:
+        return events_of_tier(self.events, NewsMaterialityTier.WATCHLIST)
+
+    @property
+    def background_events(self) -> tuple[SignalEvent, ...]:
+        return events_of_tier(self.events, NewsMaterialityTier.BACKGROUND)
+
+    @property
+    def is_complete(self) -> bool:
+        return not self.unavailable_lanes
 
 
-def build_signals_feed(settings: Settings, selected_company: str) -> SignalsFeed:
-    """Redesign v2 — the selection composition render() has always
-    performed, moved into one function without changing a single rule:
-    each lane still applies its own existing, unmodified inclusion logic
-    first (issuer: 7-day window + per-company stale-feed fallback;
-    editorial: 72-hour window + per-source/total caps via
-    get_visible_editorial_stories()/get_editorial_stories_for_company()),
-    the two already-decided lists are merged via _merge_feed_items(), and
-    the merged list is partitioned by _effective_tier() — never re-
-    deriving or waiving either lane's own decision."""
-    all_stories = _published_stories(settings)
-    visible_editorial = get_visible_editorial_stories(settings)
+def _region_for_company(name: str) -> str | None:
+    return region_for(issuer_for_name(name))
+
+
+def build_signals_feed(settings: Settings, selected_company: str, *, allow_partial: bool = False) -> SignalsFeed:
+    """Each lane applies its own inclusion rules first (issuer: 7-day
+    window + per-company stale-feed fallback; editorial: High and Early
+    for 7 days uncapped, Background for 72 hours with the per-source and
+    total caps — editorial_pipeline.select_visible_editorial_stories()),
+    the two lists are merged via _merge_feed_items(), partitioned by
+    _effective_tier(), and grouped into one-card events
+    (src/logic/signal_events.py).
+
+    A lane read that fails raises, as before, unless `allow_partial`:
+    then the failed lane is named in `unavailable_lanes` and the feed
+    holds the other lane only, which callers must present as
+    incomplete (fail closed: never the other lane alone as if
+    complete)."""
+    unavailable: list[str] = []
+    try:
+        all_stories = _published_stories(settings)
+    except Exception:  # noqa: BLE001 — named below, never shown as text
+        if not allow_partial:
+            raise
+        all_stories = None
+        unavailable.append(ISSUER_LANE_LABEL)
 
     fallback_notice: str | None = None
     issuer_items_are_historical = False
 
+    def _editorial(read):
+        try:
+            return read()
+        except Exception:  # noqa: BLE001 — named below, never shown as text
+            if not allow_partial:
+                raise
+            unavailable.append(EDITORIAL_LANE_LABEL)
+            return ()
+
     if selected_company == _ALL_COMPANIES_OPTION:
-        issuer_items = _recent_stories(all_stories)
-        editorial_items: list[EditorialStory] | tuple[EditorialStory, ...] = visible_editorial
+        issuer_items = _recent_stories(all_stories) if all_stories is not None else []
+        editorial_items: list[EditorialStory] | tuple[EditorialStory, ...] = _editorial(
+            lambda: get_visible_editorial_stories(settings),
+        )
     else:
-        company_stories = _stories_for_company(all_stories, selected_company)
+        company_stories = _stories_for_company(all_stories, selected_company) if all_stories is not None else []
         recent = _recent_stories(company_stories)
-        editorial_items = get_editorial_stories_for_company(settings, selected_company)
+        editorial_items = _editorial(lambda: get_editorial_stories_for_company(settings, selected_company))
         if recent:
             issuer_items = recent
         elif company_stories:
@@ -364,8 +434,10 @@ def build_signals_feed(settings: Settings, selected_company: str) -> SignalsFeed
     high_signal_items: list[tuple[str, NewsStory | EditorialStory]] = []
     watchlist_items: list[tuple[str, NewsStory | EditorialStory]] = []
     background_items: list[tuple[str, NewsStory | EditorialStory]] = []
+    tiered: list[tuple[str, NewsStory | EditorialStory, NewsMaterialityTier]] = []
     for kind, item in merged:
         tier = _effective_tier(item)
+        tiered.append((kind, item, tier))
         if tier == NewsMaterialityTier.HIGH_SIGNAL:
             high_signal_items.append((kind, item))
         elif tier == NewsMaterialityTier.BACKGROUND:
@@ -375,6 +447,8 @@ def build_signals_feed(settings: Settings, selected_company: str) -> SignalsFeed
     return SignalsFeed(
         high_signal=tuple(high_signal_items), watchlist=tuple(watchlist_items), background=tuple(background_items),
         fallback_notice=fallback_notice, issuer_items_are_historical=issuer_items_are_historical,
+        events=group_signal_events(tiered, _region_for_company),
+        unavailable_lanes=tuple(unavailable),
     )
 
 
@@ -386,15 +460,18 @@ def _high_signal_count_cached(cache_dir: str, backend: str, _settings: Settings)
     # `_settings` is underscore-prefixed (never hashed — it can carry a DSN);
     # cache_dir/backend are the only cache-identity inputs, mirroring
     # radar_inbox._load_dashboard_snapshot's own convention.
-    return len(build_signals_feed(_settings, _ALL_COMPANIES_OPTION).high_signal)
+    feed = build_signals_feed(_settings, _ALL_COMPANIES_OPTION, allow_partial=True)
+    # A partial feed has no true count: the badge shows nothing.
+    return len(feed.high_events) if feed.is_complete else 0
 
 
 def high_signal_count(settings: Settings) -> int:
-    """Real count of currently eligible High Signals ("All companies"
-    view) — the same items the Signals page itself lists — for the
-    sidebar badge and Dashboard tile. Cached 60s (this runs on every page
-    load site-wide); fails closed to 0 so global chrome never raises on a
-    Signals-backend problem."""
+    """Count of High Signal EVENTS ("All companies" view): the same cards
+    Today's High list, its subtitle and the Feed's High rows show, for
+    the sidebar badge. Cached 60s (this runs on every page load
+    site-wide); fails closed to 0 (no badge) when either lane's read
+    fails, so global chrome never raises and never shows a partial
+    count."""
     try:
         return _high_signal_count_cached(str(settings.cache_dir), (settings.db_backend or "json"), settings)
     except Exception:  # noqa: BLE001 — fail closed, see docstring
@@ -464,8 +541,8 @@ def _merge_feed_items(
 ) -> list[tuple[str, NewsStory | EditorialStory]]:
     """Presentation-only merge (design/DECISIONS.md, unified Daily News
     feed) — combines two already-independently-filtered lists (issuer's
-    own 7-day/fallback rules already applied; editorial's own 72-hour/
-    cap rules already applied) into one reverse-chronological list, by
+    own 7-day/fallback rules already applied; editorial's own windows and
+    Background caps already applied) into one reverse-chronological list, by
     each item's own type-appropriate published_at field. Never re-derives
     or waives either lane's own freshness/cap decision — this function
     only ever reorders items both lanes already decided to show."""
@@ -641,18 +718,17 @@ _ALSO_COVERED_PREFIX = "Also covered by"
 _LATEST_COVERAGE_PREFIX = "Listed by latest coverage"
 
 
-def _grouping_note(items, slots) -> str | None:
+def _grouping_note(events) -> str | None:
     """States the two different numbers plainly when they differ: how
-    many cards are drawn, and how many source items those cards
-    represent. The section headers and the meta line above both count
-    ITEMS, so without this a reader could not tell why fewer cards
-    appear than the count says."""
-    if len(slots) == len(items):
+    many cards (events) are drawn — what the pills, section headers and
+    the meta line count — and how many source items those cards hold."""
+    items = sum(len(event.members) for event in events)
+    if items == len(events):
         return None
-    cards = "card" if len(slots) == 1 else "cards"
+    cards = "card" if len(events) == 1 else "cards"
     return (
-        f"Showing {len(slots)} {cards} for {len(items)} source items — "
-        "matching company and market coverage is grouped."
+        f"Showing {len(events)} {cards} for {items} source items — one company's releases "
+        "issued together, and reports of the same event, are grouped."
     )
 
 
@@ -668,7 +744,7 @@ def _primary_supplies_latest(slot: FeedSlot) -> bool:
 
 
 def _render_group_position(slot: FeedSlot) -> None:
-    """Where the group sits, and why — rendered ONLY when a grouped
+    """Where the group (a FeedSlot or a SignalEvent) sits, and why — rendered ONLY when a grouped
     member is newer than the primary release.
 
     When the primary is itself the newest member, the card above already
@@ -692,8 +768,13 @@ def _render_group_position(slot: FeedSlot) -> None:
     )
 
 
+_RELATED_RELEASE_PREFIX = "Related release"
+
+
 def _render_companion(kind: str, item, tier: NewsMaterialityTier | None, render_item) -> None:
-    """The grouped member, under the primary card. Attribution and the
+    """The grouped member, under the primary card. A company's own
+    release (same issuer, one batch) is a "Related release"; anyone
+    else's report is "Also covered by" its publisher. Attribution and the
     outbound link are stated inline — visible, not hidden behind the
     control — and the member's full card (its own excerpt, timestamp,
     chips and link) is one expander away, so nothing about it becomes
@@ -703,21 +784,62 @@ def _render_companion(kind: str, item, tier: NewsMaterialityTier | None, render_
     these records name the same announcement, never that one confirms
     the other."""
     clock, zone = fmt_time_local(_item_published_at(kind, item))
-    # Resolved for either kind rather than assuming the editorial shape:
-    # grouping only ever makes an editorial item the companion today,
-    # and this stays correct if that ever widens.
     if kind == "editorial":
         publisher, source_url = item.publisher, item.source_url
+        prefix, link_text = f"{_ALSO_COVERED_PREFIX} {publisher}", "Read their report"
     else:
-        publisher, source_url = item.sources[0].publisher, item.sources[0].url
+        source_url = item.sources[0].url if item.sources else ""
+        prefix, link_text = f"{_RELATED_RELEASE_PREFIX} · {item.headline}", "Open release"
     st.markdown(
-        f'<div class="er-muted">{esc(_ALSO_COVERED_PREFIX)} {esc(publisher)} · '
+        f'<div class="er-muted">{esc(prefix)} · '
         f'{esc(clock)} {esc(zone)} · '
-        f'<a href="{esc(source_url)}" target="_blank" rel="noopener noreferrer">Read their report</a></div>',
+        f'<a href="{esc(source_url)}" target="_blank" rel="noopener noreferrer">{esc(link_text)}</a></div>',
         unsafe_allow_html=True,
     )
-    with st.expander(f"{_ALSO_COVERED_PREFIX} {publisher}"):
+    with st.expander(prefix[:120]):
         render_item(kind, item, tier)
+
+
+def _render_event(event: SignalEvent, render_item) -> None:
+    """One card: the lead under the event's tier, the position note when
+    a member is newer than the lead, then each member under its own
+    tier."""
+    lead_kind, lead = event.primary
+    render_item(lead_kind, lead, event.tier)
+    if event.is_group:
+        _render_event_position(event)
+    for kind, item in event.secondary:
+        _render_companion(kind, item, event.tier_of(item), render_item)
+
+
+def _render_event_position(event: SignalEvent) -> None:
+    """Where the card sits, stated only when a member other than the lead
+    places it (the card's newest member). A member dated with no time
+    shows its date only: its retrieval time orders the feed but is never
+    shown."""
+    if event.position_member is event.primary:
+        return
+    raw = _item_published_at(*event.position_member)
+    day = date_only(raw)
+    when = fmt_day_label(day) if day is not None else " ".join(fmt_time_local(raw))
+    st.markdown(
+        f'<div class="er-muted">{esc(_LATEST_COVERAGE_PREFIX)} · {esc(when)}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def _render_events(events, render_item) -> None:
+    """A mono date-group rule whenever the Eastern-time calendar date of
+    the card's position (its newest member) changes; an unparseable
+    timestamp renders under no divider rather than an invented one."""
+    today = today_local()
+    current = object()
+    for event in events:
+        day = local_date(event.published_at)
+        if day is not None and day != current:
+            current = day
+            st.markdown(f'<div class="er-date-group">{esc(_date_group_label(day, today))}</div>', unsafe_allow_html=True)
+        _render_event(event, render_item)
 
 
 def _render_slot(slot: FeedSlot, render_item, tier_for) -> None:
@@ -777,14 +899,42 @@ def _filtered_bucket(items, tier: NewsMaterialityTier, source: str, theme: str, 
     )
 
 
+def _filtered_events(events, source: str, theme: str, region: str) -> tuple[SignalEvent, ...]:
+    """An event stays when any of its members passes the filters, so a
+    filter never splits a card or hides the event a member belongs to."""
+    if source == theme == region == _ALL_FILTER:
+        return tuple(events)
+    return tuple(
+        event for event in events
+        if any(
+            _passes_filters(_entry_for(kind, item, tier), source, theme, region)
+            for (kind, item), tier in zip(event.members, event.tiers)
+        )
+    )
+
+
+#: The Feed's window, by tier (editorial_pipeline.SIGNAL_WINDOW_DAYS).
+_WINDOW_NOTE = "High and Early: past 7 days. Background news: past 72 hours."
+
+
+def unavailable_lanes_notice(lanes) -> str:
+    """Names each failed lane and says the rest is incomplete. No count
+    is shown beside it anywhere (fail closed)."""
+    names = " and ".join(lanes)
+    verb = "is" if len(lanes) == 1 else "are"
+    return f"{names} {verb} temporarily unavailable, so this list is incomplete and no counts are shown."
+
+
 def render() -> None:
     """The Feed (UI redesign item 2, design/ui-redesign/feed.html):
     filings and news in one list. Each lane still applies its own
     existing, unmodified rules first (issuer: 7-day window + per-company
-    stale-feed fallback; editorial — filings included — 72-hour window +
-    per-source/total caps), via build_signals_feed(); this function only
-    chooses which of the already-decided tier buckets to show, narrows
-    them by the reader's filters, and lays them out."""
+    stale-feed fallback; editorial — filings included — High and Early
+    for 7 days uncapped, Background for 72 hours with per-source/total
+    caps), via build_signals_feed(); this function only chooses which of
+    the already-decided tier buckets of events (one card each) to show,
+    narrows them by the reader's filters, and lays them out. Every count
+    on the page counts cards."""
     settings = get_settings()
 
     active_tiers = _resolve_active_tier_view()
@@ -820,7 +970,7 @@ def render() -> None:
         )
 
     count_slot = st.empty()
-    st.markdown('<div class="er-muted">Showing tracked coverage from the past 7 days.</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="er-muted">Showing tracked coverage. {esc(_WINDOW_NOTE)}</div>', unsafe_allow_html=True)
     # Rendered before the feed itself, and above the early return below,
     # so it is present on an empty feed too — that is the case it exists
     # for.
@@ -831,23 +981,29 @@ def render() -> None:
     # placeholder holds the feed's place while the stores are read.
     feed_slot = loading_slot(lines=6)
     with render_timing.data_load():
-        feed = build_signals_feed(settings, selected_company)
+        feed = build_signals_feed(settings, selected_company, allow_partial=True)
     feed_slot.empty()
     issuer_items_are_historical = feed.issuer_items_are_historical
 
+    if len(feed.unavailable_lanes) == 2:
+        with pills_slot:
+            _render_tier_pills(active_tiers, None)
+        empty_state("The feed is temporarily unavailable.")
+        return
+
     buckets_by_value = {
-        _HIGH_SIGNALS_QUERY_VALUE: _filtered_bucket(
-            feed.high_signal, NewsMaterialityTier.HIGH_SIGNAL, source_filter, theme_filter, region_filter),
-        _WATCHLIST_QUERY_VALUE: _filtered_bucket(
-            feed.watchlist, NewsMaterialityTier.WATCHLIST, source_filter, theme_filter, region_filter),
-        _BACKGROUND_QUERY_VALUE: _filtered_bucket(
-            feed.background, NewsMaterialityTier.BACKGROUND, source_filter, theme_filter, region_filter),
+        _HIGH_SIGNALS_QUERY_VALUE: _filtered_events(feed.high_events, source_filter, theme_filter, region_filter),
+        _WATCHLIST_QUERY_VALUE: _filtered_events(feed.early_events, source_filter, theme_filter, region_filter),
+        _BACKGROUND_QUERY_VALUE: _filtered_events(feed.background_events, source_filter, theme_filter, region_filter),
     }
-    counts = {value: len(items) for value, items in buckets_by_value.items()}
+    # Fail closed: a partial feed shows no counts at all.
+    counts = {value: len(events) for value, events in buckets_by_value.items()} if feed.is_complete else None
     with pills_slot:
         _render_tier_pills(active_tiers, counts)
+    if not feed.is_complete:
+        st.warning(unavailable_lanes_notice(feed.unavailable_lanes))
 
-    if not feed.high_signal and not feed.watchlist and not feed.background:
+    if not feed.events and feed.is_complete:
         # No persisted PUBLISHED story and no qualified editorial
         # coverage at all for this company — a true, honest empty
         # state, never implying older coverage exists. Two statements,
@@ -869,11 +1025,12 @@ def render() -> None:
     selected_buckets = [
         (_TIER_BY_QUERY_VALUE[value], buckets_by_value[value]) for value in active_tiers
     ]
-    shown_count = sum(len(items) for _, items in selected_buckets)
-    count_slot.markdown(
-        f'<div class="er-split-meta">{shown_count} shown · tracked coverage · past 7 days</div>',
-        unsafe_allow_html=True,
-    )
+    shown_count = sum(len(events) for _, events in selected_buckets)
+    if feed.is_complete:
+        count_slot.markdown(
+            f'<div class="er-split-meta">{shown_count} shown · tracked coverage</div>',
+            unsafe_allow_html=True,
+        )
 
     if shown_count == 0:
         if active_tiers == (_HIGH_SIGNALS_QUERY_VALUE,):
@@ -883,8 +1040,13 @@ def render() -> None:
         else:
             empty_state(_NO_ITEMS_EMPTY_STATE)
     elif active_view == _VIEW_COMPACT:
-        entries = entries_for_buckets(selected_buckets, historical_releases=issuer_items_are_historical)
-        note = _grouping_note(tuple(pair for _, items in selected_buckets for pair in items), entries)
+        # One newest-first list across the selected tiers, as before.
+        selected_events = tuple(sorted(
+            (event for _, events in selected_buckets for event in events),
+            key=lambda event: (event.published_at, event.lead.id), reverse=True,
+        ))
+        entries = entries_for_events(selected_events, historical_releases=issuer_items_are_historical)
+        note = _grouping_note(selected_events)
         if note is not None:
             st.markdown(f'<div class="er-muted">{esc(note)}</div>', unsafe_allow_html=True)
         st.markdown(feed_table_html(entries), unsafe_allow_html=True)
@@ -895,10 +1057,15 @@ def render() -> None:
             else:
                 render_editorial_card(item, tier=tier)
 
-        for tier, items in selected_buckets:
-            section_header(f"{_CARD_SECTION_LABELS[tier]} ({len(items)})")
-            if items:
-                _render_grouped(items, _render_item, lambda item, _tier=tier: _tier)
+        for tier, events in selected_buckets:
+            section_header(
+                f"{_CARD_SECTION_LABELS[tier]} ({len(events)})" if feed.is_complete else _CARD_SECTION_LABELS[tier]
+            )
+            if events:
+                note = _grouping_note(events)
+                if note is not None:
+                    st.markdown(f'<div class="er-muted">{esc(note)}</div>', unsafe_allow_html=True)
+                _render_events(events, _render_item)
             else:
                 empty_state(
                     _NO_HIGH_SIGNAL_EMPTY_STATE if tier == NewsMaterialityTier.HIGH_SIGNAL
@@ -906,9 +1073,9 @@ def render() -> None:
                     else _NO_ITEMS_EMPTY_STATE
                 )
 
-    hidden_background = counts[_BACKGROUND_QUERY_VALUE]
+    hidden_background = counts[_BACKGROUND_QUERY_VALUE] if counts is not None else 0
     if _BACKGROUND_QUERY_VALUE not in active_tiers and hidden_background:
-        noun = "item" if hidden_background == 1 else "items"
+        noun = "card" if hidden_background == 1 else "cards"
         st.markdown(
             f'<div class="er-ft-footer">{hidden_background} background {noun} hidden · '
             "turn on Background above to show them</div>",

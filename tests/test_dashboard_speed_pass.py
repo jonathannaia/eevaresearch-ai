@@ -160,14 +160,15 @@ def test_the_json_windowed_read_applies_the_same_superset_rule(tmp_path):
     assert set(repository.load_stories()) == {"new", "old", "compact"}
 
 
-def test_the_window_is_a_superset_of_what_the_72_hour_display_rules_show(tmp_path):
+def test_the_window_is_a_superset_of_what_the_display_rules_show(tmp_path):
     """Every story the display rules would show from the full table is
     still shown from the windowed read — the window only drops stories
-    the rules would drop anyway."""
+    the rules would drop anyway. High and Early show for 7 days (Signals
+    selection fix, 2026-12-18), so the stories span 15 days."""
     from src.data_access.daily_news.editorial_pipeline import select_visible_editorial_stories
 
     now = datetime.now(timezone.utc)
-    stories = [_editorial(f"s{i}", (now - timedelta(hours=6 * i)).isoformat()) for i in range(40)]
+    stories = [_editorial(f"s{i}", (now - timedelta(hours=6 * i)).isoformat()) for i in range(60)]
     editorial_story_store.upsert_new_stories(tmp_path, stories)
     settings = Settings(db_backend="json", cache_dir=tmp_path)
     repository = daily_news_backend.get_editorial_story_repository(settings)
@@ -386,6 +387,12 @@ def test_the_chrome_fills_the_sidebar_data_only_after_the_page_body(monkeypatch)
     monkeypatch.setattr(ui, "_nav_badge_counts", lambda: order.append("badges") or {"daily_news": 3})
     monkeypatch.setattr(ui, "_latest_filings_refresh_label", lambda: order.append("refresh") or None)
     monkeypatch.setattr(ui, "render_footer", lambda nav_key: order.append(f"body_done:{nav_key}"))
+    # Today's eyebrow imports the label function by name; pin its own
+    # binding so this test does not depend on which test imported the
+    # dashboard first.
+    import src.ui.pages.dashboard as dashboard_page
+
+    monkeypatch.setattr(dashboard_page, "_latest_filings_refresh_label", lambda: None)
 
     at = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=30)
     at.run()  # first visit: Home, no sidebar

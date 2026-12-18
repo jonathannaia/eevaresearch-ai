@@ -476,8 +476,9 @@ def _load_editorial_rows(
     existing high-signal eligibility rules (beta-blocker fix, design/
     DECISIONS.md) — get_visible_editorial_stories() is the exact same,
     unmodified function src.ui.pages.daily_news itself calls: fail-closed
-    company/theme matching, 72-hour freshness, and the existing per-
-    source/total display caps are all already applied by the time this
+    company/theme matching, the freshness windows (High and Early 7
+    days, Background 72 hours) and the Background per-source/total
+    display caps are all already applied by the time this
     function receives them. Previously absent from this feed entirely —
     only issuer stories were ever considered, so a real, matched,
     high-signal editorial item (CNBC, Reuters-style wire coverage, etc.)

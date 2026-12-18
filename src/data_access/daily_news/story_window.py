@@ -1,9 +1,10 @@
 """The date window a windowed editorial read uses (dashboard speed pass,
 design/DECISIONS.md 2026-12-18).
 
-A windowed read is a PRE-FILTER, never the display rule. The 72-hour
-freshness check and the per-source/total caps in editorial_pipeline still
-run, unchanged, on whatever the window returns. So the window only has to
+A windowed read is a PRE-FILTER, never the display rule. The freshness
+checks (High and Early: 7 days; Background: 72 hours, with the
+per-source/total caps) in editorial_pipeline still run, unchanged, on
+whatever the window returns. So the window only has to
 be a superset of every story those rules could show, and it is built to
 err on the side of returning too much:
 

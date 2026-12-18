@@ -103,6 +103,10 @@ _MAX_EXCERPT_CHARS = 400
 _PER_SOURCE_CAP = 5  # enforced both at persistence time (run_editorial_discovery) and display time (select_visible_editorial_stories)
 _TOTAL_DISPLAY_CAP = 20
 _FRESHNESS_WINDOW_HOURS = 72
+#: High and Early stories are shown for this many days on every view, with
+#: no per-source or total cap (Signals selection fix, 2026-12-18). The
+#: same 7 days as the issuer lane. Background keeps _FRESHNESS_WINDOW_HOURS.
+SIGNAL_WINDOW_DAYS = 7
 # Controlled dry-run harness (design/DECISIONS.md) — bounds
 # EditorialScanReport.admitted_examples/rejected_examples; a reporting
 # sample size only, never a gate/cap on what actually qualifies.
@@ -717,35 +721,68 @@ def effective_editorial_tier(story: EditorialStory) -> NewsMaterialityTier:
     return tier
 
 
+def _per_source_capped(stories: list[EditorialStory]) -> list[EditorialStory]:
+    """Newest first, at most _PER_SOURCE_CAP per source feed."""
+    stories = sorted(stories, key=lambda s: s.published_at, reverse=True)
+    kept: list[EditorialStory] = []
+    counts: dict[str, int] = {}
+    for story in stories:
+        count = counts.get(story.source_feed_id, 0)
+        if count >= _PER_SOURCE_CAP:
+            continue
+        counts[story.source_feed_id] = count + 1
+        kept.append(story)
+    return kept
+
+
+def _split_by_tier(
+    stories: list[EditorialStory], now: datetime,
+) -> tuple[list[EditorialStory], list[EditorialStory]]:
+    """(High + Early within SIGNAL_WINDOW_DAYS, Background within the
+    72-hour window), both uncapped. A story with no parseable time is
+    in neither, as before."""
+    signals: list[EditorialStory] = []
+    background: list[EditorialStory] = []
+    for story in stories:
+        if effective_editorial_tier(story) == NewsMaterialityTier.BACKGROUND:
+            if _is_fresh(story.published_at, now):
+                background.append(story)
+        elif _is_fresh(story.published_at, now, window_hours=SIGNAL_WINDOW_DAYS * 24):
+            signals.append(story)
+    return signals, background
+
+
 def select_visible_editorial_stories(
     stories: dict[str, EditorialStory], now: datetime | None = None,
 ) -> tuple[EditorialStory, ...]:
-    """Pure, display-time windowing — no I/O, no persistence. 72-hour
-    freshness (re-checked here, not trusted from ingest time), then a
-    per-source cap of 5 (newest first within each source), then an
-    overall cap of 20 (newest first across sources) — mirrors
-    src/ui/pages/daily_news.py's own existing "filter at render time"
-    convention for the issuer lane exactly."""
+    """Pure, display-time selection, no I/O (Signals selection fix,
+    design/DECISIONS.md 2026-12-18).
+
+    High and Early stories: every one published in the last
+    SIGNAL_WINDOW_DAYS (7) days, with no per-source or total cap. The
+    caps exist to stop a flood of routine coverage, and they used to be
+    applied across all tiers BEFORE tiering: the 20 newest items of any
+    tier won, so a morning of Background news pushed older High stories
+    off Today and the Feed (production, 2026-12-18: 2 of 54 High
+    editorial stories shown).
+
+    Background stories keep the rules they always had: the 72-hour
+    window, then at most _PER_SOURCE_CAP (5) per source and
+    _TOTAL_DISPLAY_CAP (20) in all, newest first. The caps may only ever
+    drop Background.
+
+    Returned newest first."""
     now = now or datetime.now(timezone.utc)
     # A linked duplicate is never its own card ("one event = one
     # card"). It is not gone — editorial_story_repository.
     # load_related_coverage() returns it under the survivor it points
     # at, which is what the card's "+N related reports" reads.
     visible = [s for s in stories.values() if s.duplicate_of_story_id is None]
-    fresh = [s for s in visible if _is_fresh(s.published_at, now)]
-    fresh.sort(key=lambda s: s.published_at, reverse=True)
-
-    capped_per_source: list[EditorialStory] = []
-    counts: dict[str, int] = {}
-    for story in fresh:
-        count = counts.get(story.source_feed_id, 0)
-        if count >= _PER_SOURCE_CAP:
-            continue
-        counts[story.source_feed_id] = count + 1
-        capped_per_source.append(story)
-
-    capped_per_source.sort(key=lambda s: s.published_at, reverse=True)
-    return tuple(capped_per_source[:_TOTAL_DISPLAY_CAP])
+    signals, background = _split_by_tier(visible, now)
+    background = _per_source_capped(background)[:_TOTAL_DISPLAY_CAP]
+    combined = signals + background
+    combined.sort(key=lambda s: s.published_at, reverse=True)
+    return tuple(combined)
 
 
 def select_visible_editorial_stories_for_company(
@@ -753,8 +790,9 @@ def select_visible_editorial_stories_for_company(
 ) -> tuple[EditorialStory, ...]:
     """System-wide company-matched-news fix (design/DECISIONS.md) — the
     per-company counterpart to select_visible_editorial_stories() above.
-    Same 72-hour freshness (re-checked here, not trusted from ingest
-    time) and same _PER_SOURCE_CAP-per-source cap, applied against the
+    Same windows (High and Early: 7 days, uncapped; Background: 72 hours,
+    re-checked here, not trusted from ingest time) and the same
+    _PER_SOURCE_CAP-per-source cap on Background, applied against the
     FULL persisted story set — never against
     select_visible_editorial_stories()'s own already cross-company-
     capped output. Deliberately does NOT apply _TOTAL_DISPLAY_CAP: that
@@ -770,9 +808,7 @@ def select_visible_editorial_stories_for_company(
 
     Kept as its own separate, small function (rather than refactoring
     select_visible_editorial_stories() to take an optional company
-    filter) specifically so the "All companies" path above stays
-    provably byte-for-byte unchanged — see
-    tests/test_editorial_pipeline.py's own regression coverage."""
+    filter); both share _split_by_tier() and _per_source_capped()."""
     now = now or datetime.now(timezone.utc)
     # A linked duplicate is never its own card ("one event = one
     # card"). It is not gone — editorial_story_repository.
@@ -782,17 +818,9 @@ def select_visible_editorial_stories_for_company(
         s for s in stories.values()
         if company_name in s.matched_companies and s.duplicate_of_story_id is None
     ]
-    fresh = [s for s in matching if _is_fresh(s.published_at, now)]
-    fresh.sort(key=lambda s: s.published_at, reverse=True)
-
-    capped_per_source: list[EditorialStory] = []
-    counts: dict[str, int] = {}
-    for story in fresh:
-        count = counts.get(story.source_feed_id, 0)
-        if count >= _PER_SOURCE_CAP:
-            continue
-        counts[story.source_feed_id] = count + 1
-        capped_per_source.append(story)
-
-    capped_per_source.sort(key=lambda s: s.published_at, reverse=True)
-    return tuple(capped_per_source)
+    # Signals selection fix (2026-12-18): High and Early for 7 days, no
+    # cap; Background keeps the 72-hour window and the per-source cap.
+    signals, background = _split_by_tier(matching, now)
+    combined = signals + _per_source_capped(background)
+    combined.sort(key=lambda s: s.published_at, reverse=True)
+    return tuple(combined)
