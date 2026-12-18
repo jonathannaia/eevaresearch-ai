@@ -61,6 +61,56 @@ def _try_connect() -> psycopg.Connection | None:
         return None
 
 
+#: How long a fixture's teardown waits for its own schema's locks before
+#: treating whoever holds them as a leaked connection.
+_TEARDOWN_LOCK_WAIT = "10s"
+
+
+def _drop_isolation_schema(conn: psycopg.Connection, schema_name: str) -> None:
+    """Drops a test's isolation schema, and never waits forever doing it.
+
+    DROP SCHEMA ... CASCADE needs a lock on every table in the schema. A
+    connection the test opened and never closed, left inside a
+    transaction (psycopg's default after any read), holds such a lock,
+    and the drop used to wait on it indefinitely: one leaked connection
+    hung the whole suite, usually after a failing test whose traceback
+    kept the connection alive. Now the drop waits at most
+    _TEARDOWN_LOCK_WAIT. If that is not enough, the backends still holding
+    locks on objects in THIS schema (and only those) are terminated, the
+    schema is dropped, and teardown fails with the leaked queries named,
+    so the leak is reported as an error on the test that caused it."""
+    conn.execute(f"SET lock_timeout = '{_TEARDOWN_LOCK_WAIT}'")
+    try:
+        conn.execute(f'DROP SCHEMA "{schema_name}" CASCADE')
+        conn.commit()
+        return
+    except psycopg.errors.LockNotAvailable:
+        conn.rollback()
+    leaked = conn.execute(
+        """
+        SELECT DISTINCT a.pid, a.state, left(a.query, 200) AS query
+        FROM pg_locks l
+        JOIN pg_class c ON c.oid = l.relation
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_stat_activity a ON a.pid = l.pid
+        WHERE n.nspname = %s AND l.pid <> pg_backend_pid()
+        """,
+        (schema_name,),
+    ).fetchall()
+    for row in leaked:
+        conn.execute("SELECT pg_terminate_backend(%s)", (row["pid"],))
+    conn.execute("SET lock_timeout = 0")
+    conn.execute(f'DROP SCHEMA "{schema_name}" CASCADE')
+    conn.commit()
+    described = "; ".join(f"{row['state']}: {row['query']}" for row in leaked) or "no lock holder found"
+    pytest.fail(
+        "The test left a database connection open inside a transaction, holding locks in its "
+        f"schema, so teardown could not drop it ({described}). Close every connection the test "
+        "opens, including ones a repository or spy keeps alive.",
+        pytrace=False,
+    )
+
+
 @pytest.fixture
 def pg_isolated_dsn():
     """Like pg_isolated_connection, but yields a DSN *string* rather
@@ -103,9 +153,10 @@ def pg_isolated_dsn():
             setup_conn.rollback()
         except psycopg.Error:
             pass
-        setup_conn.execute(f'DROP SCHEMA "{schema_name}" CASCADE')
-        setup_conn.commit()
-        setup_conn.close()
+        try:
+            _drop_isolation_schema(setup_conn, schema_name)
+        finally:
+            setup_conn.close()
 
 
 @pytest.fixture
@@ -141,9 +192,10 @@ def pg_isolated_connection():
             pass
         conn.execute("SET search_path TO public")
         conn.commit()
-        conn.execute(f'DROP SCHEMA "{schema_name}" CASCADE')
-        conn.commit()
-        conn.close()
+        try:
+            _drop_isolation_schema(conn, schema_name)
+        finally:
+            conn.close()
 
 
 @pytest.fixture

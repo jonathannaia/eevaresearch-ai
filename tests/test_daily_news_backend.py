@@ -403,3 +403,42 @@ def test_json_editorial_story_repository_delegates_to_editorial_story_store(tmp_
     editorial_story_store.upsert_new_stories(tmp_path, [story])
     repo = JsonEditorialStoryRepository(cache_dir=tmp_path)
     assert story.id in repo.load_stories()
+
+
+# --- The Postgres scan-status repository returns the protocol's own types ---
+
+
+@pytest.mark.parametrize("name", ["DailyNewsFeedScanStatus", "DailyNewsSourceScanStatus", "DailyNewsWorkerStatus"])
+def test_postgres_and_protocol_status_classes_have_the_same_fields(name):
+    """The Postgres package keeps its own copies of these dataclasses (it
+    shares no code with state_db by design). daily_news_backend converts
+    a Postgres read to the protocol's class field by field, so the two
+    field lists must stay identical: a field added on one side only would
+    otherwise be dropped or fail at read time."""
+    import dataclasses
+
+    from src.data_access.postgres_state_db import daily_news_scan_status_repository as postgres_module
+    from src.data_access.state_db import daily_news_scan_status_repository as protocol_module
+
+    def shape(cls):
+        return [(f.name, str(f.type), f.default) for f in dataclasses.fields(cls)]
+
+    assert shape(getattr(postgres_module, name)) == shape(getattr(protocol_module, name))
+
+
+def test_a_postgres_status_is_converted_to_the_protocol_class():
+    import dataclasses
+
+    from src.data_access.daily_news import daily_news_backend
+    from src.data_access.postgres_state_db import daily_news_scan_status_repository as postgres_module
+    from src.data_access.state_db.daily_news_scan_status_repository import DailyNewsWorkerStatus
+
+    stored = postgres_module.DailyNewsWorkerStatus(
+        worker_key="daily_news", last_tick_started_at="2026-01-01T00:00:00+00:00",
+        last_tick_completed_at=None, last_reconciliation_at=None, last_failure_code="HTTPError:503",
+        updated_at="2026-01-01T00:00:10+00:00",
+    )
+    converted = daily_news_backend._as_protocol_type(DailyNewsWorkerStatus, stored)
+    assert type(converted) is DailyNewsWorkerStatus
+    assert converted == DailyNewsWorkerStatus(**dataclasses.asdict(stored))
+    assert daily_news_backend._as_protocol_type(DailyNewsWorkerStatus, None) is None

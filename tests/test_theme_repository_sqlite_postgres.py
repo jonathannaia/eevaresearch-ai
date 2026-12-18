@@ -268,6 +268,10 @@ def test_postgres_migration_creates_theme_tables(pg_isolated_connection):
 
     conn = pg_isolated_connection
     version = postgres_schema.migrate(conn)
-    assert version == 9
+    # Was `== 9`. Commit 280d5d2 ("Persist translation retry state across
+    # database backends") moved the SQLite sibling above to
+    # CURRENT_SCHEMA_VERSION when migrations went past 9, and missed this
+    # one. A fresh schema migrates to the current version, whatever it is.
+    assert version == postgres_schema.CURRENT_SCHEMA_VERSION
     assert postgres_themes.get_theme(conn, "theme-does-not-exist") is None
     assert postgres_themes.list_published_themes(conn) == ()

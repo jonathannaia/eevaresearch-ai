@@ -1137,12 +1137,26 @@ def test_worker_mode_editorial_repository_is_real_postgres_not_local_json_fallba
     from src.data_access.daily_news.daily_news_backend import PostgresEditorialStoryRepository
 
     monkeypatch.setattr(daily_news_worker, "PILOT_FEEDS", (_NVDA_SOURCE,))
+    # The admissible launch-contract fixture this file's SQLite worker
+    # tests use. This test used the DARC-site announcement, which the
+    # P0.3 admission precision fix (commit aabf9e1; design/SIGNALS_
+    # ADMISSION_MATERIALITY_CALIBRATION_2026_09_15.md) deliberately stops
+    # publishing: test_spaceforce_item_with_no_admission_evidence_is_not_
+    # published_through_the_worker above asserts exactly that. What this
+    # test proves is the repository wiring, so it needs an item that is
+    # published.
     _mock_fetch({
         _NVDA_SOURCE.feed_url: FeedFetchResult(entries=(), failure_code=None),
         _SPACEFORCE_URL: FeedFetchResult(
             entries=(_editorial_entry(
-                "US Space Force selects Texas as preferred location for third DARC site",
-                "https://www.spaceforce.mil/News/Article-Display/Article/4592096/darc-texas/",
+                "U.S. Space Force Awards $400 Million Launch Contract for National Security Satellite "
+                "Constellation Mission",
+                "https://www.spaceforce.mil/News/Article-Display/Article/9900002/launch-contract/",
+                summary=(
+                    "The U.S. Space Force awarded a $400 million launch contract to support a national "
+                    "security satellite constellation mission, funding a dedicated launch vehicle and "
+                    "ground segment integration work."
+                ),
             ),), failure_code=None,
         ),
     }, monkeypatch)
@@ -1159,12 +1173,22 @@ def test_worker_mode_editorial_repository_is_real_postgres_not_local_json_fallba
 
     monkeypatch.setattr(daily_news_backend, "get_editorial_story_repository", _spy)
 
-    daily_news_worker.run_one_tick(worker_settings, scan_status_repository)
+    # Every connection this test holds is closed before the fixture drops
+    # the schema. The spy list keeps the worker's repository (and its
+    # connection) alive past the tick, and the read below opens a
+    # transaction on it; if an assertion then failed, the traceback kept
+    # it alive into teardown and DROP SCHEMA waited on its lock forever,
+    # hanging the whole suite.
+    try:
+        daily_news_worker.run_one_tick(worker_settings, scan_status_repository)
 
-    assert len(constructed_repositories) == 1
-    assert isinstance(constructed_repositories[0], PostgresEditorialStoryRepository)
-    stories = constructed_repositories[0].load_stories()
-    assert any(s.source_feed_id == "spaceforce-news-rss" for s in stories.values())
+        assert len(constructed_repositories) == 1
+        assert isinstance(constructed_repositories[0], PostgresEditorialStoryRepository)
+        stories = constructed_repositories[0].load_stories()
+        assert any(s.source_feed_id == "spaceforce-news-rss" for s in stories.values())
+    finally:
+        for repository in (*constructed_repositories, scan_status_repository):
+            repository.conn.close()
 
 
 # ============================================================

@@ -382,9 +382,15 @@ def test_postgres_inserts_and_round_trips_every_field(pg_conn):
 
 def test_postgres_migration_adds_table_without_touching_existing_candidate_rows(pg_isolated_connection):
     from src.data_access.postgres_state_db import candidate_repository
+    from src.data_access.postgres_state_db import schema as postgres_schema
     from src.models.models import CandidateSignal, CandidateStatus, FilingEvent
 
     conn = pg_isolated_connection
+    # Same shape as the SQLite sibling above: a brand-new schema, migrated
+    # straight to CURRENT_SCHEMA_VERSION before any row is written. This
+    # fixture is deliberately unmigrated, and the test never migrated it,
+    # so the first write failed on a missing `candidates` table.
+    postgres_schema.migrate(conn)
     filing = FilingEvent(
         rcept_no="0001193125-26-354030", corp_code="0000002489", corp_name="Example Corp",
         stock_code="EX", report_nm="8-K", rcept_dt="2026-08-17", flr_nm="Example Corp",
@@ -399,6 +405,7 @@ def test_postgres_migration_adds_table_without_touching_existing_candidate_rows(
 
     after = candidate_repository.get_candidate(conn, "edgar-cand-pg-1")
     assert before == after
+    assert postgres_schema.get_schema_version(conn) == postgres_schema.CURRENT_SCHEMA_VERSION
 
 
 def test_postgres_optional_null_fields_reconstruct_safely(pg_conn):
