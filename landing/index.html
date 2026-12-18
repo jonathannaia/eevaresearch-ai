@@ -3,59 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EevaResearch | Global Filing Intelligence</title>
-<meta name="description" content="EevaResearch helps investors monitor material corporate filings across EDINET, DART, and SEC EDGAR.">
+<title>EevaResearch | Global filing intelligence for public-market research</title>
+<meta name="description" content="Material filings from SEC EDGAR, OpenDART and EDINET in one English feed, with numbers in context and every line linked to its original source. Open beta.">
 <link rel="canonical" href="https://eevaresearch.com/">
-<link rel="icon" type="image/png" href="/favicon-v2.png">
+<link rel="icon" type="image/png" href="/favicon.png">
 
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://eevaresearch.com/">
-<meta property="og:title" content="EevaResearch | Global Filing Intelligence">
-<meta property="og:description" content="EevaResearch helps investors monitor material corporate filings across EDINET, DART, and SEC EDGAR.">
+<meta property="og:title" content="EevaResearch | Global filing intelligence for public-market research">
+<meta property="og:description" content="Material filings from SEC EDGAR, OpenDART and EDINET in one English feed, with numbers in context and every line linked to its original source. Open beta.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+
+<!-- Colours: generated from the app's src/ui/theme_tokens.py by
+     scripts/write_landing_tokens.py. Dark by default, light when the
+     visitor's system asks for it, exactly as the app does. No colour
+     literal belongs anywhere in this file (tests/test_landing_page.py). -->
+<link rel="stylesheet" href="/tokens.css">
 
 <style>
-  /*
-    Midnight Teal brand pass (visual only — same information architecture,
-    same copy, same CTA destination, same metadata). Token names/values
-    mirror the Streamlit app's own assets/styles.css :root block exactly
-    (--bg/--rail/--surface/--surface-hover/--border/--text/--text-secondary/
-    --text-muted/--accent/--accent-hover/--accent-soft) for cross-surface
-    brand consistency.
-
-    Necessary duplication, documented rather than silently introduced:
-    this static page (eevaresearch.com, a Netlify-style static host driven
-    by this directory's own _redirects/robots.txt) and the Streamlit app
-    (app.eevaresearch.com, served by Render from src/ui/*) are two
-    completely separate deployments with no shared build step or asset
-    pipeline — this file cannot import assets/styles.css, and there is no
-    existing shared static-token mechanism to reuse instead. The values
-    below are therefore a deliberate, hand-kept copy of the same palette,
-    not a second, divergent one — if the Streamlit app's token values
-    change again, this block should be revisited too.
-  */
+  /* Fonts and spacing mirror assets/styles.css's :root (Inter for UI,
+     JetBrains Mono for labels, dates and tickers). Colours come only from
+     tokens.css. No JavaScript on this page. */
   :root {
-    --bg: #101417;
-    --rail: #0B0F11;
-    --surface: #171D20;
-    --surface-hover: #1D2529;
-    --border: #263137;
-    --text: #F1F4F2;
-    --text-secondary: #B1BCBB;
-    --text-muted: #889593;
-    --accent: #21B7A8;
-    --accent-hover: #29CBBB;
-    --accent-soft: rgba(33, 183, 168, 0.14);
+    --font-ui: "Inter", "IBM Plex Sans KR", "IBM Plex Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", "IBM Plex Sans KR", "IBM Plex Sans JP", "SFMono-Regular", Menlo, monospace;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --space-7: 40px;
+    --r-sm: 6px;
+    --r-md: 9px;
+    --r-lg: 14px;
+    --page: 880px;
   }
 
   * { box-sizing: border-box; }
-
-  html, body {
-    margin: 0;
-    padding: 0;
-  }
+  html, body { margin: 0; padding: 0; }
 
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: var(--font-ui);
     background: var(--bg);
     color: var(--text);
     line-height: 1.55;
@@ -64,155 +55,162 @@
     flex-direction: column;
   }
 
+  a { color: var(--link); }
+  a:hover { color: var(--link-hover); }
+  a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
   header {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    padding: 1.5rem clamp(1.25rem, 5vw, 3rem);
-    background: var(--rail);
+    padding: 1.25rem clamp(1.25rem, 5vw, 3rem);
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-subtle);
   }
+  header span { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
 
-  /* The logo asset itself is a solid black mark on an OPAQUE near-white
-     background (assets/eeva-logo.png / landing/favicon-v2.png, unchanged
-     — no new logo was created, no source pixels edited). invert(1) alone
-     would flip that opaque background to black, producing exactly the
-     "unthemed image tile" artifact the brief warns against — just black
-     instead of white. mix-blend-mode: screen fixes that without touching
-     the source file: screen-blending the (now black, post-invert)
-     background against this dark canvas makes it disappear into the
-     backdrop, while the (now white, post-invert) glyph stays solid white
-     regardless of what's behind it — net effect: a light-colored mark,
-     no visible tile of any color. */
-  header img {
-    width: 32px;
-    height: 32px;
-    display: block;
-    filter: invert(1);
-    mix-blend-mode: screen;
-  }
-
-  header span {
-    font-size: 1.05rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--text);
+  /* The logo (assets/eeva-logo.png, unchanged) is a black mark on an
+     opaque near-white tile. On the dark theme, invert(1) makes the mark
+     light and screen-blending makes the inverted tile vanish into the
+     page; on the light theme the original is used and multiply-blending
+     does the same job. */
+  .logo { display: block; filter: invert(1); mix-blend-mode: screen; }
+  header .logo { width: 30px; height: 30px; }
+  @media (prefers-color-scheme: light) {
+    .logo { filter: none; mix-blend-mode: multiply; }
   }
 
   main {
     flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: clamp(2rem, 6vw, 4rem) clamp(1.25rem, 5vw, 3rem);
+    width: 100%;
+    max-width: var(--page);
+    margin: 0 auto;
+    padding: clamp(2rem, 6vw, 3.5rem) clamp(1.25rem, 5vw, 2rem) var(--space-7);
   }
 
-  /* Subtle panel/divider hierarchy (brief requirement): a soft, bordered
-     surface distinct from the page canvas, giving the hero real visual
-     weight instead of text floating directly on --bg — restrained (no
-     shadow/glow/gradient), just one elevation step up, same --surface/
-     --border pair the Streamlit app itself uses for cards. */
-  .card {
-    max-width: 640px;
-    width: 100%;
+  .hero {
     text-align: center;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: clamp(2.25rem, 6vw, 3.5rem) clamp(1.5rem, 6vw, 3rem);
+    border-radius: var(--r-lg);
+    padding: clamp(2rem, 6vw, 3.25rem) clamp(1.25rem, 6vw, 3rem);
   }
-
-  /* Same invert(1) + screen-blend treatment as the header mark (see that
-     comment for why both are needed), plus a slightly smaller size and a
-     touch of opacity — "reduce visual heaviness" — still immediately
-     recognizable, just not the dominant element on the page. */
-  .card img.mark {
-    width: 52px;
-    height: 52px;
-    margin: 0 auto 1.5rem;
-    display: block;
-    filter: invert(1);
-    mix-blend-mode: screen;
-    opacity: 0.92;
-  }
-
-  h1 {
-    font-size: clamp(1.9rem, 4vw, 2.5rem);
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    color: var(--text);
-    margin: 0 0 0.6rem;
-  }
-
-  .tagline {
-    font-size: 1.15rem;
-    font-weight: 500;
-    color: var(--text-secondary);
-    margin: 0 0 1.25rem;
-  }
-
-  .description {
-    font-size: 1rem;
-    color: var(--text-muted);
-    margin: 0 auto 2.25rem;
-    max-width: 520px;
-  }
+  .hero .logo { width: 48px; height: 48px; margin: 0 auto 1.25rem; }
+  h1 { font-size: clamp(1.9rem, 4vw, 2.4rem); font-weight: 600; letter-spacing: -0.02em; margin: 0 0 0.5rem; }
+  .tagline { font-size: 1.15rem; font-weight: 500; color: var(--text-secondary); margin: 0 0 1.1rem; }
+  .description { color: var(--text-muted); margin: 0 auto 2rem; max-width: 540px; }
 
   .cta {
     display: inline-block;
     background: var(--accent);
-    color: var(--rail);
+    color: var(--accent-contrast);
     text-decoration: none;
-    font-size: 1rem;
     font-weight: 600;
-    padding: 0.85rem 1.9rem;
-    border-radius: 8px;
-    border: none;
-    transition: background 0.15s ease;
+    padding: 0.8rem 1.8rem;
+    border-radius: var(--r-sm);
+  }
+  .cta:hover { background: var(--accent-hover); color: var(--accent-contrast); }
+  .cta:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+  .cta-note { margin: 0.9rem 0 0; font-size: 0.85rem; color: var(--text-muted); }
+
+  section { margin-top: clamp(2.5rem, 7vw, 3.5rem); }
+  h2 { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 var(--space-2); }
+  .label {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-label);
+    margin: 0 0 var(--space-3);
   }
 
-  .cta:hover {
-    background: var(--accent-hover);
+  /* --- Example rows: the same fields, chips and layout as Today's
+     High-signal list (src/ui/components/feed_rows.py headline_list_html,
+     assets/styles.css .er-hl*). */
+  .rows { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+  .row {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) 110px;
+    column-gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    border-bottom: 1px solid var(--border-subtle);
   }
+  .row:last-child { border-bottom: none; }
+  .row-date { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-label); padding-top: 2px; }
+  .chips { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+  .chip {
+    display: inline-block; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.04em;
+    text-transform: uppercase; padding: 1px 7px; border-radius: 4px; line-height: 1.6; white-space: nowrap;
+  }
+  .chip-high { background: var(--high-signal-bg); color: var(--high-signal-text); }
+  .chip-kind { border: 1px solid var(--border-strong); color: var(--text-secondary); }
+  .row-theme { font-size: 0.8rem; color: var(--text-muted); }
+  .row-headline {
+    display: block; margin-top: 0.45rem; font-size: 1.02rem; font-weight: 600; line-height: 1.4;
+    color: var(--text); text-decoration: none; overflow-wrap: break-word;
+  }
+  /* Korean wraps between words, never inside one. */
+  .row-headline :lang(ko) { word-break: keep-all; }
+  /* Figures line up in the example and coverage lists only: Inter's
+     tabular forms also widen the hyphen, which reads badly in prose. */
+  .rows, .coverage { font-variant-numeric: tabular-nums; }
+  a.row-headline:hover { color: var(--link-hover); text-decoration: underline; }
+  .row-locator { margin-top: 0.3rem; font-size: 0.8rem; color: var(--text-muted); }
+  .row-side { text-align: right; display: flex; flex-direction: column; gap: 0.2rem; }
+  .row-ticker { font-family: var(--font-mono); font-weight: 600; font-size: 0.85rem; }
+  .row-venue { font-size: 0.76rem; color: var(--text-label); }
+  .rows-note { margin: var(--space-3) 0 0; font-size: 0.85rem; color: var(--text-muted); }
 
-  .cta:focus-visible {
-    outline: 2px solid var(--accent-hover);
-    outline-offset: 3px;
-  }
+  /* --- Points and coverage */
+  .points { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .points li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--space-5); }
+  .points h3 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--space-2); }
+  .points p { margin: 0; font-size: 0.92rem; color: var(--text-secondary); }
 
-  .cta-note {
-    margin: 1rem 0 0;
-    font-size: 0.85rem;
-    color: var(--text-muted);
+  .coverage { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
+  .coverage li {
+    display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4);
+    padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border-subtle);
   }
+  .coverage li:last-child { border-bottom: none; }
+  .market { font-weight: 600; }
+  .source { color: var(--text-muted); font-size: 0.9rem; margin-left: var(--space-2); font-weight: 400; }
+  .status { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+  .status-live { color: var(--text); }
+  .status-live::before {
+    content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--live); margin-right: 0.45rem; vertical-align: 1px;
+  }
+  .status-coming { color: var(--text-muted); }
 
   footer {
     text-align: center;
     padding: 1.5rem clamp(1.25rem, 5vw, 3rem) 2rem;
-    font-size: 0.8rem;
+    font-size: 0.85rem;
     color: var(--text-muted);
     border-top: 1px solid var(--border);
   }
+  footer p { margin: 0.25rem 0; }
 
-  a {
-    color: var(--accent);
-  }
-
-  a:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+  @media (max-width: 720px) {
+    .row { grid-template-columns: minmax(0, 1fr); row-gap: 0.3rem; padding: var(--space-4); }
+    .row-side { text-align: left; flex-direction: row; gap: var(--space-2); align-items: baseline; }
+    .points { grid-template-columns: minmax(0, 1fr); }
+    .coverage li { padding: var(--space-3) var(--space-4); }
   }
 </style>
 </head>
 <body>
 
 <header>
-  <img src="/favicon-v2.png" alt="">
+  <img class="logo" src="/favicon-v2.png" alt="">
   <span>EevaResearch</span>
 </header>
 
 <main>
-  <div class="card">
-    <img class="mark" src="/favicon-v2.png" alt="EevaResearch logo">
+  <div class="hero">
+    <img class="logo" src="/favicon-v2.png" alt="EevaResearch logo">
     <h1>EevaResearch</h1>
     <p class="tagline">Global filing intelligence for public-market research.</p>
     <p class="description">
@@ -223,10 +221,86 @@
     <a class="cta" href="https://app.eevaresearch.com/">Open Research Platform</a>
     <p class="cta-note">Sign in with your Google account to try the open beta.</p>
   </div>
+
+  <!-- 1. Three High rows copied from production Today on 2026-12-18:
+       headline, tier, theme, ticker, venue and link exactly as Today
+       rendered them (src/ui/components/feed_rows.py headline_list_html).
+       Headlines are the stored text, unedited. The EDINET link is the
+       public portal, as in the app, because EDINET's document links need
+       an API key; the document ID beside it is the app's own locator. -->
+  <section id="example" aria-labelledby="example-title">
+    <h2 id="example-title">From today's feed</h2>
+    <p class="label" id="example-label">Example from Eeva's Today page, Dec 18, 2026</p>
+    <div class="rows" aria-describedby="example-label">
+      <div class="row">
+        <div class="row-date">DEC 18</div>
+        <div>
+          <div class="chips"><span class="chip chip-high">High</span><span class="chip chip-kind">Filing</span><span class="row-theme">Space</span></div>
+          <a class="row-headline" href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218800717" target="_blank" rel="noopener noreferrer">Korea Aerospace Industries, Ltd. — ₩233.9bn supply contract with The Boeing Company (6.3% of recent revenue)</a>
+        </div>
+        <div class="row-side"><span class="row-ticker">047810</span><span class="row-venue">OpenDART</span></div>
+      </div>
+      <div class="row">
+        <div class="row-date">DEC 18</div>
+        <div>
+          <div class="chips"><span class="chip chip-high">High</span><span class="chip chip-kind">Filing</span><span class="row-theme">AI Buildout</span></div>
+          <a class="row-headline" href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218800784" target="_blank" rel="noopener noreferrer">Hyosung Heavy Industries Corporation — ₩255.3bn supply contract with <span lang="ko">트리니티에셋매니지먼트 주식회사</span> (as filed) (4.28% of recent revenue)</a>
+        </div>
+        <div class="row-side"><span class="row-ticker">298040</span><span class="row-venue">OpenDART</span></div>
+      </div>
+      <div class="row">
+        <div class="row-date">DEC 18</div>
+        <div>
+          <div class="chips"><span class="chip chip-high">High</span><span class="chip chip-kind">Filing</span><span class="row-theme">AI Buildout</span></div>
+          <a class="row-headline" href="https://disclosure2.edinet-fsa.go.jp/" target="_blank" rel="noopener noreferrer">Renesas Electronics Corporation — Acquisition of a subsidiary through a consolidated subsidiary: Aras Corporation</a>
+          <div class="row-locator">EDINET document ID S100ZO38</div>
+        </div>
+        <div class="row-side"><span class="row-ticker">6723</span><span class="row-venue">EDINET</span></div>
+      </div>
+    </div>
+    <p class="rows-note">Each headline opens the original filing. A static snapshot, not a live feed.</p>
+  </section>
+
+  <!-- 2. What a reader gets. Every sentence is true of the product today. -->
+  <section id="what" aria-labelledby="what-title">
+    <h2 id="what-title">What you get</h2>
+    <ul class="points">
+      <li>
+        <h3>Korean and Japanese filings in English</h3>
+        <p>OpenDART and EDINET disclosures are readable in English, with the numbers in context, such as
+          a contract's share of recent revenue as stated in the filing. Machine translations are labelled
+          as machine translations.</p>
+      </li>
+      <li>
+        <h3>Every line links to the original</h3>
+        <p>Each item links to its source: the filing on SEC EDGAR or OpenDART, or the EDINET portal with
+          the document ID.</p>
+      </li>
+      <li>
+        <h3>Only material events are High</h3>
+        <p>Large contracts, acquisitions and similar events are flagged High; routine filings are not.
+          Eeva gives no buy, sell or hold advice and no price targets.</p>
+      </li>
+    </ul>
+  </section>
+
+  <!-- 3. Coverage. No company counts: this static page cannot read them
+       live from the Coverage page's source, so it states none. -->
+  <section id="coverage" aria-labelledby="coverage-title">
+    <h2 id="coverage-title">Coverage</h2>
+    <ul class="coverage">
+      <li><span class="market">United States <span class="source">SEC EDGAR</span></span><span class="status status-live">Live</span></li>
+      <li><span class="market">South Korea <span class="source">OpenDART</span></span><span class="status status-live">Live</span></li>
+      <li><span class="market">Japan <span class="source">EDINET</span></span><span class="status status-live">Live</span></li>
+      <li><span class="market">Taiwan</span><span class="status status-coming">Coming</span></li>
+    </ul>
+  </section>
 </main>
 
 <footer>
-  &copy; EevaResearch
+  <p>Built by Jonathan Naia</p>
+  <p>Contact: <a href="mailto:eevaresearch@gmail.com">eevaresearch@gmail.com</a></p>
+  <p>&copy; EevaResearch</p>
 </footer>
 
 </body>

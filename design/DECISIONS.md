@@ -7514,3 +7514,41 @@ else is read.
 - A market whose source has no rows says that market is unavailable.
 - A last-scan time that cannot be parsed shows "unavailable", never the
   raw string.
+
+## 2026-12-18: Landing page for fund analysts (eevaresearch.com)
+
+**Where it deploys:** `eevaresearch-landing` is a Render static site that
+publishes `./landing` from `main` with auto-deploy and no build step
+(HANDOFF §8, `render.yaml`). A merge to `main` redeploys eevaresearch.com.
+
+**Colour comes from the app's tokens, generated, not copied.** The old page
+carried a hand-kept "Midnight Teal" `:root` block that had drifted from the
+app. `landing/tokens.css` is now written by `scripts/write_landing_tokens.py`
+from `src/ui/theme_tokens.py` (`render_token_css("system")`: dark by default,
+light under `prefers-color-scheme`). `tests/test_landing_page.py` fails if the
+file differs from what the script would write, so it cannot drift again. It is
+the second file on the colour-literal allowlist, and `landing/*.html` and
+`landing/*.css` are now scanned. `tests/test_landing_page_theme.py` pinned the
+old hex values and is replaced.
+
+**The example is a dated snapshot, not a live feed.** Three High rows copied
+from production Today on 2026-12-18 (KAI, Hyosung Heavy, Renesas), headlines
+exactly as stored, labelled "Example from Eeva's Today page, Dec 18, 2026" and
+"A static snapshot, not a live feed". The page has no script and reads no
+data, so nothing on it can go stale while looking current.
+
+**The EDINET row links to the EDINET portal plus the document ID**, as the
+app does (`public_source_url`), because the stored API URL is not a page a
+person can open.
+
+**No numbers in Coverage.** Company counts would have to be read live from
+the same source as the Coverage page; a static page cannot do that, so it
+shows markets and sources only.
+
+**Taiwan is listed as "Coming"** at the owner's instruction for the landing
+page. The in-app Coverage page still does not list Taiwan (entry above): that
+page lists tracked companies, and no Taiwan company is tracked yet.
+
+**Rejected:** a screenshot of the feed (not readable, not linkable, not
+accessible); any logo strip, testimonial, user count or performance claim
+(none is true today; the test checks for such wording).
