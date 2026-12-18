@@ -52,7 +52,7 @@ def test_radar_inbox_not_configured_state_collapses_detail_into_expander(tmp_pat
 # --- Coverage: Layer filter hidden when empty, expander labels dynamic ---
 
 def test_coverage_layer_filter_absent_when_no_seed_issuer_has_a_layer():
-    at = AppTest.from_file(str(HARNESS_DIR / "coverage_page.py"), default_timeout=10)
+    at = AppTest.from_file(str(HARNESS_DIR / "coverage_admin_page.py"), default_timeout=10)
     at.run()
     assert not at.exception
     multiselect_labels = [m.label for m in at.multiselect]
@@ -64,7 +64,7 @@ def test_coverage_layer_filter_absent_when_no_seed_issuer_has_a_layer():
 
 
 def test_coverage_expander_labels_show_dynamic_counts():
-    at = AppTest.from_file(str(HARNESS_DIR / "coverage_page.py"), default_timeout=10)
+    at = AppTest.from_file(str(HARNESS_DIR / "coverage_admin_page.py"), default_timeout=10)
     at.run()
     assert not at.exception
     labels = [e.label for e in at.expander]

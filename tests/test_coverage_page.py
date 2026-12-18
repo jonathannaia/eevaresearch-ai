@@ -9,7 +9,11 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-_HARNESS = Path(__file__).parent / "apptest_pages" / "coverage_page.py"
+# Every test here checks a section that only an admin sees since the
+# customer/admin split (design/DECISIONS.md, 2026-12-18 "Coverage page:
+# customer view and admin view"), so they run the admin harness. The
+# customer view is tested in tests/test_coverage_customer_view.py.
+_HARNESS = Path(__file__).parent / "apptest_pages" / "coverage_admin_page.py"
 
 
 def _run():

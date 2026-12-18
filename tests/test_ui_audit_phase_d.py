@@ -140,7 +140,7 @@ def test_seed_row_omits_layer_column_when_excluded_and_includes_it_when_not():
 
 
 def test_coverage_page_hides_empty_layer_column_with_a_quiet_note():
-    at = AppTest.from_file(str(HARNESS_DIR / "coverage_page.py"), default_timeout=15)
+    at = AppTest.from_file(str(HARNESS_DIR / "coverage_admin_page.py"), default_timeout=15)
     at.run()
     assert not at.exception
     seed_table = at.dataframe[0].value

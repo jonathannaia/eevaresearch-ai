@@ -205,7 +205,7 @@ def test_page_objects_stay_identical_across_reruns_within_the_same_default_phase
         assert pages_a[key] is pages_b[key], f"'{key}' page object was rebuilt across reruns in the same phase"
 
 
-@pytest.mark.parametrize("harness_file", ["dashboard_page.py", "radar_inbox_page.py", "daily_news_page.py", "coverage_page.py", "signals_page.py", "methodology_page.py", "about_page.py"])
+@pytest.mark.parametrize("harness_file", ["dashboard_page.py", "radar_inbox_page.py", "daily_news_page.py", "coverage_page.py", "coverage_admin_page.py", "signals_page.py", "methodology_page.py", "about_page.py"])
 def test_every_visible_route_renders_through_its_registered_render_callable(harness_file):
     """Every harness here calls the exact same `with_chrome(render_fn, key)`
     callable app.py registers as that route's `st.Page` — not a
