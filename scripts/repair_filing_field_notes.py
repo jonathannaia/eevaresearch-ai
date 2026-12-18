@@ -22,7 +22,8 @@ left alone.
 
 SKIPPED, and printed with the reason: a story whose filing or candidate
 is not in the store, whose document has not been read, or that no
-longer builds a story. Its note stays as it is.
+longer builds a story. Its note stays as it is. Also a story with no
+stored tier ("[SKIPPED: no stored tier]"): its revision row needs one.
 
 HISTORY IS NEVER EDITED. Each change writes an append-only
 editorial_story_revisions row (reason "repair_filing_field_notes")
@@ -76,6 +77,13 @@ class Skip:
     reason: str
 
 
+#: editorial_story_revisions.new_tier is NOT NULL and this repair writes
+#: the stored tier there unchanged, so a story with no stored tier is
+#: skipped and listed, never written (2026-12-18: repair_title_entities
+#: failed on such a row). No filing story in production has no tier.
+NO_STORED_TIER = "[SKIPPED: no stored tier]"
+
+
 def plan(rows: list[dict], filings: dict, candidates: dict, dividend_history: dict, *, now: str) -> list:
     """One NoteChange or Skip per story whose note would change or
     cannot be rebuilt. Pure: everything it reads is passed in."""
@@ -84,6 +92,9 @@ def plan(rows: list[dict], filings: dict, candidates: dict, dividend_history: di
         story_id = row["id"]
         key = parse_story_id(story_id)
         if key is None:
+            continue
+        if not row.get("materiality_tier"):
+            planned.append(Skip(story_id, NO_STORED_TIER))
             continue
         filing, candidate = filings.get(key), candidates.get(key)
         if filing is None or candidate is None:

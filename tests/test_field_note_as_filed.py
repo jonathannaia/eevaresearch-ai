@@ -121,7 +121,7 @@ def test_the_note_repair_rewrites_a_converted_note_and_nothing_else():
     key = (filing.corp_code, filing.rcept_no)
     row = {
         "id": bridge.story_id_for(filing), "headline": "stored headline, untouched",
-        "field_note": "Revenue as filed: ₩195,253,200,000,000.",
+        "materiality_tier": "Watchlist", "field_note": "Revenue as filed: ₩195,253,200,000,000.",
     }
     (item,) = note_repair.plan([row], {key: filing}, {key: candidate}, {}, now=_NOW)
     assert isinstance(item, note_repair.NoteChange)
@@ -133,10 +133,13 @@ def test_the_note_repair_leaves_a_current_note_and_skips_missing_filings():
     filing, candidate = _samsung_results()
     key = (filing.corp_code, filing.rcept_no)
     (first,) = note_repair.plan(
-        [{"id": bridge.story_id_for(filing), "headline": "h", "field_note": None}],
+        [{"id": bridge.story_id_for(filing), "headline": "h", "materiality_tier": "Watchlist", "field_note": None}],
         {key: filing}, {key: candidate}, {}, now=_NOW,
     )
-    current = {"id": bridge.story_id_for(filing), "headline": "h", "field_note": first.new_note}
+    current = {
+        "id": bridge.story_id_for(filing), "headline": "h", "materiality_tier": "Watchlist",
+        "field_note": first.new_note,
+    }
     assert note_repair.plan([current], {key: filing}, {key: candidate}, {}, now=_NOW) == []
     (skip,) = note_repair.plan([current], {}, {}, {}, now=_NOW)
     assert isinstance(skip, note_repair.Skip)
