@@ -276,7 +276,7 @@ def test_radar_card_shows_only_the_approved_public_fields(tmp_path):
     # plainly that no English translation is available, so a reader can
     # never mistake untranslated source text for a translation.
     assert 'lang="ko"' in all_text
-    assert "English translation not available on this card." in all_text
+    assert "Translation unavailable" in all_text
     # The dedicated toggle remains, so the full excerpt is still
     # reachable separately from whatever the card surfaces inline.
     assert any(b.label == "View original filing excerpt" for b in at.button)

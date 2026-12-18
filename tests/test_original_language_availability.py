@@ -331,8 +331,12 @@ def test_no_translation_state_is_ever_described_on_the_card(tmp_path, state):
     English is present — for every state alike."""
     text = _render_dart(tmp_path, excerpt=_KO_TREASURY, state=state)
     assert _NOTICE in text
+    # "Translation unavailable" is not in this list since 2026-12-18: it
+    # is now _NOTICE itself, the English section's plain statement that
+    # no translation is stored, shown alike for every state (asserted
+    # above), not a description of the stored state.
     for banned in ("was requested", "has not completed", "did not succeed",
-                   "Not requested", "Translation pending", "Translation unavailable", "Translated"):
+                   "Not requested", "Translation pending", "Translated"):
         assert banned not in text, banned
 
 

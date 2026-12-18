@@ -6799,3 +6799,128 @@ started failing on 2026-12-17 08:51 UTC, 48 hours after its fixed
 detection time: the worker stamped `retrieved_at` with the wall clock. The
 projection now takes the tick's `now`; the test passes its own, and a new
 test pins the expiry side of the 48-hour wait.
+
+## 2026-12-18: EDINET headlines and tiers come from the event, not the document type
+
+**Problem.** Every Japanese filing in production was titled "[document type]
+— [Japanese title]" ("Extraordinary Report — 臨時報告書"): no company, no
+event, no figure, and Japanese text in an English headline. Its tier came only
+from the document type. Every extraordinary report, annual, semi-annual and
+securities registration was High, so Hamamatsu Photonics' restricted-stock
+grant to its directors (filing:EDINET:E01955:S100ZP3N, 第19条第2項第2号の2)
+was High. Three of the last twelve EDINET stories had an empty excerpt and were
+still High or Watchlist.
+
+**Headline.** An EDINET headline is now "[Company's EDINET English name] —
+[event]". It is a structured-field template (R2 (b)) and never contains
+Japanese text. If the company has no English name, nothing is published.
+- Extraordinary reports: the event comes from the clause of the Cabinet
+  Office Ordinance on Disclosure of Corporate Affairs (企業内容等の開示に関する
+  内閣府令, Art. 19(2)) that the report's 提出理由 cites.
+  - The clause table (`edinet_event_fields.ORDINANCE_CLAUSES`) was built from
+    the ordinance text itself: e-Gov law ID 348M50000040005, the version in
+    force from 2026-10-05, read 2026-12-18.
+  - Each label is tested against the official text of its item, stored in
+    `tests/fixtures/edinet_ordinance_article19_paragraph2.json`. All 44 items
+    are mapped, and nothing else.
+- Figures appear only where a field parses: the shareholder name and the
+  voting-rights ratios before and after (item 4), the shares and amount of a
+  grant, a 特別損失/減損損失 amount (items 12 and 19), the acquired company's
+  Latin trade name (items 8-2 and 16-2), and a shelf's 発行予定額.
+- Every number must pass `is_structured_headline_filed` against that
+  filing's parsed figures (`_is_edinet_headline_filed`). If the detail fails,
+  the headline drops to the clause label, then to the document type.
+- Periodic reports carry their period ("(FY ending 2026-09)") from the title.
+  A buyback status report carries its "as of" date.
+- If nothing is parsed, the headline is "[Company] — [document type]".
+
+**Tier.** The document type alone never makes a filing High.
+- Extraordinary reports:
+  - The tier is the cited clause's: the highest-tier clause cited leads, and on
+    a tie the first cited.
+  - High is kept for events that change who controls or runs the company, or
+    its size: parent, specified subsidiary or major shareholder; squeeze-out;
+    share exchange or transfer; merger; split; business transfer; acquisition
+    of a subsidiary; representative director; disaster; lawsuit; bankruptcy;
+    receivables at risk; and the subsidiary equivalents (items 13 to 18).
+  - Items 12 and 19 ("significant financial impact"; the ordinance sets the
+    size thresholds) are Early. They are High only with a parsed loss figure.
+  - Background: a registration-exempt grant (item 2-2), any offering whose
+    reason names restricted stock, stock options or share compensation, and
+    shareholders'-meeting voting results (item 9-2).
+  - Other procedural items (auditor change, AGM resolution amended,
+    shareholder agreements and covenants, offerings outside Japan or without a
+    public offering) are Early.
+  - An amended extraordinary report is at most Early.
+  - A report whose clause cannot be read is Background.
+- Annual and semi-annual reports are Background. Their results were disclosed
+  earlier through TDnet, which EevaResearch does not ingest. The report adds
+  no new event.
+- Shelf registrations:
+  - Background, unless a planned issue amount is parsed; then Early, with the
+    amount.
+  - An amended shelf is Background.
+- Securities registrations: Background for compensation or an amendment,
+  otherwise Early.
+- Buyback status reports stay Early (unchanged).
+- Any other category: its table tier, capped at Early.
+
+**Document not read.** An EDINET story with an empty excerpt is never above
+Background. The reason records why:
+- `filing_tier_cap:document_not_read` when the document was not read;
+- `filing_tier_cap:no_card_excerpt` when it was read but has no English card
+  text.
+
+This reuses DART's document hold: EDINET filings, of every category, now wait
+up to 48 hours for their document before they are projected.
+- **EDINET card text is cut at a clause, not dropped.** A translated
+  提出理由 is often one sentence that runs past the 640-character search
+  window, so `extractive_summary` found no sentence end and the card had
+  no text. Nidec S100ZOE2 (¥23.9bn loss) and Renesas S100ZO38 (the Aras
+  acquisition) were capped to Background for that reason alone.
+  - For EDINET only, `filing_display.clause_cut_summary` keeps
+    `extractive_summary` when it finds a sentence. Otherwise it cuts at the
+    last clause boundary (、。,; or a closing bracket) within the 320-character
+    summary target, then within 640, then at the last word boundary within
+    320, and marks the cut with "…".
+  - It skips commas inside numbers and brackets that only close a "(1)" list
+    marker, since a cut there would end the card on a dangling number.
+  - The result, minus the "…", is a contiguous leading span of the
+    (whitespace-normalised) stored translation, under the same
+    machine-translation label.
+  - A cut is not a sentence, so it aims for the 320 target before the longer
+    window.
+  - DART and EDGAR summaries are unchanged.
+- **Rejected: applying the same cap to DART and EDGAR now.** Production has 33
+  DART and 23 EDGAR stories above Background with an empty excerpt. DART's
+  "Early without figures" rule is pinned by about 25 tests and was decided
+  separately (PR 164/165). Extending the cap is a separate decision.
+
+**Radar inbox.**
+- Under "English", a non-English filing now shows its stored machine
+  translation, with the machine-translation label. If there is no translation
+  it shows "Translation unavailable" (`evidence_labels.TRANSLATION_UNAVAILABLE_TEXT`,
+  replacing "English translation not available on this card."). The heading
+  is never empty.
+- The toggle reads "Show English" / "Show original".
+
+**Small fixes.**
+- RSS/Atom titles are HTML-entity-decoded once, at read
+  (`rss_atom_client.decode_title_entities`). This covers both feed lanes:
+  editorial and issuer (`daily_news_stories`) headlines are both the
+  `RawFeedEntry` title. An "&apos;" stored by a feed that
+  escaped twice is a rendering defect, not the publisher's words.
+- A DART report titled "…(종속회사의주요경영사항)" is a subsidiary's event. Its
+  fallback headline now ends "(subsidiary)", so the parent is not read as the
+  one acting.
+
+**Repairs** (each a dry run by default, with a revision row per change, a
+guarded update and a read-back):
+- `scripts/repair_edinet_stories.py`: 18 stories, 18 headlines, 8 tier
+  moves, 6 empty excerpts filled.
+- `scripts/repair_title_entities.py`: 61 `editorial_stories` headlines and
+  5 `daily_news_stories` headlines (L3Harris). The daily-news rows get a
+  `daily_news_state_transitions` audit row each, like the other daily-news
+  repairs.
+- `scripts/repair_dart_headlines.py`: also selects the subsidiary fallback;
+  1 story.

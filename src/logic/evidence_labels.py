@@ -28,6 +28,14 @@ FILING_MACHINE_TRANSLATION_LABEL = (
     f"Machine translation ({MACHINE_TRANSLATION_PROVIDER}) · not the filing's own words"
 )
 
+#: The heading of a non-English filing card's English section, under
+#: the original-language summary (2026-12-18).
+ENGLISH_SECTION_HEADING = "English"
+
+#: What the English section says when no usable machine translation is
+#: stored. Never an empty heading (2026-12-18).
+TRANSLATION_UNAVAILABLE_TEXT = "Translation unavailable"
+
 #: Next to a machine-translated news or company-release headline, which
 #: is a publisher's text, not a filing's.
 SOURCE_MACHINE_TRANSLATION_LABEL = (

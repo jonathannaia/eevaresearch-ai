@@ -51,12 +51,13 @@ from src.data_access.daily_news.filing_signal_tiers import (
     tier_for_subsidiary_filing,
     tier_with_figures_invariant,
 )
-from src.data_access.daily_news import dart_event_fields, dart_structured_fields, filing_event_headline
+from src.data_access.daily_news import dart_event_fields, dart_structured_fields, edinet_event_fields, filing_event_headline
 from src.models.daily_news_models import NewsMaterialityTier
 from src.data_access.dart import retry_policy
 from src.data_access.edgar import edgar_rules
 from src.logic.filing_display import (
     EDINET_SOURCE_NAME,
+    clause_cut_summary,
     extractive_summary,
     is_readable_extracted_text,
     issuer_display_names,
@@ -190,8 +191,9 @@ def document_context_for(filing: FilingEvent, candidate) -> FilingDocumentContex
     """What a candidate knows about its filing's document, as the
     projection takes it. One function, so the Daily News worker and
     scripts/repair_dart_document_stories.py read a document the same
-    way. document_status is DART's alone: the other sources are never
-    held (document_hold_decision)."""
+    way. document_status is set for DART and EDINET, the two sources
+    whose cards are read from their documents; EDGAR is never held
+    (document_hold_decision)."""
     from src.logic.filing_display import item_anchor_label
 
     return FilingDocumentContext(
@@ -201,7 +203,9 @@ def document_context_for(filing: FilingEvent, candidate) -> FilingDocumentContex
             if candidate.excerpt_translation is not None else None
         ),
         item_anchor=item_anchor_label(candidate.evidence_location),
-        document_status=candidate_document_status(candidate) if filing.source_name == _DART_SOURCE else None,
+        document_status=(
+            candidate_document_status(candidate) if filing.source_name in _HELD_SOURCES else None
+        ),
         awaiting_since=candidate_detected_at(candidate),
     )
 
@@ -321,6 +325,10 @@ _ENGLISH_NATIVE_SOURCE = "SEC EDGAR"
 #: The Korean venue, whose major-decision disclosures carry a field
 #: table the card can read directly.
 _DART_SOURCE = "OpenDART / DART"
+
+#: The sources whose projection waits for the document
+#: (document_hold_decision).
+_HELD_SOURCES = frozenset({_DART_SOURCE, EDINET_SOURCE_NAME})
 
 
 def _dividend_change(filing: FilingEvent, facts, dividend_history):
@@ -455,8 +463,9 @@ def _event_headline(
     span of the filing's own text or a fallback naming the company, the
     event type and the document. DART goes through its field-table
     template or the company-named fallback (_dart_event_headline), and
-    is None when neither exists. EDINET goes through the curated English
-    document-type phrase joined to its own title."""
+    is None when neither exists. EDINET goes through its ordinance-clause
+    event or the company-named fallback (edinet_event_headline), never
+    its Japanese title (2026-12-18)."""
     company = candidate.company_name
     if filing.source_name == _DART_SOURCE:
         return _dart_event_headline(filing, candidate, category, facts, change)
@@ -468,6 +477,10 @@ def _event_headline(
             form_type=filing.pblntf_ty,
             item_anchor=item_anchor,
             excerpt_is_readable=bool(excerpt) and is_readable_extracted_text(excerpt),
+        )
+    if filing.source_name == EDINET_SOURCE_NAME:
+        return filing_event_headline.edinet_event_headline(
+            company=company, source_name=filing.source_name, category=category, facts=facts,
         )
     return filing_event_headline.native_filing_headline(
         source_name=filing.source_name,
@@ -588,7 +601,11 @@ def _card_excerpt(
     elif headline_sentence:
         text = _remaining_after(text, headline_sentence)
 
-    summary = extractive_summary(text)
+    # EDINET: a translated 提出理由 is often one sentence longer than the
+    # summary window, so its card text is cut at a clause boundary and
+    # marked "…" (clause_cut_summary, 2026-12-18). DART and EDGAR are
+    # unchanged.
+    summary = clause_cut_summary(text) if filing.source_name == EDINET_SOURCE_NAME else extractive_summary(text)
     if not summary:
         return None
     issuers = issuer_display_names(filing)
@@ -655,6 +672,40 @@ def excerpt_origin_for(filing: FilingEvent) -> str:
     return EXCERPT_ORIGIN_MACHINE_TRANSLATION
 
 
+#: The tier of an EDINET story whose document was not read, or that has
+#: no English text on its card (2026-12-18).
+DOCUMENT_NOT_READ_TIER = NewsMaterialityTier.BACKGROUND
+#: filing_tier_cap reasons.
+TIER_CAP_DOCUMENT_NOT_READ = "document_not_read"
+TIER_CAP_NO_CARD_EXCERPT = "no_card_excerpt"
+
+
+def document_tier_cap_reason(filing: FilingEvent, *, excerpt: str | None, card_text: str | None) -> str | None:
+    """Why a story may not be above Background, or None.
+
+    An EDINET story whose document was not read has nothing on its card
+    that says what happened, whatever its document type: it is
+    Background (the document hold waits DOCUMENT_WAIT_MAX_HOURS for it
+    first). It also needs English text on its card: its event and tier
+    are read from a Japanese document, and with no translated excerpt
+    shown the reader has nothing to check them against — three of the
+    last twelve EDINET stories were High or Early with an empty excerpt
+    (2026-12-18).
+
+    EDINET only, deliberately. DART keeps its own rule — a card without
+    its document is Early at most, and High only with filed figures in
+    its headline (tier_with_figures_invariant) — and EDGAR's card text
+    is the filing's own English. Extending this cap to them is a
+    separate decision (design/DECISIONS.md, 2026-12-18)."""
+    if filing.source_name != EDINET_SOURCE_NAME:
+        return None
+    if not (excerpt or "").strip():
+        return TIER_CAP_DOCUMENT_NOT_READ
+    if not (card_text or "").strip():
+        return TIER_CAP_NO_CARD_EXCERPT
+    return None
+
+
 def build_filing_signal_story(
     filing: FilingEvent,
     *,
@@ -701,7 +752,16 @@ def build_filing_signal_story(
     # tracked, is the primary source.
     subsidiary_copy = filing.source_name == _DART_SOURCE and is_dart_subsidiary_filing(filing.report_nm)
     dart_amendment = filing.source_name == _DART_SOURCE and _DART_AMENDMENT_MARKER in (filing.report_nm or "")
-    if dart_amendment:
+    edinet_facts = (
+        edinet_event_fields.parse_edinet_facts(category, candidate.title_native or filing.report_nm, excerpt)
+        if filing.source_name == EDINET_SOURCE_NAME else None
+    )
+    if edinet_facts is not None:
+        # A Japanese filing's tier comes from what its document says —
+        # the ordinance clause, a parsed figure — never from its
+        # document type alone (edinet_event_fields, 2026-12-18).
+        tier = edinet_facts.tier
+    elif dart_amendment:
         tier = tier_for_dart_amendment(facts)
     elif subsidiary_copy:
         tier = tier_for_subsidiary_filing(category)
@@ -718,7 +778,8 @@ def build_filing_signal_story(
         return None
 
     headline_result = _event_headline(
-        filing, candidate, category, excerpt, item_anchor, facts, change,
+        filing, candidate, category, excerpt, item_anchor,
+        edinet_facts if edinet_facts is not None else facts, change,
     )
     if headline_result is None:
         # A DART card's title is never the filing's Korean title: with
@@ -737,6 +798,16 @@ def build_filing_signal_story(
             ),
         )
 
+    company = candidate.company_name
+    card_text = _card_excerpt(
+        filing, excerpt=excerpt, excerpt_translated=excerpt_translated,
+        headline=headline_result.headline,
+        headline_sentence=headline_result.source_sentence,
+    )
+    document_cap = document_tier_cap_reason(filing, excerpt=excerpt, card_text=card_text)
+    if document_cap is not None:
+        tier = DOCUMENT_NOT_READ_TIER
+
     reasons = [f"filing_event:{category}"]
     label = SUBSIDIARY_CARD_LABEL if subsidiary_copy else card_label_for(category)
     if label is not None:
@@ -745,13 +816,8 @@ def build_filing_signal_story(
         reasons.append(f"filing_rules:{','.join(matched_rules)}")
 
     reasons.append(f"filing_headline:{headline_result.provenance}")
-
-    company = candidate.company_name
-    card_text = _card_excerpt(
-        filing, excerpt=excerpt, excerpt_translated=excerpt_translated,
-        headline=headline_result.headline,
-        headline_sentence=headline_result.source_sentence,
-    )
+    if document_cap is not None:
+        reasons.append(f"filing_tier_cap:{document_cap}")
     return EditorialStory(
         id=story_id_for(filing),
         headline=headline_result.headline,
@@ -1067,11 +1133,22 @@ def document_hold_decision(
 ) -> tuple[bool, str | None]:
     """(hold, reason). (True, HELD_AWAITING_DOCUMENT) to hold; (False,
     a FALLBACK_* reason) to publish without the document; (False, None)
-    when the document is read or does not matter. Pure."""
-    if filing.source_name != _DART_SOURCE or (document.excerpt or "").strip():
+    when the document is read or does not matter. Pure.
+
+    EDINET is held like DART since 2026-12-18, whatever its document
+    type: its headline and tier are read from the document (the 提出理由
+    clause of an extraordinary report, the period of a periodic one), so
+    a card projected before the document is read has neither. What is
+    published without its document after the wait is Background
+    (DOCUMENT_NOT_READ_TIER in build_filing_signal_story)."""
+    if filing.source_name not in _HELD_SOURCES or (document.excerpt or "").strip():
         return False, None
     candidate = _resolve_candidate(filing, matched_rules)
-    if candidate is None or not needs_document_for_feed(candidate.event_category, filing.report_nm):
+    if candidate is None:
+        return False, None
+    if filing.source_name == _DART_SOURCE and not needs_document_for_feed(
+        candidate.event_category, filing.report_nm,
+    ):
         return False, None
     if document.document_status == DOCUMENT_FAILED:
         return False, FALLBACK_DOCUMENT_FAILED
