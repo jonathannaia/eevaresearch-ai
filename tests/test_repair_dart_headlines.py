@@ -95,3 +95,58 @@ def test_a_rebuilt_tier_is_reported_but_never_written():
     (item,) = repair.plan([_row(filing, tier="Background")], {key: filing}, {key: candidate}, {}, now=_NOW)
     assert item.stored_tier == "Background"
     assert item.rebuilt_tier == "Watchlist"
+
+
+# --- a subsidiary's filing stored with the bare fallback (2026-12-18) -----------
+
+_SUBSIDIARY_TITLE = "유상증자결정(종속회사의주요경영사항)              "
+#: As production stores filing:OpenDART / DART:00126380:20261209800011,
+#: cut after the funding purpose.
+_SUBSIDIARY_EXCERPT = (
+    "삼성전자/유상증자결정(종속회사의 주요경영사항)/(2026.12.09)유상증자결정(종속회사의 주요경영사항) "
+    "유상증자결정(종속회사의 주요경영사항) 종속회사인 Samsung Electronics America, Inc. 의 주요경영사항 신고 "
+    "1. 신주의 종류와 수 보통주식(주) - 종류주식(주) - 2. 1주당 액면가액(원) - "
+    "3. 증자전 발행주식총수(주) 보통주식(주) 491,531 종류주식(주) - 4. 자금조달의 목적 시설자금(원) - "
+    "영업양수자금(원) - 운영자금(원) - 채무상환자금(원) - 타법인 증권 취득자금(원) 19,019,882,141,651 "
+    "기타자금(원) - 5. 증자방식 주주배정증자"
+)
+_SUBSIDIARY_STORED = "Samsung Electronics — Capital Raise or Dividend Decision"
+_SUBSIDIARY_REASONS = json.dumps([
+    "filing_event:financing", "filing_label:Subsidiary",
+    "filing_rules:financing:capital_raise_or_treasury_stock:유상증자", "filing_headline:fallback",
+])
+
+
+def _samsung_subsidiary():
+    filing = FilingEvent(
+        rcept_no="20261209800011", corp_code="00126380", corp_name="삼성전자", stock_code="005930",
+        report_nm=_SUBSIDIARY_TITLE, pblntf_ty="", rcept_dt="2026-12-09", flr_nm="삼성전자",
+        source_name="OpenDART / DART",
+        source_url="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261209800011",
+        retrieved_at="2026-12-09T00:36:33+00:00",
+    )
+    candidate = CandidateSignal(
+        id="cand-samsung-sub", filing=filing,
+        matched_rules=["financing:capital_raise_or_treasury_stock:유상증자"],
+        confidence="Moderate", status=CandidateStatus.NEEDS_REVIEW,
+        extraction_state=ExtractionState.EXTRACTED, excerpt_original=_SUBSIDIARY_EXCERPT,
+        state_history=[StateTransition(CandidateStatus.CANDIDATE_DETECTED, "2026-12-09T00:36:37+00:00")],
+    )
+    return filing, candidate
+
+
+def test_a_subsidiary_fallback_headline_gains_the_qualifier():
+    filing, candidate = _samsung_subsidiary()
+    key = (filing.corp_code, filing.rcept_no)
+    row = _row(filing, headline=_SUBSIDIARY_STORED, reasons=_SUBSIDIARY_REASONS)
+    (item,) = repair.plan([row], {key: filing}, {key: candidate}, {}, now=_NOW)
+    assert isinstance(item, repair.HeadlineChange)
+    assert item.new_headline == "Samsung Electronics — Capital Raise or Dividend Decision (subsidiary)"
+    assert json.loads(item.new_reasons_json) == json.loads(_SUBSIDIARY_REASONS)
+
+
+def test_a_subsidiary_headline_that_already_says_so_is_not_selected():
+    filing, candidate = _samsung_subsidiary()
+    key = (filing.corp_code, filing.rcept_no)
+    row = _row(filing, headline=_SUBSIDIARY_STORED + " (subsidiary)", reasons=_SUBSIDIARY_REASONS)
+    assert repair.plan([row], {key: filing}, {key: candidate}, {}, now=_NOW) == []

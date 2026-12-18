@@ -55,7 +55,7 @@ _FORBIDDEN_PUBLIC_STRINGS = (
     "Filing overview", "What happened", "What remains uncertain", "Watch for:",
     "Potential materiality",
     "Needs review", "Processing deferred", "Retrieval failed",
-    "Translation unavailable", "being prepared",
+    "being prepared",
     # Filing-quality pass (B): the Summary — generated or metadata-only —
     # must never make an investment conclusion, infer a financial result,
     # characterize importance, or use any of these words/phrases, and a
@@ -68,9 +68,12 @@ _FORBIDDEN_PUBLIC_STRINGS = (
     "review", "detected", "potential", "analysis",
     # "unavailable" as a bare substring was removed from this sweep by the
     # filing-summary quality fix: the card's own approved honest fallback
-    # is literally "Summary unavailable." The process/status jargon this
-    # entry existed to ban — "Translation unavailable" — is still listed
-    # above, unchanged, and still swept for.
+    # is literally "Summary unavailable." "Translation unavailable" was
+    # swept for too, as process jargon, until 2026-12-18: it is now the
+    # English section's plain statement that no translation is stored
+    # (evidence_labels.TRANSLATION_UNAVAILABLE_TEXT), asked for in place
+    # of an empty "English" heading. Retry and failure wording is still
+    # swept for ("being prepared", "Retrieval failed", "rate_limit").
     "metadata-only", "Phase 1", "pending",
 )
 
@@ -248,8 +251,16 @@ def test_japanese_fixture_shows_only_the_approved_fields(tmp_path):
     # defaults to original-language-first — the Filing summary is grounded
     # in the readable native excerpt by default, not the stored translation.
     assert "有価証券報告書の記載内容の抜粋です。" in all_text
-    assert "This is an excerpt from the annual securities report." not in all_text
-    english_toggle = [b for b in at.button if b.label == "English"]
+    # ...followed by the English section (2026-12-18): the stored
+    # translation under its machine-translation label, never an empty
+    # "English" heading.
+    english_at = all_text.index("<strong>English</strong>")
+    assert all_text.index("有価証券報告書の記載内容の抜粋です。") < english_at
+    english_part = all_text[english_at:]
+    assert english_part.index("This is an excerpt from the annual securities report.") < english_part.index(
+        "Machine translation (DeepL) · not the filing's own words"
+    )
+    english_toggle = [b for b in at.button if b.label == "Show English"]
     assert len(english_toggle) == 1
 
     english_toggle[0].click()
@@ -258,7 +269,7 @@ def test_japanese_fixture_shows_only_the_approved_fields(tmp_path):
     # After the explicit English toggle, the Filing summary switches to
     # the stored translation instead.
     assert "This is an excerpt from the annual securities report." in all_text
-    assert any(b.label == "Original" for b in at.button)  # toggle now offers switching back
+    assert any(b.label == "Show original" for b in at.button)  # toggle now offers switching back
 
     translation_toggle = [b for b in at.button if b.label == "View translated filing excerpt"]
     assert len(translation_toggle) == 1
@@ -348,7 +359,7 @@ def test_edinet_unreadable_translation_hides_toggle_and_falls_back_to_metadata_s
     # EDINET now defaults to original-language-first — the readable
     # native excerpt is the default Filing summary; switch to English to
     # exercise the unreadable-translation fallback this test is about.
-    english_toggle = [b for b in at.button if b.label == "English"]
+    english_toggle = [b for b in at.button if b.label == "Show English"]
     english_toggle[0].click()
     _rerun(at, tmp_path)
     all_text = _text(at)
@@ -411,7 +422,7 @@ def test_edinet_readable_translation_with_no_early_boundary_falls_back_to_metada
 
     # EDINET now defaults to original-language-first; switch to English
     # to exercise the no-early-boundary translated-summary fallback.
-    english_toggle = [b for b in at.button if b.label == "English"]
+    english_toggle = [b for b in at.button if b.label == "Show English"]
     english_toggle[0].click()
     _rerun(at, tmp_path)
     all_text = _text(at)
@@ -461,7 +472,7 @@ def test_edinet_readable_translation_still_renders_the_toggle_regardless_of_summ
 
     # EDINET now defaults to original-language-first; switch to English
     # to see this candidate's own readable translated summary.
-    english_toggle = [b for b in at.button if b.label == "English"]
+    english_toggle = [b for b in at.button if b.label == "Show English"]
     english_toggle[0].click()
     _rerun(at, tmp_path)
     all_text = _text(at)
@@ -548,7 +559,7 @@ def test_s100z0ot_leaked_machine_artifacts_never_appear_and_reference_block_is_c
     # to check the cleaned, grounded TRANSLATED summary this test is
     # specifically about (the native artifact-cleanup sweep above already
     # covers the default Original view regardless of which mode is active).
-    english_toggle = [b for b in at.button if b.label == "English"]
+    english_toggle = [b for b in at.button if b.label == "Show English"]
     english_toggle[0].click()
     _rerun(at, tmp_path)
     all_text = _text(at)
@@ -649,7 +660,7 @@ def test_s100z0ot_leading_bom_no_longer_blocks_artifact_cleanup(tmp_path):
 
     # EDINET now defaults to original-language-first; switch to English
     # to check the cleaned translated summary specifically.
-    english_toggle = [b for b in at.button if b.label == "English"]
+    english_toggle = [b for b in at.button if b.label == "Show English"]
     english_toggle[0].click()
     _rerun(at, tmp_path)
     all_text = _text(at)
@@ -711,7 +722,7 @@ def test_s100z0ot_translated_excerpt_trims_trailing_unterminated_clause(tmp_path
 
     # EDINET now defaults to original-language-first; switch to English
     # to exercise the translated-summary regression this test is about.
-    english_toggle = [b for b in at.button if b.label == "English"]
+    english_toggle = [b for b in at.button if b.label == "Show English"]
     english_toggle[0].click()
     _rerun(at, tmp_path)
     all_text = _text(at)
@@ -1332,12 +1343,16 @@ def test_edinet_with_stored_title_and_excerpt_translation_defaults_to_original_w
     assert "自己株券買付状況報告書" in card_title
     assert "Status Report of Purchase of Own Shares" in card_title
     assert "自己株券買付状況報告書の記載内容の抜粋です。" in all_text
-    assert "This is an excerpt from the status report of purchase of own shares." not in all_text
+    # The translation is not the Filing summary in this default state; it
+    # is shown under the English section that follows it (2026-12-18).
+    assert all_text.index("自己株券買付状況報告書の記載内容の抜粋です。") < all_text.index(
+        "<strong>English</strong>"
+    ) < all_text.index("This is an excerpt from the status report of purchase of own shares.")
 
     # The shared Original/English toggle offers "English" from this
     # default state; the two raw-excerpt reveal toggles are independent
     # of it and both already exist regardless of the current language.
-    english_toggle = [b for b in at.button if b.label == "English"]
+    english_toggle = [b for b in at.button if b.label == "Show English"]
     assert len(english_toggle) == 1
     translation_toggle = [b for b in at.button if b.label == "View translated filing excerpt"]
     assert len(translation_toggle) == 1
@@ -1371,7 +1386,7 @@ def test_edinet_with_stored_title_and_excerpt_translation_defaults_to_original_w
     assert "自己株券買付状況報告書" not in card_title
     assert "This is an excerpt from the status report of purchase of own shares." in all_text
     assert "自己株券買付状況報告書の記載内容の抜粋です。" not in all_text  # native excerpt collapsed again
-    assert any(b.label == "Original" for b in at.button)
+    assert any(b.label == "Show original" for b in at.button)
     assert "Status Report of Purchase of Own Shares" not in all_text.split("Official filing reference")[-1]
 
     original_toggle = [b for b in at.button if b.label == "View original filing excerpt"]
@@ -1452,7 +1467,6 @@ def test_no_stored_translation_shows_no_toggle_even_with_a_retry_scheduled(tmp_p
     assert not at.exception
     all_text = _text(at)
     assert "English translation is being prepared." not in all_text
-    assert "Translation unavailable" not in all_text
     assert "rate_limit" not in all_text
     # Original-language availability: no stored translation no longer
     # means an empty Summary. The readable native excerpt IS the summary,
@@ -1514,7 +1528,6 @@ def test_terminal_failure_shows_only_original_text_no_error_jargon(tmp_path):
     assert filing_display.ENGLISH_TRANSLATION_UNAVAILABLE_TEXT in all_text
     assert "English translation is being prepared." not in all_text
     assert "Translated filing excerpt</strong>" not in all_text
-    assert "Translation unavailable" not in all_text
     assert "config_missing_key" not in all_text
     assert "not configured" not in all_text
     assert not any(b.label in ("View translated filing excerpt", "Hide translated filing excerpt") for b in at.button)

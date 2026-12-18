@@ -35,6 +35,13 @@ SKIPPED, and printed with the reason: a story whose filing or candidate
 is not in the store, that no longer builds, or whose rebuilt headline
 still repeats the title. Its headline stays as it is.
 
+ALSO SELECTED (2026-12-18): a subsidiary's filing (report title ending
+"(종속회사의주요경영사항)") stored with the "[Company] — [document type]"
+fallback, which since 2026-12-18 says "(subsidiary)" so the parent is
+not read as the one acting: filing:OpenDART / DART:00126380:
+20261209800011, "Samsung Electronics — Capital Raise or Dividend
+Decision", becomes "... (subsidiary)".
+
 HISTORY IS NEVER EDITED. Each change writes an append-only
 editorial_story_revisions row (reason "repair_dart_headlines") with the
 old headline and reasons, in the same transaction as the update. The
@@ -64,6 +71,7 @@ from psycopg.rows import dict_row
 
 from src.config.settings import get_settings
 from src.data_access.daily_news import dart_structured_fields, filing_event_headline, filing_signal_bridge
+from src.data_access.daily_news.filing_signal_tiers import is_dart_subsidiary_filing
 from src.data_access.postgres_state_db import candidate_repository as postgres_candidates
 from src.data_access.postgres_state_db import filing_event_repository as postgres_filing_events
 from src.data_access.postgres_state_db.connection import connect
@@ -120,13 +128,27 @@ def _reasons_with_provenance(reasons_json: str | None, provenance_reason: str | 
     return json.dumps(out)
 
 
+def _fallback_headline_without_subsidiary(row: dict, filing, candidate) -> bool:
+    """A subsidiary's filing ("(종속회사의주요경영사항)") stored with the
+    "[Company] — [document type]" fallback from before the fallback said
+    "(subsidiary)" (2026-12-18): it reads as the parent's own event."""
+    if filing is None or not is_dart_subsidiary_filing(_report_title(filing, candidate)):
+        return False
+    reasons = row.get("materiality_reasons") or ""
+    return "filing_headline:fallback" in reasons and "subsidiary" not in (row["headline"] or "")
+
+
 def selected(row: dict, filing, candidate) -> bool:
-    """True when the stored headline carries the filing's report title.
+    """True when the stored headline carries the filing's report title,
+    or is a subsidiary filing's fallback headline without "(subsidiary)".
     Without the filing, any Hangul outside an "(as filed)" name counts:
     the title cannot be compared, and Korean text is the symptom."""
     headline = row["headline"] or ""
     if filing is not None:
-        return filing_event_headline.headline_repeats_report_title(headline, _report_title(filing, candidate))
+        return (
+            filing_event_headline.headline_repeats_report_title(headline, _report_title(filing, candidate))
+            or _fallback_headline_without_subsidiary(row, filing, candidate)
+        )
     return filing_event_headline.contains_hangul(headline) and "(as filed)" not in headline
 
 
@@ -221,9 +243,14 @@ def main(argv: list[str] | None = None) -> int:
         changes = [p for p in planned if isinstance(p, HeadlineChange)]
         skips = [p for p in planned if isinstance(p, Skip)]
         hangul = sum(1 for r in rows if filing_event_headline.contains_hangul(r["headline"]))
+        subsidiary = sum(
+            1 for r in rows for key in [parse_story_id(r["id"])]
+            if key and _fallback_headline_without_subsidiary(r, filings.get(key), candidates.get(key))
+        )
 
         print(
             f"DART stories: {len(rows)}   with Hangul in the headline: {hangul}   "
+            f"subsidiary fallbacks without '(subsidiary)': {subsidiary}   "
             f"headlines to rebuild: {len(changes)}   skipped: {len(skips)}"
         )
         for item in changes:

@@ -254,7 +254,8 @@ def test_a_parents_copy_names_the_subsidiary_that_is_buying():
 def test_a_parents_copy_without_a_readable_subsidiary_has_no_structured_headline():
     text = X.SAMSUNG_MODEXUS_SUBSIDIARY_COPY.replace("종속회사인 Samsung Electronics America, Inc. 의 주요경영사항 신고 ", "")
     story = _story(SAMSUNG, "타법인주식및출자증권취득결정(종속회사의주요경영사항)", text)
-    assert story.headline == "Samsung Electronics — Equity Stake or Investment Decision"
+    # "(subsidiary)" since 2026-12-18: the parent relays a subsidiary's event.
+    assert story.headline == "Samsung Electronics — Equity Stake or Investment Decision (subsidiary)"
     assert story.materiality_tier is E
 
 

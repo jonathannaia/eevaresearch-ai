@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from src.config.tracked_companies import get_tracked_companies
 from src.data_access.edgar.edgar_rules import normalize_form_type
 from src.logic import dart_summary
+from src.logic.evidence_labels import TRANSLATION_UNAVAILABLE_TEXT
 from src.models.models import CandidateSignal, EvidenceLocation, FilingEvent, LocationKind
 
 EDGAR_SOURCE_NAME = "SEC EDGAR"
@@ -641,6 +642,66 @@ def extractive_summary(text: str) -> str:
     return ""
 
 
+#: Where clause_cut_summary may cut (2026-12-18): a Japanese or full-width
+#: comma, full stop or semicolon; an ASCII comma or semicolon followed by
+#: a space (so "19,019,882" is never cut); or a closing bracket followed
+#: by a space or the end.
+_CLAUSE_BOUNDARY_RE = re.compile(r"[、。，；]|[,;](?=\s)|[)\]）」】〕>](?=\s|$)")
+#: A closing bracket that only closes a list marker, "(1)", "(ii)", "(a)":
+#: a cut there would end the card on a dangling number.
+_LIST_MARKER_BRACKET_RE = re.compile(r"[(（][0-9０-９a-zA-Zⅰ-ⅻ]{1,4}[)）]$")
+#: Trailing punctuation dropped before the ellipsis: the cut text ends on
+#: the clause's last word, not on a comma.
+_CLAUSE_TRAILING_PUNCT = "、，；,; "
+CUT_MARK = "\u2026"
+
+
+def _last_clause_cut(text: str, limit: int) -> int | None:
+    cut = None
+    for match in _CLAUSE_BOUNDARY_RE.finditer(text):
+        if match.end() > limit:
+            break
+        if _LIST_MARKER_BRACKET_RE.search(text[: match.end()]):
+            continue
+        cut = match.end()
+    return cut
+
+
+def clause_cut_summary(text: str) -> str:
+    """extractive_summary, and when that finds no sentence end, the text
+    cut at its last clause boundary, marked with "…" (2026-12-18; EDINET
+    card text only: the caller decides).
+
+    A machine translation of a Japanese filing often runs past 640
+    characters before its first full stop, because the 提出理由 is one
+    sentence. extractive_summary then returns "" and the card has no
+    text at all (Nidec S100ZOE2, Renesas S100ZO38). Here the cut is:
+    the last clause boundary (、。,; or a closing bracket, never one that
+    only closes a "(1)" list marker) within _SUMMARY_MAX_CHARS, else
+    within _SUMMARY_MAX_SEARCH_CHARS, else the last word boundary within
+    _SUMMARY_MAX_CHARS. A cut is not a sentence, so it does not run to
+    the longer window first.
+
+    The result, without its trailing "…", is a contiguous leading span
+    of the whitespace-normalised text: nothing is reworded, reordered or
+    added except the mark that says it was cut. "" for empty text."""
+    summary = extractive_summary(text)
+    if summary:
+        return summary
+    normalized = " ".join((text or "").split())
+    if not normalized:
+        return ""
+    cut = _last_clause_cut(normalized, _SUMMARY_MAX_CHARS) or _last_clause_cut(
+        normalized, _SUMMARY_MAX_SEARCH_CHARS)
+    if cut is None:
+        space = normalized.rfind(" ", 0, _SUMMARY_MAX_CHARS + 1)
+        if space <= 0:
+            return ""
+        cut = space
+    head = normalized[:cut].rstrip(_CLAUSE_TRAILING_PUNCT)
+    return f"{head}{CUT_MARK}" if head else ""
+
+
 def prefer_metadata_only_summary(evidence_location: EvidenceLocation | None) -> bool:
     """Filing-card summary/boilerplate fix (design/DECISIONS.md): True
     only when a pipeline has already, reliably, recorded that a
@@ -1101,7 +1162,9 @@ SUMMARY_UNAVAILABLE_ACTION = "Open the original filing for details."
 # notice states only what the stored artifacts show.
 
 ORIGINAL_LANGUAGE_LABEL_PREFIX = "Original language"
-ENGLISH_TRANSLATION_UNAVAILABLE_TEXT = "English translation not available on this card."
+# The card's English section states this under its "English" heading
+# (2026-12-18); the wording lives in evidence_labels.
+ENGLISH_TRANSLATION_UNAVAILABLE_TEXT = TRANSLATION_UNAVAILABLE_TEXT
 
 
 def original_language_label(original_language: str | None) -> str:

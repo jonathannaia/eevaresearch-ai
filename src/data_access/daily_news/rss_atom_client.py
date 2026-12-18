@@ -23,6 +23,7 @@ validate_image_url() for the separate, per-source exact-hostname gate
 applied downstream before any image URL is ever rendered."""
 from __future__ import annotations
 
+import html
 import re
 import time
 from dataclasses import dataclass
@@ -181,10 +182,28 @@ def _extract_image(entry: dict) -> tuple[str | None, str | None]:
     return None, None
 
 
+_TITLE_WHITESPACE_RE = re.compile(r"\s+")
+
+
+def decode_title_entities(title: str | None) -> str:
+    """A feed title with any HTML entity left in it decoded, once.
+
+    feedparser decodes the markup layer, but some publishers escape
+    twice: The Korea Herald's "Samsung&amp;apos;s Exynos 2700" reaches
+    us as "Samsung&apos;s Exynos 2700", and that text was stored and
+    shown as the headline (2026-12-18). One html.unescape() turns it
+    into the publisher's own words; it changes no character that is not
+    part of an entity, so the headline is still the source's own title.
+    Decoded once only, so a title that is genuinely about "&amp;" is not
+    decoded twice."""
+    decoded = html.unescape(title or "")
+    return _TITLE_WHITESPACE_RE.sub(" ", decoded).strip()
+
+
 def _to_raw_entry(entry: dict) -> RawFeedEntry:
     image_url, image_alt = _extract_image(entry)
     return RawFeedEntry(
-        title=(entry.get("title") or "").strip(),
+        title=decode_title_entities(entry.get("title")),
         link=(entry.get("link") or "").strip(),
         published_at=_parse_published_at(entry),
         summary=_best_source_text(entry),

@@ -78,6 +78,10 @@ _PROVENANCE_NATIVE = "native_title"
 #: Built from a Korean disclosure's own field table — see
 #: dart_structured_fields.py.
 PROVENANCE_STRUCTURED = "structured_fields"
+#: A Japanese extraordinary report's event, named by the reviewed label
+#: of the ordinance clause its 提出理由 cites (edinet_event_fields.py),
+#: with no figure or name from its fields.
+PROVENANCE_ORDINANCE_CLAUSE = "ordinance_clause"
 
 _MONTHS = (
     "January|February|March|April|May|June|July|August|September|October|November|December"
@@ -258,6 +262,24 @@ def _names_in_structured_headline(company: str, facts) -> list[str]:
     return [name for name in names if name]
 
 
+_EDINET_NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?(?:tn|bn|m|%)?")
+
+
+def _is_edinet_headline_filed(headline: str, company: str, facts) -> bool:
+    """is_structured_headline_filed for an EDINET filing: every number
+    left once the company, the filing's own Latin names and its dates
+    (the period from its title, the as-of date from its text) are set
+    aside must be a rendering of a figure parsed from THIS filing
+    (edinet_event_fields.EdinetFacts.figures)."""
+    remainder = headline
+    removable = [company, *facts.names, *(f for f in facts.figures if "-" in f)]
+    for text in sorted((t for t in removable if t), key=len, reverse=True):
+        remainder = remainder.replace(text, " ")
+    remainder = remainder.replace("¥", "")
+    allowed = {f.lstrip("¥") for f in facts.figures}
+    return all(match.group(0) in allowed for match in _EDINET_NUMBER_RE.finditer(remainder))
+
+
 def is_structured_headline_filed(headline: str, company: str, facts) -> bool:
     """Rule (b) of design/EVIDENCE_RULES.md R2, the twin of
     is_grounded_in() for rule (a): a structured-field headline is fixed,
@@ -272,6 +294,10 @@ def is_structured_headline_filed(headline: str, company: str, facts) -> bool:
     template cannot print a number the filing does not contain."""
     if facts is None or not headline:
         return False
+    from src.data_access.daily_news.edinet_event_fields import EdinetFacts
+
+    if isinstance(facts, EdinetFacts):
+        return _is_edinet_headline_filed(headline, company, facts)
     remainder = headline
     # Longest first, so a name containing another is removed whole.
     for name in sorted(_names_in_structured_headline(company, facts), key=len, reverse=True):
@@ -532,13 +558,14 @@ def contains_hangul(text: str | None) -> bool:
 def dart_fallback_headline(
     *, company: str, source_name: str, category: str, report_title: str | None,
 ) -> HeadlineResult | None:
-    """"[Company] — [document type] (correction)" for a Korean filing
+    """"[Company] — [document type] (correction, subsidiary)" for a Korean filing
     with no structured headline: the fail-closed fallback, like
     fallback_headline() for EDGAR.
 
     Every part is already established: the company by the tracked
     registry, the document type by filing_display.py's reviewed
-    English table, "(correction)" by DART's own [기재정정] marker and
+    English table, "(correction)" by DART's own [기재정정] marker,
+    "(subsidiary)" by its (자회사의/종속회사의 주요경영사항) marker and
     the period by the digits DART appends to a periodic report's title.
     The raw Korean report title is never part of it (design/
     EVIDENCE_RULES.md R2, 2026-12-18): it named no company, and a
@@ -549,10 +576,17 @@ def dart_fallback_headline(
     name = (company or "").strip()
     if not label or not name:
         return None
+    from src.data_access.daily_news.filing_signal_tiers import is_dart_subsidiary_filing
+
     title = (report_title or "").strip()
     qualifiers = []
     if _DART_CORRECTION_MARKER in title:
         qualifiers.append("correction")
+    if is_dart_subsidiary_filing(title):
+        # "(종속회사의주요경영사항)": the parent relaying a subsidiary's
+        # event. Without the qualifier the card reads as the parent's own
+        # decision (2026-12-18).
+        qualifiers.append("subsidiary")
     period = _DART_PERIOD_RE.search(title)
     if period:
         qualifiers.append(period.group(1))
@@ -596,3 +630,63 @@ def native_filing_headline(
     if label and native and label != native:
         return HeadlineResult(f"{label} — {native}", _PROVENANCE_NATIVE)
     return HeadlineResult(label or native, _PROVENANCE_NATIVE)
+
+
+def edinet_event_headline(
+    *, company: str, source_name: str, category: str, facts,
+) -> HeadlineResult | None:
+    """A Japanese filing's headline: "[Company] — [event]", built from
+    edinet_event_fields.EdinetFacts, else the fail-closed "[Company] —
+    [document type]" fallback; None when neither can be built, and the
+    story is then not published (2026-12-18).
+
+    The event is the reviewed English label of the ordinance clause the
+    filing cites, with a structured phrase only from its parsed fields;
+    a periodic report gets its period from EDINET's title, a buyback
+    status report its as-of date. Every number must pass
+    is_structured_headline_filed, and no Japanese text is ever part of
+    it: the old "Extraordinary Report — 臨時報告書" named no company and
+    no event."""
+    from src.data_access.daily_news.edinet_event_fields import contains_japanese
+
+    name = (company or "").strip()
+    label = native_category_title(source_name, category)
+    if not name:
+        return None
+
+    def build(body: str | None, qualifier: str | None) -> str | None:
+        if not body:
+            return None
+        suffix = f" ({qualifier})" if qualifier else ""
+        return f"{name} — {body}{suffix}"
+
+    def acceptable(headline: str | None) -> bool:
+        return bool(headline) and len(headline) <= EVENT_HEADLINE_MAX_CHARS and not contains_japanese(headline) and (
+            is_structured_headline_filed(headline, name, facts)
+        )
+
+    if facts is not None:
+        if facts.body:
+            body = facts.body
+            provenance = PROVENANCE_STRUCTURED if (facts.figures or facts.names) else PROVENANCE_ORDINANCE_CLAUSE
+        elif facts.detail and label:
+            body = f"{label}: {facts.detail}"
+            provenance = PROVENANCE_STRUCTURED if facts.figures else _PROVENANCE_FALLBACK
+        else:
+            body, provenance = label, _PROVENANCE_FALLBACK
+        headline = build(body, facts.qualifier)
+        if acceptable(headline):
+            return HeadlineResult(headline, provenance)
+        if facts.event_label:
+            # The detail failed (a figure not filed, a name too long):
+            # the clause's label alone still names the event.
+            headline = build(facts.event_label, facts.qualifier)
+            if acceptable(headline):
+                return HeadlineResult(headline, PROVENANCE_ORDINANCE_CLAUSE)
+        headline = build(label, facts.qualifier)
+        if acceptable(headline):
+            return HeadlineResult(headline, _PROVENANCE_FALLBACK)
+    headline = build(label, None)
+    if headline and not contains_japanese(headline):
+        return HeadlineResult(headline, _PROVENANCE_FALLBACK)
+    return None

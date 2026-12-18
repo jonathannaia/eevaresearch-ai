@@ -130,7 +130,7 @@ import streamlit as st
 
 from src.logic import dart_summary
 from src.logic import filing_display
-from src.logic.evidence_labels import FILING_MACHINE_TRANSLATION_LABEL
+from src.logic.evidence_labels import ENGLISH_SECTION_HEADING, FILING_MACHINE_TRANSLATION_LABEL
 from src.logic.source_link import public_source_url
 from src.models.models import CandidateSignal, FilingEvent
 from src.ui.components import radar_status
@@ -150,6 +150,11 @@ MACHINE_TRANSLATION_NOTE = (
 # generated" there reads as describing the summary below it. Naming the
 # title removes the ambiguity and is never less accurate: at that
 # position the translated thing is always the title.
+#: The card's language toggle. Was "English"/"Original", which sat
+#: under the summary and read as an empty "English" heading (2026-12-18).
+SHOW_ENGLISH_LABEL = "Show English"
+SHOW_ORIGINAL_LABEL = "Show original"
+
 TRANSLATED_TITLE_NOTE = (
     f"Title: {FILING_MACHINE_TRANSLATION_LABEL}. Verify figures against the original filing before citing."
 )
@@ -446,16 +451,15 @@ def candidate_row(item: RadarItem, comparison_record=None) -> None:
         # Original-language availability: set only on the non-English
         # path below. `summary_in_original_language` means the Filing
         # summary that follows is the filing's OWN language and must be
-        # labelled as such; `original_language_only` means this card has
-        # readable original text and no usable English translation of it,
-        # which is what the availability notice states.
+        # labelled as such. What the card says about English is the
+        # English section below the summary.
         summary_in_original_language = False
         # True when the Filing summary shown is the DeepL translation. It
         # then carries the machine-translation label directly beneath it
         # (design/EVIDENCE_RULES.md, G-H10): before, only the TITLE was
         # labelled and the full note sat inside the closed expander.
         summary_from_translation = False
-        original_language_only = False
+        native_is_readable = False
         if is_english:
             readable_text = excerpt_original
             passes_gate = bool(readable_text) and filing_display.is_readable_extracted_text(readable_text)
@@ -561,8 +565,6 @@ def candidate_row(item: RadarItem, comparison_record=None) -> None:
             #     card, never an English one.
             english_summary_source = summary_translation_text if summary_translation_readable else None
             native_summary_source = summary_native_text if summary_native_readable else None
-            english_excerpt_available = bool(translation_text) and translation_is_readable
-            original_language_only = native_is_readable and not english_excerpt_available
             if show_translated and english_summary_source is not None:
                 summary_source = english_summary_source
                 summary_from_translation = True
@@ -646,25 +648,62 @@ def candidate_row(item: RadarItem, comparison_record=None) -> None:
                     unsafe_allow_html=True,
                 )
 
-        # Availability, stated once, whether or not a summary was
-        # selected: this card holds original-language text and no usable
-        # English translation of it. Deliberately NOT the machine-
-        # translation caveat — nothing shown here was translated — and
-        # deliberately no retry, ETA or failure wording. The original
-        # excerpt's own toggle below is unchanged and stays the way to
-        # read the stored text in full.
-        if original_language_only:
-            notice, notice_details = filing_display.original_language_notice(
-                has_title_translation=has_title_translation,
-                has_excerpt_translation=has_excerpt_translation,
+        # The English section (2026-12-18). Whenever the summary above is
+        # not itself the English translation, an "English" heading
+        # follows it, and under it either the stored machine translation,
+        # labelled as one, or "Translation unavailable" — never an empty
+        # heading. Before, an EDINET card showed the Japanese summary and
+        # then only a bare "English" toggle, which read as a heading with
+        # nothing under it although the translation was stored.
+        if not is_english and not summary_from_translation:
+            english_summary = (
+                filing_display.extractive_summary(summary_translation_text)
+                if summary_translation_readable else ""
             )
-            notice_html = f'<div class="er-muted">{html.escape(notice)}</div>'
-            for detail in notice_details:
-                notice_html += f'<div class="er-muted">{html.escape(detail)}</div>'
-            st.markdown(notice_html, unsafe_allow_html=True)
+            if english_summary and not filing_display.summary_is_substantive(
+                english_summary, title, filing_display.issuer_display_names(filing),
+                dart_header_rules=filing.source_name == _DART_SOURCE_NAME,
+            ):
+                english_summary = ""
+            if not english_summary and summary_translation_readable:
+                # A stored translation with no complete sentence inside
+                # the summary window (an EDINET 提出理由 is often one
+                # 600-character sentence) is still the stored translation:
+                # it is shown whole, under the same label, rather than
+                # called unavailable.
+                english_summary = " ".join(summary_translation_text.split())
+        else:
+            english_summary = ""
+        # With no summary above, no readable original and no English
+        # either, there is nothing to put under a heading: "Summary
+        # unavailable" already says so.
+        if not is_english and not summary_from_translation and (
+            english_summary or not summary_unavailable or native_is_readable
+        ):
+            english_html = (
+                '<div class="er-muted" style="margin-top:0.5rem;">'
+                f'<strong>{html.escape(ENGLISH_SECTION_HEADING)}</strong></div>'
+            )
+            if english_summary:
+                english_html += (
+                    f'<div class="er-filing-summary">{cjk_html(english_summary, filing.original_language)}</div>'
+                    f'<div class="er-mt-note">This summary: {html.escape(MACHINE_TRANSLATION_NOTE, quote=False)}</div>'
+                )
+            else:
+                # No retry, ETA or failure wording: what is stored is
+                # stated, nothing more. The title-only detail stays,
+                # because it is visible in the stored artifacts.
+                notice, notice_details = filing_display.original_language_notice(
+                    has_title_translation=has_title_translation,
+                    has_excerpt_translation=has_excerpt_translation,
+                )
+                english_html += f'<div class="er-muted">{html.escape(notice)}</div>'
+                for detail in notice_details:
+                    english_html += f'<div class="er-muted">{html.escape(detail)}</div>'
+            st.markdown(english_html, unsafe_allow_html=True)
 
         if not is_english and has_any_translation:
-            toggle_label = "Original" if show_translated else "English"
+            toggle_label = SHOW_ORIGINAL_LABEL if show_translated else SHOW_ENGLISH_LABEL
             with st.container(key=f"cta-tertiary-titlelang-{filing.rcept_no}"):
                 st.button(
                     toggle_label, key=f"radar-titlelang-{filing.rcept_no}-btn",
