@@ -11,8 +11,8 @@ from scripts import repair_title_entities as repair
 from src.data_access.daily_news import rss_atom_client
 
 
-def _row(story_id: str, headline: str) -> dict:
-    return {"id": story_id, "headline": headline}
+def _row(story_id: str, headline: str, tier: str | None = "Background") -> dict:
+    return {"id": story_id, "headline": headline, "materiality_tier": tier}
 
 
 def test_editorial_headlines_decode_once():
@@ -96,3 +96,102 @@ def test_the_python_pattern_is_a_valid_postgres_regex_shape():
     # The same string is sent to Postgres "~": no Python-only syntax.
     assert "(?" not in repair.ENTITY_PATTERN and "\\d" not in repair.ENTITY_PATTERN
     assert re.search(repair.ENTITY_PATTERN, "x &#x27; y")
+
+
+def test_an_untiered_editorial_story_is_planned_but_never_written():
+    # editorial-08164e1942cb2cae has no stored tier in production; the
+    # first --apply failed on it (new_tier is NOT NULL) and rolled back.
+    rows = [
+        _row("editorial-08164e1942cb2cae",
+             "S. Korea&apos;s 2 major chipmakers reject KEPCO&apos;s proposal to prepay 5 yrs of electricity bills",
+             tier=None),
+        _row("editorial-e585a85a1f9f1b6b", "Samsung&apos;s 2027 memory output already 80% booked: KB Securities"),
+    ]
+    planned = repair.plan(rows, table=repair.EDITORIAL)
+    assert [c.story_id for c in planned] == ["editorial-08164e1942cb2cae", "editorial-e585a85a1f9f1b6b"]
+    untiered, tiered = planned
+    assert untiered.new_headline.startswith("S. Korea's 2 major chipmakers reject KEPCO's")
+    assert not untiered.writable
+    assert tiered.writable and tiered.tier == "Background"
+
+
+def test_an_empty_tier_is_untiered_too():
+    (change,) = repair.plan([_row("editorial-x", "A&apos;s", tier="")], table=repair.EDITORIAL)
+    assert not change.writable
+
+
+def test_daily_news_rows_are_never_skipped_for_a_tier():
+    # Their audit row (daily_news_state_transitions) has no tier column.
+    (change,) = repair.plan([{"id": "newsitem-x", "headline": "A&#039;s"}], table=repair.DAILY_NEWS)
+    assert change.writable and change.tier is None
+
+
+class _Result:
+    def __init__(self, rows=None, rowcount=1):
+        self._rows, self.rowcount = rows or [], rowcount
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return self._rows
+
+
+class _FakeConnection:
+    """Answers the script's SELECTs from fixed rows and records every
+    write, so --apply can be checked without a database."""
+
+    def __init__(self, editorial, daily):
+        self.editorial, self.daily, self.writes, self.committed = editorial, daily, [], False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, sql, params=None):
+        text = " ".join(sql.split())
+        if text.startswith(("INSERT", "UPDATE")):
+            self.writes.append((text, params))
+            return _Result()
+        if "information_schema.columns" in text:
+            return _Result([{"n": 1}])
+        if "FROM editorial_stories WHERE id NOT LIKE" in text and "count(*)" not in text:
+            return _Result(self.editorial)
+        if "FROM daily_news_stories WHERE headline" in text and "count(*)" not in text:
+            return _Result(self.daily)
+        if "count(*)" in text:
+            return _Result([{"n": 0}])
+        return _Result([])
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        raise AssertionError("rolled back")
+
+
+def test_apply_writes_no_revision_row_for_an_untiered_story(monkeypatch, capsys):
+    editorial = [
+        {"id": "editorial-08164e1942cb2cae", "headline": "Korea&apos;s chipmakers", "materiality_tier": None,
+         "materiality_reasons": "[]", "matched_companies_json": "[]"},
+        {"id": "editorial-e585a85a1f9f1b6b", "headline": "Samsung&apos;s output", "materiality_tier": "Watchlist",
+         "materiality_reasons": "[]", "matched_companies_json": "[]"},
+    ]
+    daily = [{"id": "newsitem-l3", "headline": "America&#039;s Submarines", "status": "Published", "version": 1}]
+    conn = _FakeConnection(editorial, daily)
+    monkeypatch.setattr(repair, "get_settings", lambda: type("S", (), {"state_db_url": "postgresql://test"})())
+    monkeypatch.setattr(repair, "connect", lambda dsn: conn)
+    monkeypatch.setattr(repair.psycopg, "connect", lambda dsn, row_factory=None: conn)
+
+    assert repair.main(["--apply"]) == 0
+    assert conn.committed
+    revisions = [p for sql, p in conn.writes if sql.startswith("INSERT INTO editorial_story_revisions")]
+    assert [p[0] for p in revisions] == ["editorial-e585a85a1f9f1b6b"]
+    assert all(p[3] for p in revisions)  # new_tier is never NULL
+    updated = [p for sql, p in conn.writes if sql.startswith("UPDATE")]
+    assert {p[0] for p in updated} == {"Samsung's output", "America's Submarines"}
+    out = capsys.readouterr().out
+    assert "editorial-08164e1942cb2cae   [SKIPPED: no stored tier]" in out
+    assert "skipped: 1" in out

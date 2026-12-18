@@ -23,6 +23,14 @@ The text is the publisher's own; only its escaping changes. Tier,
 reasons, summary, companies, status and dates are not touched. A
 headline that decodes to itself is not changed.
 
+SKIPPED and listed "[SKIPPED: no stored tier]", never written: an
+editorial story with no stored tier. Its revision row needs one
+(editorial_story_revisions.new_tier is NOT NULL), exactly as in
+repair_editorial_headline_actor and repair_editorial_bare_name_tags.
+Production had 1 such row (editorial-08164e1942cb2cae, 2026-12-18), on
+which the first --apply failed and rolled back. daily_news_stories has
+no tier in its audit row and is never skipped for this.
+
 HISTORY IS NEVER EDITED. Each change writes an append-only audit row in
 the same transaction as the update:
   * editorial_stories: an editorial_story_revisions row (reason
@@ -77,6 +85,14 @@ class HeadlineChange:
     story_id: str
     old_headline: str
     new_headline: str
+    #: The stored tier of an editorial story; None for daily news.
+    tier: str | None = None
+
+    @property
+    def writable(self) -> bool:
+        """False for an editorial story with no stored tier: its
+        revision row needs one (new_tier is NOT NULL)."""
+        return self.table != EDITORIAL or bool(self.tier)
 
 
 def plan(rows: list[dict], *, table: str) -> list[HeadlineChange]:
@@ -92,7 +108,8 @@ def plan(rows: list[dict], *, table: str) -> list[HeadlineChange]:
             continue
         decoded = decode_title_entities(headline)
         if decoded and decoded != headline:
-            changes.append(HeadlineChange(table, story_id, headline, decoded))
+            tier = row.get("materiality_tier") if table == EDITORIAL else None
+            changes.append(HeadlineChange(table, story_id, headline, decoded, tier))
     return changes
 
 
@@ -133,16 +150,19 @@ def main(argv: list[str] | None = None) -> int:
             "SELECT id, headline, status, version FROM daily_news_stories WHERE headline ~ %s ORDER BY created_at, id",
             [ENTITY_PATTERN],
         ).fetchall()
-        changes = plan(editorial_rows, table=EDITORIAL) + plan(daily_rows, table=DAILY_NEWS)
+        planned = plan(editorial_rows, table=EDITORIAL) + plan(daily_rows, table=DAILY_NEWS)
+        changes = [c for c in planned if c.writable]
+        skipped = [c for c in planned if not c.writable]
         n_editorial = sum(1 for c in changes if c.table == EDITORIAL)
         n_daily = sum(1 for c in changes if c.table == DAILY_NEWS)
         print(
             f"headlines with an HTML entity: editorial_stories {len(editorial_rows)}, "
             f"daily_news_stories {len(daily_rows)}   to decode: editorial_stories {n_editorial}, "
-            f"daily_news_stories {n_daily}"
+            f"daily_news_stories {n_daily}   skipped: {len(skipped)}"
         )
-        for item in changes:
-            print(f"FIX   {item.table}  {item.story_id}")
+        for item in planned:
+            note = "" if item.writable else "   [SKIPPED: no stored tier]"
+            print(f"FIX   {item.table}  {item.story_id}{note}")
             print(f"      {item.old_headline}")
             print(f"   -> {item.new_headline}")
         if not args.apply:
@@ -217,7 +237,8 @@ def main(argv: list[str] | None = None) -> int:
             "SELECT count(*) n FROM daily_news_state_transitions WHERE detail LIKE %s", (f"{REPAIR_REASON}:%",)
         ).fetchone()["n"]
         print(
-            f"\n  headlines still holding an entity: editorial_stories {left_editorial}, "
+            f"\n  headlines still holding an entity: editorial_stories {left_editorial} "
+            f"(of which {len(skipped)} skipped, no stored tier), "
             f"daily_news_stories {left_daily}\n  audit rows: editorial_story_revisions {revisions}, "
             f"daily_news_state_transitions {transitions}"
         )

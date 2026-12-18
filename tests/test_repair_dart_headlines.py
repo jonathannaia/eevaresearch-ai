@@ -150,3 +150,13 @@ def test_a_subsidiary_headline_that_already_says_so_is_not_selected():
     key = (filing.corp_code, filing.rcept_no)
     row = _row(filing, headline=_SUBSIDIARY_STORED + " (subsidiary)", reasons=_SUBSIDIARY_REASONS)
     assert repair.plan([row], {key: filing}, {key: candidate}, {}, now=_NOW) == []
+
+
+def test_a_story_with_no_stored_tier_is_skipped_and_listed():
+    # editorial_story_revisions.new_tier is NOT NULL; this repair writes
+    # the stored tier there unchanged (2026-12-18).
+    filing, candidate = _hanwha()
+    key = (filing.corp_code, filing.rcept_no)
+    (skip,) = repair.plan([_row(filing, tier=None)], {key: filing}, {key: candidate}, {}, now=_NOW)
+    assert isinstance(skip, repair.Skip)
+    assert skip.reason == "[SKIPPED: no stored tier]"

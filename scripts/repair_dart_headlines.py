@@ -33,7 +33,9 @@ review, and keeps its stored tier.
 
 SKIPPED, and printed with the reason: a story whose filing or candidate
 is not in the store, that no longer builds, or whose rebuilt headline
-still repeats the title. Its headline stays as it is.
+still repeats the title. Its headline stays as it is. Also a story with
+no stored tier ("[SKIPPED: no stored tier]"): its revision row needs
+one.
 
 ALSO SELECTED (2026-12-18): a subsidiary's filing (report title ending
 "(종속회사의주요경영사항)") stored with the "[Company] — [document type]"
@@ -101,6 +103,13 @@ class Skip:
     reason: str
 
 
+#: editorial_story_revisions.new_tier is NOT NULL and this repair writes
+#: the stored tier there unchanged, so a story with no stored tier is
+#: skipped and listed, never written (2026-12-18: repair_title_entities
+#: failed on such a row). No filing story in production has no tier.
+NO_STORED_TIER = "[SKIPPED: no stored tier]"
+
+
 def _report_title(filing, candidate) -> str:
     return (getattr(candidate, "title_native", None) or filing.report_nm or "").strip()
 
@@ -163,6 +172,9 @@ def plan(rows: list[dict], filings: dict, candidates: dict, dividend_history: di
             continue
         filing, candidate = filings.get(key), candidates.get(key)
         if not selected(row, filing, candidate):
+            continue
+        if not row.get("materiality_tier"):
+            planned.append(Skip(story_id, row["headline"], NO_STORED_TIER))
             continue
         if filing is None or candidate is None:
             planned.append(Skip(story_id, row["headline"], "filing or candidate not in the store"))
