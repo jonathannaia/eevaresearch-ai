@@ -6651,3 +6651,69 @@ production rows):
   - Yaskawa "Consolidated Results for the First Half …", Background →
     High (`timely_disclosure:results`).
 - The other 10 Yaskawa stories are no longer skipped and stay Background.
+
+## Remaining EVIDENCE_RULES High gaps: G-H1, G-H2, G-H6, and a headline-actor rule (2026-12-18)
+
+**G-H2: the field note shows each figure as filed.** Samsung filed revenue as
+"1,952,532" in 억원, and the note said "Revenue as filed:
+₩195,253,200,000,000.": a number we converted, under "as filed". Each parser
+now keeps the filing's own digits, unit and 약 (`FiledFigure`), and the note
+prints exactly that: "Revenue as filed: 1,952,532 (₩100 million units).
+Eeva's calculation: ₩195,253,200,000,000."
+- The converted value stays, because the headline's rounded "₩195.3tn" is
+  derived from it. It is labelled "Eeva's calculation", the words the
+  published thesis already uses for our arithmetic.
+- 약 is "about" on both the filed figure and the calculation.
+- Operating profit, the forecast's operating profit, plan segments and an
+  amendment's earlier figure join the note. Segments get no calculation:
+  the unit beside each one is enough, and the note stays short.
+- A figure no parser recorded as filed is left out, never rebuilt from the
+  won value.
+- Rejected: dropping the converted value altogether. A reader then could
+  not see how the headline's figure was reached.
+
+**G-H1: no fallback summary.** The issuer lane stored "The company
+published this update through its official Investor Relations channel." when
+a release had no description. It was shown as "Summary · {publisher}" on 279
+stories, and it is false for newsroom feeds.
+- Now there is no summary: `eeva_summary` is None and `is_fallback_summary`
+  says why.
+- Rejected: a neutral label of our own over the same sentence. The sentence
+  says nothing the source column does not already say.
+- The UI drops the legacy sentence even where the flag is unset, so the
+  display is right before the repair runs.
+
+**G-H6: a failed read says "unavailable".** Company "Recent filings", the
+Theme subtitle, the Today Themes and thesis cards and the Theses index cards
+showed 0 or "none" on a failed read. They now say "temporarily unavailable"
+and keep "no …" for a read that succeeded and found nothing. The dashboard
+test that passed while the card said "No published research thesis yet." on
+a failure now asserts the unavailable wording.
+
+**Headline-actor rule for editorial company tags.** "Micron announces $25
+billion HBM packaging facility in New York state" (Tom's Hardware) was
+tagged SK Hynix.
+- Micron is not tracked. SK Hynix appears only in the excerpt ("… after SK
+  hynix's $4-billion project"), but within 50 characters of the excerpt's
+  own "announced", which is all the action-language route checks.
+- Rule: when the headline opens with a named actor and an action verb
+  ("Micron announces", "Marvell to buy", "Global X debuts"), a company the
+  headline does not name is never attributed through the action-language
+  route. The in-title route is unchanged.
+- One exception: the excerpt introduces the actor as the company's short
+  name, as in "Texas Instruments Incorporated (TI)" for "TI reports …".
+  Without it TI's own results story lost its tag.
+- Deliberately narrow: only the headline's first one to four capitalised
+  words before a listed verb. "Report: …", "How …" and "Intel and Micron
+  announce …" keep the old behaviour.
+- Production: 17 stored stories lose a tag (Micron → SK Hynix twice, plus
+  Intel; Marvell → NVIDIA; Global X → Murata and TDK; and others).
+  `scripts/repair_editorial_headline_actor.py` removes them, dry run first,
+  with a revision row each.
+- Judgement calls in that list, left to the rule:
+  - "Solidigm confirms plans to build a fab in the US" loses SK Hynix,
+    although Solidigm is SK hynix's subsidiary and the excerpt's actor is SK
+    hynix. The registry has no subsidiary mapping, and the headline's
+    subject is Solidigm.
+  - "Samsung Group to invest $1 bil. …" loses Samsung Electronics: the
+    group is not the listed company.

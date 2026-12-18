@@ -38,6 +38,38 @@ SOURCE_MACHINE_TRANSLATION_LABEL = (
 #: exact filed figure behind a rounded DART headline). Never inside a quote.
 FIELD_TABLE_LABEL = "From the filing's field table"
 
+#: Inside a field note, before a won figure Eeva computed from a figure
+#: filed in a larger unit (억원, 조원, …): the filed number is shown as
+#: filed, and the conversion is ours (R3, G-H2). The same words the
+#: published thesis uses for its own arithmetic.
+COMPUTED_FIGURE_LABEL = "Eeva's calculation"
+
+#: The sentence the issuer lane stored as a "summary" when a release had
+#: no description, until 2026-12-18 (G-H1). It is ours, not the
+#: publisher's, and it is untrue for newsroom feeds, so it is never
+#: shown; kept only to recognise rows stored before the fix.
+LEGACY_FALLBACK_SUMMARY = (
+    "The company published this update through its official Investor Relations channel."
+)
+
+
+def publisher_summary_label(publisher: str) -> str:
+    """Above an extractive excerpt of a release's own description."""
+    return f"Summary · {publisher}"
+
+
+def publisher_summary_text(summary: str | None, is_fallback: bool) -> str | None:
+    """The stored summary when it really is an excerpt of the
+    publisher's text, else None: a fallback row, the legacy fallback
+    sentence, or nothing stored. The UI shows no summary for None and
+    never puts the publisher's name over text that is ours (R5)."""
+    if is_fallback or not summary or not summary.strip():
+        return None
+    if summary.strip() == LEGACY_FALLBACK_SUMMARY:
+        return None
+    return summary
+
+
 #: The analyst-written evidence on a research thesis (R7).
 ANALYST_NOTE_LABEL = "Analyst note · Eeva's reading of the filing, not a quotation"
 

@@ -1,13 +1,12 @@
 """summary_grounding.generate_summary — pure function, no I/O, no
 network, no LLM call. Covers the extractive-excerpt path, the fallback
-sentence, the original-language-preserved path, and the structural
+no-summary path (no fallback sentence, G-H1), the original-language-preserved path, and the structural
 UngroundedSummaryError guard."""
 from __future__ import annotations
 
 import pytest
 
 from src.data_access.daily_news.summary_grounding import (
-    FALLBACK_SENTENCE,
     MAX_SUMMARY_CHARS,
     UngroundedSummaryError,
     generate_summary,
@@ -39,16 +38,18 @@ def test_long_description_is_trimmed_to_a_sentence_boundary_within_bound():
     assert result.eeva_summary.endswith(".")  # cut at a sentence boundary, not mid-word
 
 
-def test_missing_description_uses_the_fixed_fallback_sentence():
+def test_missing_description_gives_no_summary_not_a_sentence_of_ours():
+    """G-H1: the old fallback sentence was ours, shown under the
+    publisher's name. With nothing to excerpt there is no summary."""
     result = generate_summary("Title only, no description", None, has_valid_source_url=True)
     assert result.is_fallback
-    assert result.eeva_summary == FALLBACK_SENTENCE
+    assert result.eeva_summary is None
 
 
-def test_empty_string_description_uses_the_fallback_sentence():
+def test_empty_string_description_gives_no_summary():
     result = generate_summary("Title only", "   ", has_valid_source_url=True)
     assert result.is_fallback
-    assert result.eeva_summary == FALLBACK_SENTENCE
+    assert result.eeva_summary is None
 
 
 def test_korean_title_preserves_original_and_marks_translation_unavailable():
@@ -76,10 +77,10 @@ def test_cisco_more_rss_feeds_boilerplate_footer_is_stripped():
     assert result.eeva_summary == "Cisco today announced a new AI networking product."
 
 
-def test_boilerplate_stripped_description_that_becomes_empty_uses_the_fallback_sentence():
+def test_boilerplate_stripped_description_that_becomes_empty_gives_no_summary():
     result = generate_summary("Title", "More RSS Feeds: https://newsroom.cisco.com/rss-feeds", has_valid_source_url=True)
     assert result.is_fallback
-    assert result.eeva_summary == FALLBACK_SENTENCE
+    assert result.eeva_summary is None
 
 
 def test_no_investment_language_is_ever_added_only_source_text_is_used():

@@ -240,6 +240,9 @@ def build_entry(
         headline = item.original_title if item.translation_unavailable and item.original_title else item.headline
         issuer = issuer_for_name(item.company_name)
         themes = issuer.themes if issuer is not None else ((item.theme_slug,) if item.theme_slug else ())
+        # Only a real excerpt of the publisher's own text goes under the
+        # publisher's name; a fallback row shows no summary (G-H1).
+        summary = evidence_labels.publisher_summary_text(item.eeva_summary, item.is_fallback_summary)
         return FeedEntry(
             key=item.id, kind=row_kind, tier=tier,
             published_at=(source.published_at if source else "") or "",
@@ -248,8 +251,8 @@ def build_entry(
             publisher=source.publisher if source else "",
             source_label=KIND_LABELS[KIND_RELEASE],
             themes=tuple(themes),
-            quote_label=f"Summary · {source.publisher}" if (source and item.eeva_summary) else None,
-            quote_text=item.eeva_summary or None, quote_language=None,
+            quote_label=evidence_labels.publisher_summary_label(source.publisher) if (source and summary) else None,
+            quote_text=summary if source else None, quote_language=None,
             url=source.url if source else "",
             related=related,
         )

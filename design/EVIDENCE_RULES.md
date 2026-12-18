@@ -178,7 +178,7 @@ and rendered by `ui/components/feed_rows.py` and
 | `original_title` (shown when `translation_unavailable`) | V | R4 | `summary_grounding.py:generate_summary:117`; `feed_rows.py:build_entry:215` | `tests/test_daily_news_pipeline.py::test_korean_entry_is_preserved_not_translated`; `tests/test_daily_news_page.py::test_translation_unavailable_story_shows_original_title_and_label` | OK; G-M8 (fires on one CJK character in the description) |
 | "Translation unavailable — original text shown above." | C | R4 | `ui/pages/daily_news.py:_render_card:583` | as above | G-L (Cards view only) |
 | `eeva_summary` "Summary · {publisher}" | V (cleaned span of the feed description, ≤400 characters) | R1, R5 | `summary_grounding.py:_strip_html:72`, `_extractive_excerpt:89`; labels `feed_rows.py:226`, `daily_news.py:587` | `tests/test_daily_news_summary_grounding.py::test_html_is_stripped_from_the_excerpt`, `::test_long_description_is_trimmed_to_a_sentence_boundary_within_bound`; `tests/test_feed_compact_view.py::test_an_issuer_summary_is_labelled_a_summary_never_a_quotation` | **G-H3** (entity bug), G-M5 (label, unmarked cut) |
-| Fallback `eeva_summary` | **Ours**: fixed sentence (`summary_grounding.py:25`) | R5 | Suppressed for headline-only sources (`daily_news_pipeline.py:788`); `is_fallback_summary` never read by `src/ui` | `tests/test_daily_news_summary_grounding.py::test_missing_description_uses_the_fixed_fallback_sentence`; `tests/test_daily_news_page.py::test_fallback_summary_story_renders_the_exact_fallback_sentence` | **G-H1** |
+| Fallback `eeva_summary` | **Ours**: fixed sentence (`summary_grounding.py:25`) | R5 | Suppressed for headline-only sources (`daily_news_pipeline.py:788`); `is_fallback_summary` never read by `src/ui` | `tests/test_daily_news_summary_grounding.py::test_missing_description_gives_no_summary_not_a_sentence_of_ours`; `tests/test_no_fallback_summary.py` | Fixed 2026-12-18 (G-H1): no summary, never shown |
 | Issuer tier | Rules over headline + **full** description (`daily_news_pipeline.py:_classification_text:217`, call `:836`) | R8 | `headline_must_justify` cap, headline-only sources and ispace only; `materiality_classification.py:classify_issuer_story` | `tests/test_japan_news_pages_followup.py::test_excerpt_only_high_is_capped_at_early`; `tests/test_daily_news_pipeline.py::test_related_content_boilerplate_never_inflates_materiality_tier` | **G-H4** |
 | Legacy tier computed at read time | Rules, current version | R8 | `daily_news_pipeline.py:effective_issuer_tier:234`; `daily_news.py:_effective_tier:401` | none | G-L |
 | Tier label | C ("High Signal / Early / Background") | — | `ui/components/tier_labels.py:TIER_DISPLAY_LABELS`; `feed_rows.py:78-82` | `tests/test_tier_display_label.py::test_the_watchlist_tier_reads_as_early`, `::test_no_tier_badge_renders_the_stored_value_directly` | OK |
@@ -200,7 +200,7 @@ and rendered by `ui/components/feed_rows.py` and
 | Thesis title, working thesis, key question, "Why it may matter", "What to watch next" | **A** (`scripts/create_theme.py:111-154`, workspace form) or template for worker-created themes (`logic/theme_candidate_detection.py:297-315`) | R7 | Published-only reads; non-blank check `create_theme.validate_theme_content:502` | `tests/test_themes_research_page.py::test_non_published_themes_never_render_in_index`, `::test_what_eeva_tested_renders_when_present` | **G-C2** (unlabelled; derived figures) |
 | Evidence ledger "Observed: {fact}" / "Relevance:" | **A**: hand-written paraphrase or translation, quoted passages, computed ratios (`scripts/create_theme.py:177,208,220,282,304,338`); workspace free text (`ui/pages/theme_workspace.py:641`) | R1, R4, R7 | Non-blank only (`logic/theme_evidence_promotion.py:74`) | `tests/test_themes_research_page.py::test_evidence_ledger_shows_all_required_fields` (render only) | **G-C2** |
 | Evidence source link | Portal root + fragment | R11 | `source_link.public_source_url:46` | `tests/test_themes_research_page.py::test_edinet_api_source_url_renders_the_public_portal_root_not_the_raw_api` | G-M15 (link never reaches the page cited) |
-| Thesis card counts, direction bar | K | R9 | `themes_research.py:236-242` | `tests/test_redesign_v2_pages.py::test_theses_card_renders_all_four_directions_from_real_counts_including_contradicts` | **G-H6** (read failure shows 0) |
+| Thesis card counts, direction bar | K | R9 | `themes_research.py:236-242` | `tests/test_redesign_v2_pages.py::test_theses_card_renders_all_four_directions_from_real_counts_including_contradicts` | Fixed 2026-12-18 (G-H6): read failure says unavailable |
 | Live evidence links | V (`report_nm`, publisher headlines) | R1 | `logic/theme_evidence.py:recent_filing_evidence:74`, `recent_daily_news_evidence:99` | `tests/test_theme_evidence.py::test_recent_daily_news_evidence_excludes_a_non_published_news_story` | G-M6 (read failure looks empty) |
 | Research Cases title / "Summary" (radar leads) | S (`"{corp_name} — {report_nm}"`) | — | `logic/research_lead_factory.py:160-165` | `tests/test_research_lead_factory.py::test_proof3_case_fields_match_exact_specified_mapping` | OK (G-L: "Summary" is a form title) |
 | Research Cases title / "Summary" (agent cases) | **M** (`claim.headline`) | R6 | `mcp_agent/tools/save_private_research_packet.py:57`, written at `:76` | none | **G-H11** |
@@ -219,15 +219,15 @@ and rendered by `ui/components/feed_rows.py` and
 | Nav count badges | K | R9 | `ui/ui.py:_nav_badge_counts:285`; failure returns 0 (`daily_news.py:397`, `ui.py:280`) | `tests/test_shell_v2.py::test_count_badges_render_only_when_backed_by_a_real_positive_count` | G-M6 |
 | Sidebar "Live data · Filings refreshed HH:MM", Today "Updated HH:MM" | K (newest provider's last success) | R10 | `ui/ui.py:_latest_filings_refresh_label:307`; `dashboard.py:_eyebrow_text:88` | `tests/test_shell_v2.py::test_refresh_block_is_omitted_without_durable_scan_data_and_shown_with_it` | **G-H8** |
 | Today subtitle "N high-signal events … in the last 7 days" | K | R9, R10 | `dashboard.py:_render_header:97` (`None` → unavailable) | none for the unavailable branch | **G-H7** (window and cap) |
-| Today Themes card counts | K | R9 | `dashboard.py:_theme_counts:129` | `tests/test_company_theme_today_pages.py::test_today_counts_high_and_early_items_per_theme` | **G-H6** |
-| Today Active thesis card | K + A | R9 | `dashboard.py:_published_theme_stats:155` | `tests/test_dashboard_data_integrity.py::test_theme_health_shows_real_published_theme_with_evidence_and_company_counts` | **G-H6** |
+| Today Themes card counts | K | R9 | `dashboard.py:_theme_counts:129` | `tests/test_company_theme_today_pages.py::test_today_counts_high_and_early_items_per_theme`; `tests/test_fail_closed_pages.py` | Fixed 2026-12-18 (G-H6) |
+| Today Active thesis card | K + A | R9 | `dashboard.py:_published_theme_stats:155` | `tests/test_dashboard_data_integrity.py::test_theme_health_shows_real_published_theme_with_evidence_and_company_counts`, `::test_thesis_card_says_unavailable_when_theme_repository_construction_fails` | Fixed 2026-12-18 (G-H6) |
 | Today Coverage health | K | R9 | `ui/components/coverage_health.py:lane_health:61` | `tests/test_company_theme_today_pages.py::test_today_coverage_health_says_unavailable_on_json_rather_than_guessing` | G-M7 |
 | Feed count line, tier pills "High · N" | K | R10 | `daily_news.py:render:814,860` | `tests/test_redesign_v2_pages.py::test_signals_count_line_reflects_the_real_high_signal_count` | **G-H7** |
 | Feed ingestion status | K, fails closed | R9 | `logic/daily_news_freshness.py:classify_ingestion:240`; `ui/components/daily_news_status.py:current_ingestion_status:158` | `tests/test_daily_news_ingestion_status.py::test_a_read_that_could_not_be_performed_never_asserts_that_no_run_exists`, `::test_the_two_not_knowing_states_are_distinct` | OK |
 | Radar freshness line | K, fails closed | R9 | `logic/radar_freshness.py:compute_radar_freshness:177` | `tests/test_radar_freshness.py::test_state_e_durable_backend_configured_but_unreachable`, `::test_state_c_all_enabled_sources_stale` | OK |
-| Company page Recent filings | K | R9 | `ui/pages/company.py:_recent_filings_html:151` | none | **G-H6** |
+| Company page Recent filings | K | R9 | `ui/pages/company.py:_recent_filings_html` | `tests/test_fail_closed_pages.py` | Fixed 2026-12-18 (G-H6) |
 | Company page Source status | K | R9 | `company.py:_source_status_html:211` | `tests/test_company_theme_today_pages.py::test_company_page_states_unavailable_scan_status_rather_than_guessing` | OK; G-L (future timestamp reads "just now") |
-| Theme page subtitle "N High and Early items in the last 7 days" | K | R9, R10 | `ui/pages/theme.py:150-157` | `tests/test_company_theme_today_pages.py::test_theme_page_lists_its_tracked_companies_with_links` | **G-H6**, G-H7 |
+| Theme page subtitle "N High and Early items in the last 7 days" | K | R9, R10 | `ui/pages/theme.py:150-157` | `tests/test_company_theme_today_pages.py::test_theme_page_lists_its_tracked_companies_with_links` | G-H6 fixed 2026-12-18; G-H7 open |
 | Recent theme activity "14d · N items" | K | R9, R10 | `ui/components/recent_theme_activity.py:render:311`; `logic/recent_theme_activity.py:121` | `tests/test_recent_theme_activity.py::test_only_items_within_the_window_qualify` | G-M6 |
 | Regional Brief, Recently Updated, thesis Live evidence | K + V | R9 | `dashboard.py:316-330,419-430` | `tests/test_dashboard_source_reads.py::test_a_failing_source_degrades_to_an_empty_pair_without_affecting_others` (codifies the gap) | G-M6 |
 | Recently Updated row title | V, or **T** after a click | R4 | `ui/components/recently_updated.py:689` | `tests/test_recently_updated_translation.py::test_no_translation_call_on_initial_page_load` | **G-H10** |
@@ -339,6 +339,16 @@ Severity:
   publishers are MaxLinear 24, Marvell 23, AMD 20, Intel 18, Oracle 15,
   Synopsys 15, Bloom 15; Samsung 8, Meta 8 and SK Hynix 5 are newsrooms.
 - Breaks R5.
+- **Status (2026-12-18, fixed):** `generate_summary` returns no summary when
+  a release has no description (`eeva_summary` None, `is_fallback` True); the
+  sentence is gone from the code except as
+  `evidence_labels.LEGACY_FALLBACK_SUMMARY`, used only to recognise old rows.
+  The Feed, the Signals page and the cross-lane grouping read the summary
+  through `evidence_labels.publisher_summary_text`, which drops fallback rows
+  and the legacy sentence, so no "Summary · {publisher}" label stands over our
+  text. Stored rows are cleared by `scripts/repair_fallback_summaries.py`.
+  Tests: `tests/test_no_fallback_summary.py`,
+  `tests/test_daily_news_page.py::test_a_stored_legacy_fallback_sentence_is_never_shown_as_the_publishers_summary`.
 
 **G-H2. "As filed" figures that were converted, or lost their qualifier.**
 - `exact_figure_note` (`dart_structured_fields.py:843`) prints
@@ -353,6 +363,16 @@ Severity:
   rounded, with no exact figure on the card (`dart_structured_fields.py:808-816`;
   `dart_event_fields.py:275,510-514`).
 - Breaks R3.
+- **Status (2026-12-18, fixed):** every parser records each figure as filed
+  (`FiledFigure`: the filing's own digits, its unit, its 약). The note prints
+  that: "Revenue as filed: 1,952,532 (₩100 million units). Eeva's
+  calculation: ₩195,253,200,000,000." A won-unit figure needs no
+  calculation. 약 is "about" on both. Operating profit, forecast operating
+  profit, plan segments and the amendment's earlier figure are in the note
+  too. A figure no parser recorded as filed is left out. The label wording
+  is `evidence_labels.COMPUTED_FIGURE_LABEL`. Stored notes are rewritten by
+  `scripts/repair_filing_field_notes.py`. Tests:
+  `tests/test_field_note_as_filed.py`.
 
 **G-H3. HTML cleanup can delete real text and produce a false sentence.**
 - `summary_grounding.py:72-74` and `editorial_pipeline.py:210-212` decode
@@ -436,6 +456,13 @@ Severity:
 - `tests/test_dashboard_data_integrity.py::test_theme_health_absent_when_theme_repository_construction_fails`
   passes while the card makes the "no thesis yet" claim.
 - Breaks R9.
+- **Status (2026-12-18, fixed for the five places above):** Company "Recent
+  filings", the Theme subtitle, the Today Themes card, the Today thesis card
+  (list and per-thesis reads) and the Theses index cards say "unavailable"
+  on a failed read; an empty read keeps its own "no …" wording. The
+  dashboard test now asserts "Theses are temporarily unavailable." Tests:
+  `tests/test_fail_closed_pages.py`. The nav badges, Regional Brief and
+  Recently Updated (G-M6) are not part of this fix.
 
 **G-H7. "Last 7 days" counts are really 72 hours and capped, and filings fall under the cap.**
 - Filing rows are `EditorialStory` records, so they go through the editorial

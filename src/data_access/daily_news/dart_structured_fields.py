@@ -43,6 +43,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 from src.config.tracked_companies import get_tracked_companies
+from src.logic.evidence_labels import COMPUTED_FIGURE_LABEL
 
 #: A field filed as withheld. DART prints a bare hyphen (ASCII or the
 #: full-width form) where a value is not disclosed.
@@ -283,6 +284,33 @@ _HANGUL_RE = re.compile(r"[\uac00-\ud7a3]")
 _ENGLISH_PARENTHETICAL_RE = re.compile(r"\(([^()\uac00-\ud7a3]{3,120})\)")
 
 
+#: How a field note names the unit a figure was filed in
+#: (design/EVIDENCE_RULES.md, R3 and G-H2). The number stays exactly as
+#: printed; this only says what one unit of it is. 원 needs no label:
+#: the figure is already in won and is shown with ₩ in front of it.
+FILED_UNIT_LABELS: dict[str, str] = {
+    "\ucc9c\uc6d0": "\u20a9 thousand units",        # 천원
+    "\ubc31\ub9cc\uc6d0": "\u20a9 million units",   # 백만원
+    "\uc5b5\uc6d0": "\u20a9100 million units",       # 억원
+    "\uc870\uc6d0": "\u20a9 trillion units",         # 조원
+}
+WON_UNIT = "\uc6d0"   # 원
+
+
+@dataclass(frozen=True)
+class FiledFigure:
+    """A figure exactly as the filing prints it: the number's own
+    characters (grouping, decimals and sign included) and the unit
+    DART declared for it. `approximate` is the filing's own 약 (about).
+    Nothing here is scaled or rounded; the won value a parser computes
+    from it is a separate field and is our calculation, not the
+    filing's."""
+
+    number: str
+    unit: str
+    approximate: bool = False
+
+
 @dataclass(frozen=True)
 class StructuredFilingFacts:
     """What the field table said. Every string is copied from the
@@ -316,6 +344,12 @@ class StructuredFilingFacts:
     period: str | None = None                # "2026": forecast year, plan year
     segments: tuple[tuple[str, int], ...] = ()   # business plan: (Latin segment code, won)
     previous_amount_won: int | None = None   # contract amendment: the figure before
+    # The same figures exactly as filed, for the field note (G-H2). Set
+    # by every parser that sets the won value beside it.
+    amount_filed: FiledFigure | None = None
+    operating_profit_filed: FiledFigure | None = None
+    previous_amount_filed: FiledFigure | None = None
+    segments_filed: tuple[tuple[str, FiledFigure], ...] = ()
 
     @property
     def amount_label(self) -> str:
@@ -519,6 +553,9 @@ def parse_structured_fields(excerpt: str | None) -> StructuredFilingFacts | None
         template=template,
         kind=present("kind"),
         amount_won=_as_int(amount_text) if amount_text else None,
+        amount_filed=(
+            FiledFigure(amount_text, WON_UNIT) if amount_text and _as_int(amount_text) is not None else None
+        ),
         ratio_percent=_as_decimal(ratio_text) if ratio_text else None,
         per_share_won=_as_int(per_share_text) if per_share_text else None,
         shares=_as_int(shares_text) if shares_text else None,
@@ -826,21 +863,70 @@ EXACT_NOTE_LABELS: dict[str, str] = {
     TREASURY_DISPOSAL: "Disposal value",
     PROVISIONAL_RESULTS: "Revenue",
     DERIVATIVES_LOSS: "Loss",
+    EQUITY_ACQUISITION: "Acquisition value",
+    BUSINESS_PLAN: "Planned investment",
+    RESULTS_FORECAST: "Revenue forecast",
+    CONTRACT_AMENDMENT: "Contract value",
+}
+#: The second figure some templates put in the headline.
+OPERATING_PROFIT_NOTE_LABELS: dict[str, str] = {
+    PROVISIONAL_RESULTS: "Operating profit",
+    RESULTS_FORECAST: "Operating profit forecast",
 }
 
 
-def exact_figure_note(facts: StructuredFilingFacts) -> str | None:
-    """The filed figure in full, for the card body.
+def filed_figure_text(figure: FiledFigure) -> str:
+    """A figure as the filing states it: its own digits, its 약 as
+    "about", and the unit it was filed in. Never scaled."""
+    about = "about " if figure.approximate else ""
+    if figure.unit == WON_UNIT:
+        return f"{about}{_WON}{figure.number}"
+    return f"{about}{figure.number} ({FILED_UNIT_LABELS[figure.unit]})"
 
-    The headline carries a rounded figure because twelve digits of won
-    cannot sit in one — this is the other half of that bargain, so the
-    exact number the issuer filed is always on the card and never only
-    recoverable by rounding backwards. None when there was no figure
-    to begin with."""
-    if facts.amount_won is None:
+
+def _figure_sentence(label: str, figure: FiledFigure, won: int | None, *, with_calculation: bool = True) -> str:
+    sentence = f"{label} as filed: {filed_figure_text(figure)}."
+    if with_calculation and figure.unit != WON_UNIT and won is not None:
+        # Ours, not the filing's: the conversion behind the headline's
+        # rounded figure, labelled as such (R3, G-H2).
+        about = "about " if figure.approximate else ""
+        sentence = f"{sentence} {COMPUTED_FIGURE_LABEL}: {about}{exact_won(won)}."
+    return sentence
+
+
+def exact_figure_note(facts: StructuredFilingFacts) -> str | None:
+    """The filed figures in full, for the card body
+    (design/EVIDENCE_RULES.md, R3 and G-H2).
+
+    The headline carries rounded figures because twelve digits of won
+    cannot sit in one; this is the other half of that bargain. Each
+    figure the headline rounds is shown here EXACTLY AS FILED: the
+    filing's own digits, its 약 as "about", and the unit it was filed in
+    ("1,952,532 (₩100 million units)", never a converted
+    ₩195,253,200,000,000 under "as filed"). Where the unit is not won,
+    the converted value follows as "Eeva's calculation". A figure no
+    parser recorded as filed is left out, never reconstructed. None
+    when there is nothing to show."""
+    sentences: list[str] = []
+    if facts.amount_won is not None and facts.amount_filed is not None:
+        label = EXACT_NOTE_LABELS.get(facts.template, "Value")
+        sentence = _figure_sentence(label, facts.amount_filed, facts.amount_won)
+        if facts.previous_amount_filed is not None:
+            sentence = (
+                f"{sentence} Before the correction, as filed: "
+                f"{filed_figure_text(facts.previous_amount_filed)}."
+            )
+        sentences.append(sentence)
+    if facts.operating_profit_won is not None and facts.operating_profit_filed is not None:
+        label = OPERATING_PROFIT_NOTE_LABELS.get(facts.template, "Operating profit")
+        sentences.append(_figure_sentence(label, facts.operating_profit_filed, facts.operating_profit_won))
+    for code, figure in facts.segments_filed:
+        # The segment code is the filing's own Latin; the unit is the
+        # one printed beside it.
+        sentences.append(_figure_sentence(code, figure, None, with_calculation=False))
+    if not sentences:
         return None
-    label = EXACT_NOTE_LABELS.get(facts.template, "Value")
-    note = f"{label} as filed: {exact_won(facts.amount_won)}."
+    note = " ".join(sentences)
     if facts.start_date and facts.end_date:
         note = f"{note} Term: {facts.start_date} to {facts.end_date}."
     if facts.record_date:
@@ -964,17 +1050,22 @@ def parse_provisional_results(excerpt: str | None) -> StructuredFilingFacts | No
     if revenue is None:
         return None
 
-    operating, operating_yoy = _operating_profit(text, multiplier, start=row)
+    operating, operating_yoy, operating_token = _operating_profit(text, multiplier, start=row)
+    filed_unit = unit.group(1)
     return StructuredFilingFacts(
         template=PROVISIONAL_RESULTS,
         amount_won=revenue,
+        amount_filed=FiledFigure(token, filed_unit),
         ratio_percent=_year_on_year_percent(text[marker + len(_RESULTS_THIS_PERIOD):]),
         operating_profit_won=operating,
+        operating_profit_filed=FiledFigure(operating_token, filed_unit) if operating_token else None,
         operating_profit_yoy=operating_yoy,
     )
 
 
-def _operating_profit(text: str, multiplier: int, start: int = 0) -> tuple[int | None, Decimal | None]:
+def _operating_profit(
+    text: str, multiplier: int, start: int = 0,
+) -> tuple[int | None, Decimal | None, str | None]:
     """The 영업이익 row, read with the same contract as the revenue
     row. (None, None) when the row is absent or truncated — the
     excerpt is capped and this row sits below the revenue one, so it
@@ -983,21 +1074,21 @@ def _operating_profit(text: str, multiplier: int, start: int = 0) -> tuple[int |
 
     The figure is signed: 두산로보틱스 filed -13,404 for the quarter,
     which is an operating LOSS, and dropping the sign would turn it
-    into a profit."""
+    into a profit. The third value is the cell exactly as filed."""
     row = text.find(_RESULTS_OPERATING_ROW, start)
     if row < 0:
-        return None, None
+        return None, None, None
     marker = text.find(_RESULTS_THIS_PERIOD, row)
     if marker < 0:
-        return None, None
+        return None, None, None
     rest = text[marker + len(_RESULTS_THIS_PERIOD):]
     token = _first_numeric_token(rest)
     if token is None or token in _WITHHELD_VALUES:
-        return None, None
+        return None, None, None
     won = _scaled_won(token, multiplier)
     if won is None:
-        return None, None
-    return won, _year_on_year_percent(rest)
+        return None, None, None
+    return won, _year_on_year_percent(rest), token
 
 
 #: this | prior quarter | QoQ% | swing flag | year-ago | YoY% | swing flag

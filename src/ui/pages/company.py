@@ -149,12 +149,17 @@ def _render_timeline(entries, issuer: Issuer) -> None:
 
 
 def _recent_filings_html(entries, issuer: Issuer) -> str:
-    filings = [entry for entry in (entries or []) if entry.kind == KIND_FILING][:_RECENT_FILINGS_LIMIT]
-    rows = "".join(
-        f'<div class="er-panel-row"><a href="{esc(entry.url)}" target="_blank" rel="noopener noreferrer">'
-        f"{esc(entry.source_label)}</a><span class=\"er-panel-value\">{esc(short_date(entry.day))}</span></div>"
-        for entry in filings
-    ) or '<div class="er-panel-note">No filings in the last 7 days.</div>'
+    """entries is None when the timeline read failed: that is
+    "unavailable", never "no filings" (R9, G-H6)."""
+    if entries is None:
+        rows = '<div class="er-panel-note">Recent filings are temporarily unavailable.</div>'
+    else:
+        filings = [entry for entry in entries if entry.kind == KIND_FILING][:_RECENT_FILINGS_LIMIT]
+        rows = "".join(
+            f'<div class="er-panel-row"><a href="{esc(entry.url)}" target="_blank" rel="noopener noreferrer">'
+            f"{esc(entry.source_label)}</a><span class=\"er-panel-value\">{esc(short_date(entry.day))}</span></div>"
+            for entry in filings
+        ) or '<div class="er-panel-note">No filings in the last 7 days.</div>'
     venue = source_name_for_seed_issuer(issuer)
     link = ""
     if venue == "SEC EDGAR" and issuer.primary_ticker:

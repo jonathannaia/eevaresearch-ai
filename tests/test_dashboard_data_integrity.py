@@ -106,7 +106,9 @@ def test_theme_health_absent_with_zero_published_themes(tmp_path, monkeypatch):
     assert "Research theses" not in all_text
 
 
-def test_theme_health_absent_when_theme_repository_construction_fails(tmp_path, monkeypatch):
+def test_thesis_card_says_unavailable_when_theme_repository_construction_fails(tmp_path, monkeypatch):
+    """G-H6: a failed read is "unavailable", never "no thesis yet". This
+    test used to pass while the card claimed there was no thesis."""
     settings = _settings(tmp_path)
     _patch_dashboard_settings(monkeypatch, settings)
 
@@ -117,8 +119,11 @@ def test_theme_health_absent_when_theme_repository_construction_fails(tmp_path, 
     at = AppTest.from_file(str(DASHBOARD_HARNESS), default_timeout=15)
     at.run()
     assert not at.exception
-    assert "Research theses" not in _main_text(at)
-    assert "boom" not in _main_text(at)
+    text = _main_text(at)
+    assert "Research theses" not in text
+    assert "boom" not in text
+    assert "Theses are temporarily unavailable." in text
+    assert "No published research thesis yet." not in text
 
 
 def test_theme_health_shows_real_published_theme_with_evidence_and_company_counts(tmp_path, monkeypatch):

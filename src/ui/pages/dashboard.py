@@ -127,9 +127,9 @@ def _render_high_signals(feed) -> None:
 
 
 def _theme_counts(feed) -> Counter:
+    """Per-theme High + Early counts. Callers handle a failed feed read
+    (feed is None) themselves: it is never counted as zero."""
     counts: Counter = Counter()
-    if feed is None:
-        return counts
     for tier, items in ((NewsMaterialityTier.HIGH_SIGNAL, feed.high_signal), (NewsMaterialityTier.WATCHLIST, feed.watchlist)):
         for kind, item in items:
             for slug in set(build_entry(kind, item, tier).themes):
@@ -138,6 +138,13 @@ def _theme_counts(feed) -> Counter:
 
 
 def _themes_card_html(feed) -> str:
+    if feed is None:
+        # The feed read failed: say so, never a column of zeros (R9, G-H6).
+        return (
+            '<div class="er-panel"><div class="er-panel-head"><span class="er-panel-title">Themes</span>'
+            '<span class="er-panel-meta">High + Early · 7d</span></div>'
+            '<div class="er-panel-note">Theme counts are temporarily unavailable.</div></div>'
+        )
     counts = _theme_counts(feed)
     slugs = sorted(known_theme_slugs(), key=lambda slug: (-counts.get(slug, 0), theme_display_name(slug)))
     rows = "".join(
@@ -152,29 +159,49 @@ def _themes_card_html(feed) -> str:
     )
 
 
-def _published_theme_stats(settings) -> tuple[list, dict[str, tuple[tuple, tuple]]]:
+def _published_theme_stats(settings) -> tuple[list | None, dict[str, tuple[tuple, tuple] | None]]:
     """Published themes plus each one's real evidence/company-map, read
-    through the published-only protocol; ([], {}) on any failure."""
+    through the published-only protocol.
+
+    Fails closed (R9, G-H6): (None, {}) when the theme list cannot be
+    read, which the card shows as "unavailable", never as "no thesis
+    yet"; a theme whose evidence read fails maps to None, shown as
+    "counts unavailable", never as zeros."""
     try:
         repository = backend_factory.get_theme_repository(settings)
         themes = repository.list_published_themes()
     except Exception:  # noqa: BLE001 — best-effort supplementary module; never show a raw error on the dashboard
-        return [], {}
-    details: dict[str, tuple[tuple, tuple]] = {}
+        return None, {}
+    details: dict[str, tuple[tuple, tuple] | None] = {}
     for theme in themes:
         try:
             details[theme.id] = (tuple(repository.evidence_for_theme(theme.id)), tuple(repository.company_map_for_theme(theme.id)))
         except Exception:  # noqa: BLE001 — one theme's count lookup failing must not take down the row
-            details[theme.id] = ((), ())
+            details[theme.id] = None
     return list(themes), details
 
 
 def _thesis_card_html(themes, theme_details) -> str:
     head = '<div class="er-panel"><div class="er-panel-head"><span class="er-panel-title">Active thesis</span>'
+    if themes is None:
+        # The read failed: that is not "no thesis yet" (G-H6).
+        return head + '</div><div class="er-panel-note">Theses are temporarily unavailable.</div></div>'
     if not themes:
         return head + '</div><div class="er-panel-note">No published research thesis yet.</div></div>'
     theme = max(themes, key=lambda t: t.updated_at or "")
-    evidence, _ = theme_details.get(theme.id, ((), ()))
+    category = _esc(getattr(theme.category, "value", theme.category) or "")
+    title = (
+        f'<div class="er-thesis-title"><a href="theses?theme_id={_esc(quote(theme.id, safe=""))}" target="_self">'
+        f"{_esc(theme.title)}</a></div>"
+    )
+    more = f'<div class="er-panel-note">{len(themes) - 1} more on the Theses page.</div>' if len(themes) > 1 else ""
+    details = theme_details.get(theme.id)
+    if details is None:
+        return (
+            head + f'<span class="er-panel-meta">{category}</span></div>' + title
+            + '<div class="er-panel-note">Evidence counts are temporarily unavailable.</div>' + more + "</div>"
+        )
+    evidence, _ = details
     counts = Counter(getattr(item.direction, "value", item.direction) for item in evidence)
     total = sum(counts.get(label, 0) for label in _EVIDENCE_ORDER)
     bar = "".join(
@@ -182,14 +209,11 @@ def _thesis_card_html(themes, theme_details) -> str:
         for label in _EVIDENCE_ORDER
     )
     count_line = " · ".join(f"{counts.get(label, 0)} {label.lower()}" for label in _EVIDENCE_ORDER)
-    category = _esc(getattr(theme.category, "value", theme.category) or "")
     return (
-        head + f'<span class="er-panel-meta">{category}</span></div>'
-        f'<div class="er-thesis-title"><a href="theses?theme_id={_esc(quote(theme.id, safe=""))}" target="_self">{_esc(theme.title)}</a></div>'
-        f'<div class="er-thesis-bar">{bar}</div>'
+        head + f'<span class="er-panel-meta">{category}</span></div>' + title
+        + f'<div class="er-thesis-bar">{bar}</div>'
         f'<div class="er-thesis-counts">{_esc(count_line)}</div>'
-        + (f'<div class="er-panel-note">{len(themes) - 1} more on the Theses page.</div>' if len(themes) > 1 else "")
-        + "</div>"
+        + more + "</div>"
     )
 
 

@@ -158,6 +158,7 @@ from datetime import datetime, timedelta
 from src.data_access.daily_news.dedup import normalize_title_unicode
 from src.models.daily_news_models import EditorialStory, NewsStory
 from src.models.published_date import published_instant
+from src.logic import evidence_labels
 
 ISSUER_KIND = "issuer"
 EDITORIAL_KIND = "editorial"
@@ -388,7 +389,11 @@ def describes_same_announcement(issuer: NewsStory, editorial: EditorialStory) ->
     # The issuer story's own display text is `eeva_summary` (an
     # extractive excerpt of the release); the editorial story's is
     # `excerpt`. Both are already held — no article body is fetched.
-    issuer_texts = (issuer.headline, issuer.eeva_summary)
+    # A fallback row has no text of the release's own (G-H1).
+    issuer_texts = (
+        issuer.headline,
+        evidence_labels.publisher_summary_text(issuer.eeva_summary, issuer.is_fallback_summary),
+    )
     editorial_texts = (editorial.headline, editorial.excerpt)
 
     # 3a. a status/correction marker on one side only.

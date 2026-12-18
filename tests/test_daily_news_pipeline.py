@@ -175,7 +175,7 @@ def test_off_domain_url_entry_is_suppressed(tmp_path, monkeypatch):
     assert daily_news_store.load_stories(tmp_path) == {}
 
 
-def test_missing_excerpt_entry_publishes_with_the_fallback_sentence(tmp_path, monkeypatch):
+def test_missing_excerpt_entry_publishes_with_no_summary(tmp_path, monkeypatch):
     _mock_fetch({
         _NVDA_SOURCE.feed_url: FeedFetchResult(
             entries=(_entry("No Description", "https://nvidianews.nvidia.com/news/no-description", summary=None),),
@@ -187,7 +187,8 @@ def test_missing_excerpt_entry_publishes_with_the_fallback_sentence(tmp_path, mo
 
     story = next(iter(daily_news_store.load_stories(tmp_path).values()))
     assert story.is_fallback_summary
-    assert story.eeva_summary == "The company published this update through its official Investor Relations channel."
+    # G-H1: no sentence of ours stands in for the publisher's text.
+    assert story.eeva_summary is None
 
 
 def test_one_source_failure_does_not_block_another_source(tmp_path, monkeypatch):
