@@ -1,0 +1,40 @@
+/* Streamlit's own chrome, hidden for users (brief §17; dashboard speed
+   pass, design/DECISIONS.md 2026-12-18).
+
+   Injected by src/ui/chrome.py as the FIRST element app.py draws — right
+   after st.set_page_config(), before the sign-in gate, the sidebar or
+   any store read — so it applies within milliseconds of a page load. It
+   used to live in assets/styles.css, which only arrives once a page's
+   chrome wrapper runs: on a cold render that was 3-7 s in, and the
+   running indicator, menu and deploy button showed until then.
+
+   .streamlit/config.toml does the part a setting can do:
+   client.toolbarMode = "minimal" removes the main menu (and with it the
+   Deploy button) in the frontend itself, before any CSS. There is no
+   setting for the running indicator, the footer or the header
+   decoration, so those are hidden here.
+
+   No colour values: only display/visibility, plus `transparent`. */
+
+/* Running indicator ("Running…", Stop, the running-man icon), the
+   legacy main menu id, the footer and the coloured header decoration. */
+#MainMenu, footer,
+[data-testid="stDecoration"], [data-testid="stStatusWidget"] {
+    display: none !important; visibility: hidden !important;
+}
+/* stHeader and stToolbar themselves stay in the tree (not display:none)
+   because the sidebar's expand button lives inside stToolbar in this
+   Streamlit version — display:none on an ancestor can't be overridden
+   per-descendant, which is what made that button permanently unreachable
+   once the sidebar was collapsed. Hide their unwanted native children
+   individually instead (deploy button, hamburger menu, toolbar actions);
+   the shells themselves get a transparent background so they don't paint
+   a visible bar (see assets/styles.css for the expand/collapse buttons
+   themselves). */
+[data-testid="stHeader"], [data-testid="stToolbar"] {
+    background: transparent !important; box-shadow: none !important;
+}
+[data-testid="stToolbarActions"], [data-testid="stAppDeployButton"],
+[data-testid="stMainMenu"], [data-testid="stMainMenuButton"] {
+    display: none !important; visibility: hidden !important;
+}

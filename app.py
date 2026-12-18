@@ -64,6 +64,7 @@ from src.ui.pages import (
     themes_research,
     verified_updates,
 )
+from src.ui.chrome import hide_streamlit_chrome
 from src.ui.ui import HIDDEN_FROM_NAV, LAST_SEEN_KEY, PRIMARY_NAV, READ_IDS_KEY, SYSTEM_NAV, with_chrome
 
 # Streamlit favicon fix: a dedicated, square (128x128, transparent-
@@ -75,16 +76,22 @@ from src.ui.ui import HIDDEN_FROM_NAV, LAST_SEEN_KEY, PRIMARY_NAV, READ_IDS_KEY,
 # hard crash over a cosmetic asset.
 _FAVICON_PATH = Path(__file__).resolve().parent / "assets" / "favicon.png"
 
-# "EevaResearch | Global Filing Intelligence" matches the title/og:title
-# already live on the public landing page (landing/index.html) — this app
-# page_title previously read "EevaResearch AI", a real, verified
-# inconsistency between the two public-facing surfaces.
+# One browser-tab title and one favicon on every page (dashboard speed
+# pass, design/DECISIONS.md 2026-12-18): "EevaResearch". Set here, in the
+# entrypoint, it holds for every routed page: checked in a browser on
+# Streamlit 1.68, the tab keeps this title after a full load of any
+# url_path and after an in-app st.page_link navigation, so the st.Page
+# titles below (used for breadcrumbs, not for the tab) stay as they are.
 st.set_page_config(
-    page_title="EevaResearch | Global Filing Intelligence",
+    page_title="EevaResearch",
     page_icon=str(_FAVICON_PATH) if _FAVICON_PATH.exists() else None,
     layout="wide",
     initial_sidebar_state="expanded",
 )
+# The first element of every run, before the sign-in gate and any read:
+# hides Streamlit's running indicator, menu, deploy button, footer and
+# header decoration from the first paint (src/ui/chrome.py).
+hide_streamlit_chrome()
 
 _RENDER_FNS = {
     "dashboard": dashboard.render,

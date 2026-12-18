@@ -31,6 +31,7 @@ import streamlit as st
 
 from src.config.settings import Settings
 from src.data_access.daily_news import daily_news_backend
+from src.ui import story_reads
 from src.data_access.daily_news.editorial_pipeline import (
     select_visible_editorial_stories,
     select_visible_editorial_stories_for_company,
@@ -173,8 +174,10 @@ def get_visible_editorial_stories(settings: Settings) -> tuple[EditorialStory, .
     Returns the already-decided display list for the caller (daily_news.
     render()) to merge with the issuer list; applies no additional
     filtering of its own."""
-    repository = daily_news_backend.get_editorial_story_repository(settings)
-    stories = repository.load_stories()
+    # Dashboard speed pass: a 7-day windowed, shared, cached read — a
+    # superset of the 72 hours the display rules below can show
+    # (src/ui/story_reads.py). The rules themselves are unchanged.
+    stories = story_reads.recent_editorial_stories(settings)
     return select_visible_editorial_stories(stories)
 
 
@@ -187,8 +190,7 @@ def get_editorial_stories_for_company(settings: Settings, company_name: str) -> 
     function's own docstring for why the total-20 cap is never applied
     here. Generic: works for any company in the Daily News company
     universe, no company-specific branch."""
-    repository = daily_news_backend.get_editorial_story_repository(settings)
-    stories = repository.load_stories()
+    stories = story_reads.recent_editorial_stories(settings)  # same shared window as above
     return select_visible_editorial_stories_for_company(stories, company_name)
 
 

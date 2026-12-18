@@ -142,7 +142,7 @@ from src.logic.formatting import fmt_datetime_local, fmt_day_label, fmt_time_loc
 from src.ui.components.tier_labels import tier_display_label
 from src.models.daily_news_models import EditorialStory, NewsMaterialityTier, NewsStory, NewsStoryStatus, SourceClass
 from src.models.published_date import published_instant
-from src.ui import render_timing
+from src.ui import render_timing, story_reads
 from src.ui.components.editorial_coverage import (
     get_editorial_stories_for_company,
     get_visible_editorial_stories,
@@ -153,6 +153,7 @@ from src.ui.components.empty_state import empty_state
 from src.ui.components.feed_rows import FeedEntry, build_entry, entries_for_buckets, feed_table_html
 from src.ui.components.primitives import chip_html, cjk_html, esc, page_header
 from src.ui.components.section import section_header
+from src.ui.components.skeletons import loading_slot
 
 _FRESHNESS_WINDOW_DAYS = 7
 _ALL_COMPANIES_OPTION = "All companies"
@@ -416,7 +417,9 @@ def _tier_badge_html(tier: NewsMaterialityTier) -> str:
 
 
 def _published_stories(settings: Settings) -> list[NewsStory]:
-    stories = daily_news_backend.get_daily_news_repository(settings).load_stories()
+    # Dashboard speed pass: one shared, cached read per rerun, reconciled
+    # once per rerun (src/ui/story_reads.py), instead of a full-table load
+    # each time this is called.
     # Dashboard/Signals quality fix (design/
     # DASHBOARD_SIGNAL_QUALITY_FIX_DESIGN.md): read-time reconciliation
     # — collapses a cross-language localized-duplicate pair (e.g. an
@@ -428,7 +431,7 @@ def _published_stories(settings: Settings) -> list[NewsStory]:
     # ever reads an already-cached translation (translation_service.
     # get_cached_translation), never triggers a live translation request
     # during render; see that function's own docstring.
-    canonical = daily_news_pipeline.select_canonical_stories(stories, settings.cache_dir)
+    canonical = story_reads.canonical_issuer_stories(settings)
     published = [s for s in canonical.values() if s.status == NewsStoryStatus.PUBLISHED]
     return sorted(published, key=lambda s: s.sources[0].published_at if s.sources else "", reverse=True)
 
@@ -823,8 +826,13 @@ def render() -> None:
     # for.
     ingestion_status = render_ingestion_status(settings)
 
+    # Paint first (dashboard speed pass): everything above — title, view
+    # switch, filters, the window note — is already on screen; a quiet
+    # placeholder holds the feed's place while the stores are read.
+    feed_slot = loading_slot(lines=6)
     with render_timing.data_load():
         feed = build_signals_feed(settings, selected_company)
+    feed_slot.empty()
     issuer_items_are_historical = feed.issuer_items_are_historical
 
     buckets_by_value = {

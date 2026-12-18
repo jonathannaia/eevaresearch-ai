@@ -91,7 +91,8 @@ def test_set_page_config_uses_the_intended_page_title():
     call = _first_top_level_streamlit_call(_parse_app_module())
     title_kwarg = next(kw for kw in call.keywords if kw.arg == "page_title")
     assert isinstance(title_kwarg.value, ast.Constant)
-    assert title_kwarg.value.value == "EevaResearch | Global Filing Intelligence"
+    # One short title on every page (dashboard speed pass, 2026-12-18).
+    assert title_kwarg.value.value == "EevaResearch"
 
 
 def test_set_page_config_page_icon_is_never_a_bare_none_or_omitted():

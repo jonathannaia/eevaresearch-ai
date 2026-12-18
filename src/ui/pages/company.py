@@ -49,6 +49,7 @@ from src.ui.components.feed_rows import (
     timeline_html,
 )
 from src.ui.components.primitives import cjk_html, esc, venue_badge_html
+from src.ui.components.skeletons import loading_slot
 from src.ui.ui import get_page
 
 ISSUER_QUERY_PARAM = "issuer"
@@ -243,7 +244,12 @@ def render() -> None:
     _back_link()
     st.markdown(_header_html(issuer), unsafe_allow_html=True)
 
+    # Paint first (dashboard speed pass): the company header draws from
+    # the static registry at once; a quiet placeholder holds the place
+    # of the timeline while the feed is read.
+    timeline_slot = loading_slot(lines=5)
     entries = _timeline_entries(settings, issuer)
+    timeline_slot.empty()
     main_col, side_col = st.columns([2.6, 1], gap="large")
     with main_col:
         _render_timeline(entries, issuer)

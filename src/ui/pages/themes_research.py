@@ -67,7 +67,7 @@ from src.logic.formatting import fmt_datetime_local
 from src.logic.market_map import jurisdiction_for_source
 from src.logic.source_link import public_source_url
 from src.models.theme_research import CompanyRole, EvidenceDirection, ResearchTheme, ThemeCategory, ThemeStatus
-from src.ui import render_timing
+from src.ui import render_timing, story_reads
 from src.ui.components.empty_state import empty_state
 from src.ui.components.primitives import EVIDENCE_DIRECTIONS, chip_html, evidence_bar_html, page_header
 from src.ui.components.section import section_header
@@ -553,11 +553,11 @@ def _load_recent_news_items() -> tuple:
     news_stories: tuple = ()
     editorial_stories: tuple = ()
     try:
-        news_stories = tuple(daily_news_backend.get_daily_news_repository(settings).load_stories().values())
+        news_stories = tuple(story_reads.issuer_stories(settings).values())
     except Exception:  # noqa: BLE001 — fail closed
         pass
     try:
-        editorial_stories = tuple(daily_news_backend.get_editorial_story_repository(settings).load_stories().values())
+        editorial_stories = tuple(story_reads.all_editorial_stories(settings).values())
     except Exception:  # noqa: BLE001 — fail closed
         pass
     return news_stories, editorial_stories

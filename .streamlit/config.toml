@@ -59,5 +59,14 @@ backgroundColor = "#EEF0F4"
 [server]
 headless = true
 
+# Dashboard speed pass (design/DECISIONS.md 2026-12-18): users never see
+# Streamlit's developer chrome. "minimal" shows only menu items set
+# through st.set_page_config (app.py sets none), so the main menu and the
+# Deploy button are not drawn at all. What no setting covers (the running
+# indicator, footer, header decoration) is hidden by assets/chrome.css,
+# injected first thing by app.py.
+[client]
+toolbarMode = "minimal"
+
 [browser]
 gatherUsageStats = false

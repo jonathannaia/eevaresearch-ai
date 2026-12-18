@@ -50,6 +50,7 @@ from src.ui.components.empty_state import empty_state
 from src.ui.components.primitives import page_header
 from src.ui.components.radar_card import candidate_row
 from src.ui.components.radar_status import RadarItem
+from src.ui.components.skeletons import loading_slot
 
 _DART_SCOPE_LINE = "OpenDART / DART · Samsung Electronics + SK Hynix · Memory + AI Buildout"
 _EDGAR_SCOPE_LINE = "SEC EDGAR · NVIDIA, Micron, Coherent, Rockwell Automation, Rocket Lab · AI Buildout, Memory, Photonics, Humanoids, Space"
@@ -568,8 +569,14 @@ def render() -> None:
     # snapshot call. A cache HIT never runs the cached body, so
     # cache_status stays "hit" unless that body sets it to "miss" —
     # known for free, with no probe or extra read.
+    # Paint first (dashboard speed pass, design/DECISIONS.md 2026-12-18):
+    # the title and subtitle need no data, so they draw before the
+    # snapshot is read; a quiet placeholder holds the list's place.
+    page_header("Filings", _PAGE_SUBTITLE)
+    list_slot = loading_slot(lines=6)
     with render_timing.data_load(cache_status="hit"):
         snapshot = _load_dashboard_snapshot(settings.cache_dir, config_fingerprint, settings)
+    list_slot.empty()
     dart_readiness = snapshot.dart_readiness
     edgar_readiness = snapshot.edgar_readiness
     edinet_readiness = snapshot.edinet_readiness
@@ -591,8 +598,6 @@ def render() -> None:
     # (below, after the readiness gate) is the only default-view
     # statement about source status, and it already derives strictly
     # from durable provider_scan_status — untouched by this phase.
-    page_header("Filings", _PAGE_SUBTITLE)
-
     if not dart_readiness.ready and not edgar_readiness.ready and not edinet_readiness.ready:
         _render_missing_configuration(dart_readiness, edgar_readiness, edinet_readiness)
         return
