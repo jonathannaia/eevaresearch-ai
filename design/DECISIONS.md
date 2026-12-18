@@ -7458,3 +7458,59 @@ connection must reopen), warm 900 → 150 ms (4 → 0 opens). A write to one
 group re-reads only that group (~160 ms). Production should be judged
 on the existing `page_render_timing` lines; `cache_status` is now
 `hit`/`miss` for Today.
+
+## 2026-12-18: Coverage page: customer view and admin view
+
+Funds start using Eeva next week. Until now the Coverage page showed
+every signed-in user the operator's diagnostics: registry counts,
+internal coverage and lifecycle states, blocking reasons ("Identity not
+resolved", "Source unavailable"), the unverified discovery queue,
+normalization notes and jurisdiction gaps.
+
+**The split.** `render()` asks `is_admin()` (EEVA_ADMIN_EMAILS, fail
+closed: signed out or unconfigured means not admin) before anything
+else is read.
+- **Admin:** the page exactly as before, then a "Customer view" section
+  showing what a customer sees.
+- **Everyone else:** the customer view only. The admin read, with its
+  blocking reasons, never runs.
+
+**Customer view** (`src/logic/customer_coverage.py`):
+- Every company in the active tracked universe, grouped by market: US
+  (SEC EDGAR), Korea (OpenDART), Japan (EDINET).
+- Each row shows ticker, name, filing source and one status:
+  - "Live": its filing source has read it successfully at least once,
+    and it is still scanned.
+  - "Being added": anything else. That covers no measured row yet,
+    identity unresolved (today TSM and ASML, the two foreign private
+    issuers left unresolved on 2026-12-15) and not expected by the
+    scanner.
+- One line per source: "last successful scan: <time> (<age>)".
+- No coverage state, reason, failure detail, consent note or setting
+  name is in that output, so none can reach the page.
+
+**Rejected options:**
+- **A third status ("Delayed") for Failing or Stale companies.** A
+  company whose source failed after an earlier success stays "Live".
+  The source line shows exactly how old the last good read is, so a
+  late scan is visible without exposing a per-company failure.
+  "Being added" for such a company would be false: it is not being
+  added.
+- **Taiwan as a market.** The registry's Taiwan names are discovery
+  stubs: unverified proposals with no source adapter, which the
+  Companies page already excludes. They are not planned coverage, so
+  listing them as "Being added" would promise something nobody has
+  decided. Taiwan appears only once a Taiwan company is in the tracked
+  universe.
+- **IR-page consent as a coverage status.** Advantest's and KOKUSAI
+  ELECTRIC's IR news pages are disabled pending written consent. Their
+  EDINET filings are read, so on this filings list both are "Live". The
+  consent note never appears.
+
+**Fail closed:**
+- A failed read, or no measured rows at all, shows "Coverage is
+  temporarily unavailable." with no list. A list in which every company
+  reads "Being added" would look like "we cover nothing".
+- A market whose source has no rows says that market is unavailable.
+- A last-scan time that cannot be parsed shows "unavailable", never the
+  raw string.

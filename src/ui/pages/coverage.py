@@ -10,7 +10,19 @@ UI-specific list.
 This is an observability/coverage map, not a review-action page — there is
 deliberately no button here that writes state or invokes an external
 system, unlike Radar Inbox's Scan/Process/Publish/Monitor/Exclude
-controls."""
+controls.
+
+TWO VIEWS (design/DECISIONS.md, 2026-12-18 "Coverage page: customer view
+and admin view"). Everything above describes the ADMIN view: registry
+counts, measured coverage with blocking reasons, the seed table with
+internal coverage/lifecycle states, the discovery queue and the
+normalization notes are operator diagnostics. render() shows them only
+when src.ui.ui.is_admin() is true (EEVA_ADMIN_EMAILS, fail closed), and
+then followed by the customer view. Everyone else sees only the customer
+view (_render_customer_view): the covered companies by market, each
+"Live" or "Being added", and one last-successful-scan line per filing
+source. The decision of what a customer may see lives in
+src/logic/customer_coverage.py; this page only draws it."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -36,10 +48,14 @@ from src.models.issuer import Issuer
 # issuer_id -> legal name. The gaps table shows the instrument, never a
 # source, URL or document id.
 _ISSUER_NAMES = {issuer.issuer_id: issuer.legal_name for issuer in _SEED_FOR_NAMES}
+from src.logic import customer_coverage
+from src.logic.formatting import fmt_datetime_local
 from src.ui import render_timing
+from src.ui.components import coverage_health
 from src.ui.components.cards import metric_tile
 from src.ui.components.empty_state import empty_state
 from src.ui.components.section import section_header
+from src.ui.ui import is_admin
 
 
 def _seed_row(issuer: Issuer, include_layer_column: bool) -> dict:
@@ -328,7 +344,89 @@ def _render_coverage_notes() -> None:
         )
 
 
-def render() -> None:
+# --- Customer view -----------------------------------------------------
+#
+# What a non-admin sees, and the last section of the admin view. Built
+# only from customer_coverage's closed output (market, ticker, name,
+# source, Live/Being added, last-scan time): no coverage state, blocking
+# reason, failure class, count of failures, error text or setting name
+# can reach it, because none of them is in that output.
+
+_UNAVAILABLE = "Coverage is temporarily unavailable."
+
+
+def _customer_rows(settings):
+    """Measured coverage rows, or None when they cannot be read. On
+    Postgres the shared, data-version keyed read Today already uses."""
+    from src.ui import data_version, shared_reads
+
+    with render_timing.step("data_load.customer_coverage"):
+        try:
+            if data_version.supported(settings):
+                return shared_reads.coverage_rows(settings)
+            return coverage_health.load_rows(settings)
+        except Exception:  # noqa: BLE001 — fail closed: "unavailable", never an error
+            return None
+
+
+def _source_line(scan: customer_coverage.SourceScan) -> str:
+    if not scan.available:
+        when = "unavailable"
+    elif scan.last_success_at is None:
+        when = "no successful scan yet"
+    else:
+        when = (
+            f"{fmt_datetime_local(scan.last_success_at)} "
+            f"({coverage_health.relative_age(scan.last_success_at)})"
+        )
+    return f"**{scan.source}** — last successful scan: {when}"
+
+
+def _render_customer_view(settings) -> None:
+    coverage = customer_coverage.build_customer_coverage(SEED_ISSUERS, _customer_rows(settings))
+    if coverage is None:
+        with st.container(border=True, key="card-customer-coverage-unavailable"):
+            st.markdown(_UNAVAILABLE)
+        return
+
+    with st.container(border=True, key="card-customer-coverage-sources"):
+        for scan in coverage.sources:
+            st.markdown(_source_line(scan))
+
+    for market in coverage.markets:
+        section_header(market.market, f"Filings from {market.source} · {len(market.companies)} companies")
+        if not market.available:
+            st.markdown(f"Coverage for {market.market} is temporarily unavailable.")
+            continue
+        st.markdown(
+            f'<div class="er-muted">{market.live_count} live · {market.being_added_count} being added</div>',
+            unsafe_allow_html=True,
+        )
+        st.dataframe(
+            [
+                {"Ticker": c.ticker or "—", "Company": c.name, "Filing source": c.source, "Status": c.status}
+                for c in market.companies
+            ],
+            hide_index=True,
+            width="stretch",
+        )
+
+
+def _render_customer_page() -> None:
+    from src.config.settings import get_settings
+
+    st.markdown('<div class="er-page-title">Coverage</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="er-muted">The companies Eeva covers, by market. "Live" means its filings are being '
+        'read; "Being added" means it is planned but not live yet.</div>',
+        unsafe_allow_html=True,
+    )
+    _render_customer_view(get_settings())
+
+
+def _render_admin_page() -> None:
+    from src.config.settings import get_settings
+
     st.markdown('<div class="er-page-title">Coverage</div>', unsafe_allow_html=True)
     st.markdown(
         '<div class="er-muted">Global issuer coverage by theme, supply-chain layer, source readiness, and '
@@ -346,3 +444,16 @@ def render() -> None:
     _render_seed_coverage()
     _render_discovery_queue()
     _render_coverage_notes()
+
+    section_header("Customer view", "What every non-admin sees on this page.")
+    _render_customer_view(get_settings())
+
+
+def render() -> None:
+    """Admin diagnostics only for an admin (is_admin(), fail closed);
+    everyone else gets the customer view alone. The admin branch is
+    decided before any diagnostic is read."""
+    if is_admin():
+        _render_admin_page()
+    else:
+        _render_customer_page()
