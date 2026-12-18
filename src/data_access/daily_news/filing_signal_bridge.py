@@ -766,7 +766,9 @@ def build_filing_signal_story(
     elif subsidiary_copy:
         tier = tier_for_subsidiary_filing(category)
     else:
-        tier = tier_for_structured_facts(facts, change)
+        tier = tier_for_structured_facts(
+            facts, change, filer_korean_name=filing.corp_name if filing.source_name == _DART_SOURCE else None,
+        )
     if tier is None:
         if is_amendment_category(category) or _DART_AMENDMENT_MARKER in (filing.report_nm or ""):
             tier = tier_for_amendment(category, filing.report_nm or "")

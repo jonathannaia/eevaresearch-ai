@@ -58,7 +58,14 @@ def _story_from_dict(data: dict) -> EditorialStory:
     )
 
 
-def load_stories(cache_dir: Path, filename: str = _CACHE_FILENAME) -> dict[str, EditorialStory]:
+#: The same statuses as editorial_stories.status (Postgres schema V35).
+#: A record whose "status" is suppressed stays in the file but is never
+#: loaded; a record with no "status" key was stored before the field
+#: existed and is published.
+STATUS_SUPPRESSED = "suppressed"
+
+
+def _read_records(cache_dir: Path, filename: str = _CACHE_FILENAME) -> dict[str, dict]:
     path = _cache_path(cache_dir, filename)
     if not path.exists():
         return {}
@@ -68,27 +75,59 @@ def load_stories(cache_dir: Path, filename: str = _CACHE_FILENAME) -> dict[str, 
         return {}
     if not isinstance(raw, dict):
         return {}
-    return {story_id: _story_from_dict(data) for story_id, data in raw.items()}
+    return raw
+
+
+def _write_records(cache_dir: Path, records: dict[str, dict], filename: str = _CACHE_FILENAME) -> None:
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    _cache_path(cache_dir, filename).write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def load_stories(cache_dir: Path, filename: str = _CACHE_FILENAME) -> dict[str, EditorialStory]:
+    """Every stored story that is not suppressed."""
+    return {
+        story_id: _story_from_dict(data)
+        for story_id, data in _read_records(cache_dir, filename).items()
+        if data.get("status") != STATUS_SUPPRESSED
+    }
 
 
 def save_stories(cache_dir: Path, stories: dict[str, EditorialStory], filename: str = _CACHE_FILENAME) -> None:
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    payload = {story_id: asdict(story) for story_id, story in stories.items()}
-    _cache_path(cache_dir, filename).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    """Writes `stories`, keeping every suppressed record already in the
+    file: suppression hides a story, it never deletes it."""
+    records = {
+        story_id: data for story_id, data in _read_records(cache_dir, filename).items()
+        if data.get("status") == STATUS_SUPPRESSED
+    }
+    records.update({story_id: asdict(story) for story_id, story in stories.items()})
+    _write_records(cache_dir, records, filename)
 
 
 def upsert_new_stories(
     cache_dir: Path, new_stories: list[EditorialStory], filename: str = _CACHE_FILENAME,
 ) -> dict[str, EditorialStory]:
-    """Adds any id not already present; leaves an existing entry
-    untouched — mirrors daily_news_store.upsert_new_stories' own
-    contract exactly."""
-    store = load_stories(cache_dir, filename)
+    """Adds any id not already present, suppressed ones included; leaves
+    an existing entry untouched — mirrors daily_news_store.
+    upsert_new_stories' own contract exactly. Returns the stories that
+    are not suppressed, as load_stories() does."""
+    records = _read_records(cache_dir, filename)
     changed = False
     for story in new_stories:
-        if story.id not in store:
-            store[story.id] = story
+        if story.id not in records:
+            records[story.id] = asdict(story)
             changed = True
     if changed:
-        save_stories(cache_dir, store, filename)
-    return store
+        _write_records(cache_dir, records, filename)
+    return load_stories(cache_dir, filename)
+
+
+def suppress_story(cache_dir: Path, story_id: str, filename: str = _CACHE_FILENAME) -> bool:
+    """Marks one stored story suppressed. False when there is no such
+    story or it is already suppressed. The record is kept."""
+    records = _read_records(cache_dir, filename)
+    record = records.get(story_id)
+    if record is None or record.get("status") == STATUS_SUPPRESSED:
+        return False
+    record["status"] = STATUS_SUPPRESSED
+    _write_records(cache_dir, records, filename)
+    return True

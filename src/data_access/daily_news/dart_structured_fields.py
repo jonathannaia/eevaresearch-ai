@@ -43,6 +43,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 from src.config.tracked_companies import get_tracked_companies
+from src.data_access.daily_news import korean_counterparty_glossary
 from src.logic.evidence_labels import COMPUTED_FIGURE_LABEL
 
 #: A field filed as withheld. DART prints a bare hyphen (ASCII or the
@@ -674,7 +675,14 @@ def counterparty_for_display(value: str | None) -> CounterpartyName | None:
       4. otherwise the Korean exactly as filed, flagged so the card can
          say so
 
-    There is deliberately no romanisation step and no fifth case."""
+      4a. (2026-12-18) before 4: a Korean name or description in the
+         reviewed korean_counterparty_glossary, shown as its official
+         English with the filing's Korean beside it — "Public
+         Procurement Service (as filed: 조달청)". The English is a
+         reviewed list entry with its official source, not produced
+         here; a name not in that list falls through to case 4.
+
+    There is deliberately no romanisation and no machine translation."""
     raw = (value or "").strip()
     if not raw:
         return None
@@ -693,6 +701,14 @@ def counterparty_for_display(value: str | None) -> CounterpartyName | None:
 
     if not _HANGUL_RE.search(raw):
         return CounterpartyName(raw, as_filed=False)
+
+    # Case 4a (2026-12-18): a Korean name or description in the reviewed
+    # glossary, shown as its official English with the filing's own
+    # Korean beside it — "Public Procurement Service (as filed: 조달청)".
+    # The text already carries the Korean, so it is not flagged again.
+    glossary = korean_counterparty_glossary.english_rendering(raw)
+    if glossary:
+        return CounterpartyName(glossary, as_filed=False)
 
     return CounterpartyName(raw, as_filed=True)
 

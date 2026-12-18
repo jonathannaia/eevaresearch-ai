@@ -138,6 +138,43 @@ RELATIONSHIP_LABELS: dict[str, str] = {
 }
 #: A target in the issuer's own group: money moving inside the group.
 IN_GROUP_RELATIONSHIPS: frozenset[str] = frozenset(RELATIONSHIP_LABELS.values())
+#: A location prefix the filing may put before the relationship:
+#: 해외종속회사 (overseas subsidiary), 국내종속회사 (domestic subsidiary).
+#: Dongjin Semichem's 2026-12-18 acquisition of 100% of its Chinese
+#: subsidiary was filed as 해외종속회사, which the table above did not
+#: read, so the in-group rule did not apply and the story was High.
+_RELATIONSHIP_LOCATION_PREFIXES: tuple[str, ...] = ("해외", "국내")
+
+
+def relationship_label(filed: str | None) -> str | None:
+    """The curated English for a filed 회사와 관계 value, or None. A
+    location prefix (해외, 국내) is dropped first; nothing else is."""
+    value = (filed or "").strip()
+    for prefix in _RELATIONSHIP_LOCATION_PREFIXES:
+        if value.startswith(prefix) and value[len(prefix):] in RELATIONSHIP_LABELS:
+            value = value[len(prefix):]
+            break
+    return RELATIONSHIP_LABELS.get(value)
+
+
+#: Corporate-form words removed before the filer's name is looked for in
+#: a counterparty: 주식회사, (주), ㈜.
+_CORPORATE_FORM_RE = re.compile(r"주식회사|\(주\)|㈜|\s+")
+#: A filer name shorter than this is not looked for: two characters
+#: ("SK", "LG", "대상") occur inside unrelated names.
+MIN_FILER_NAME_CHARS = 3
+
+
+def counterparty_names_filer(counterparty: str | None, filer_korean_name: str | None) -> bool:
+    """True when the counterparty's name, as filed, contains the filer's
+    own Korean corp name: 혜주동진쎄미켐전자재료유한공사 contains
+    동진쎄미켐. Such a target is in the filer's group whatever its
+    회사와 관계 says (2026-12-18). Used for the tier only: the headline
+    never says "its affiliate" on this evidence, because the filing does
+    not say it."""
+    target = _CORPORATE_FORM_RE.sub("", counterparty or "")
+    filer = _CORPORATE_FORM_RE.sub("", filer_korean_name or "")
+    return len(filer) >= MIN_FILER_NAME_CHARS and filer in target
 
 
 def parse_equity_acquisition(excerpt: str | None) -> StructuredFilingFacts | None:
@@ -153,7 +190,7 @@ def parse_equity_acquisition(excerpt: str | None) -> StructuredFilingFacts | Non
             # the nationality, not part of the name.
             target = _TRAILING_NATIONALITY_RE.sub("", target)
     relationship_match = _RELATIONSHIP_RE.search(text)
-    relationship = RELATIONSHIP_LABELS.get(relationship_match.group(1)) if relationship_match else None
+    relationship = relationship_label(relationship_match.group(1)) if relationship_match else None
     amount = _ACQUISITION_AMOUNT_RE.search(text)
     ratio = _EQUITY_RATIO_RE.search(text)
     stake = _STAKE_AFTER_RE.search(text)

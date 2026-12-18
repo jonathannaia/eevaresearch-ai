@@ -6924,3 +6924,99 @@ guarded update and a read-back):
   repairs.
 - `scripts/repair_dart_headlines.py`: also selects the subsidiary fallback;
   1 story.
+
+## 2026-12-18: passing mentions, law-firm adverts, intra-group DART deals, Korean counterparty glossary
+
+**The lede rule (passing mentions).** "Micron-Apple Alliance Tests Korea's
+Memory Crown" (Business Korea) was tagged Wolfspeed, and "Tightened power grid
+rules stall foreign, local AI data center builds" (Korea Herald) was tagged
+Microsoft, both at High.
+- Cause: the action-language route attributes a company within 50 characters
+  before, or 40 after, an action verb anywhere in the description. Wolfspeed
+  was matched from "Micron plans to lease a portion of Wolfspeed's existing
+  cleanroom facilities", far down the article. Microsoft was matched from a
+  background clause in the second sentence: "...could move to Japan, where
+  Microsoft unveiled a $10 billion AI investment plan in April".
+- Rule: a company the headline does not name is attributed only when the
+  lede names it too. The lede is the description's opening sentences, at
+  least 150 characters long, so an abbreviation split ("U.S.", "Dec.") does
+  not cut it short. This uses the same reasoning as PR 174's headline-actor
+  veto: position in the text says whose story it is, and proximity to a verb
+  does not. The in_title route and the ambiguous-alias rule are unchanged.
+- Rejected: requiring the company to *act* in the lede. Against stored
+  stories this removed tags from stories that are plainly about the company
+  ("Arm CEO says ...", where the lede says "Arm Holdings CEO Rene Haas said"
+  and "said" is not an action keyword).
+- Not handled: a list or comparison *inside* the lede ("Meta, Google and
+  Microsoft ...") still counts if the old action test passes.
+- `scripts/repair_editorial_passing_mentions.py` only removes tags. The
+  stored excerpt is the description's opening, cut at a sentence end. When
+  it holds the whole lede, the rule is applied to it. When it does not, the
+  tag is kept and listed, unless the story's full lede was read by hand from
+  the live feed (the Micron story: its stored excerpt is "Micron to build a
+  $25 billion U.S.").
+
+**Law-firm solicitations are dropped on their title.** Plaintiff-firm adverts
+("ASTS INVESTOR ALERT: ... Robbins Geller Rudman & Dowd LLP Announces",
+"Bronstein, Gewirtz & Grossman LLC Urges ... Investors to Act") were stored as
+news.
+- Cause: the description-level phrases "investor alert:" and "shareholder
+  alert:" never matched, because `_boundary_pattern` put `\b` after ":". The
+  other phrases needed description text. Anchor evidence (a deadline date, a
+  share-price drop) could re-admit an item.
+- Rule: `law_firm_solicitation_title` matches solicitation wording in the
+  title ("INVESTOR ALERT", "Lead Plaintiff Deadline", "Investors to Act",
+  "LLP Announces", "- Contact the Firm", a ticker banner such as "BA
+  DEADLINE:"). It is checked first in `assess_admission`, with no anchor
+  rescue. Firm names are never matched. One advert that names only a firm
+  ("... Triggers Investigation - HBSS") is therefore still admitted.
+- "MEDIA ALERT:" and similar newsroom banners are excluded from the ticker
+  pattern.
+- `_boundary_pattern` now puts `\b` only on a word-character edge.
+
+**Editorial stories get a status (schema V35).** The request was to suppress
+the stored adverts "through the normal status mechanism, never delete".
+`editorial_stories` had no status: a row could only be shown or deleted.
+- V35 adds `editorial_stories.status` (`'published'` by default, or
+  `'suppressed'`) and `editorial_story_revisions.old_status` / `new_status`.
+- `load_stories` and `load_related_coverage` never return a suppressed row.
+  Every page, count and company filter goes through them.
+- The JSON cache carries the same `status` key. Its saves keep suppressed
+  records instead of dropping them.
+- The model is unchanged: a suppressed story is never constructed, which
+  matches EditorialStory's rule that it does not construct what cannot be
+  shown.
+- This is Postgres only, like V29–V34: SQLite has no editorial table.
+- `scripts/repair_suppress_law_firm_solicitations.py` sets the stored ones to
+  suppressed, with a revision row each.
+
+**An equity deal within the filer's group is Early, also when the filing
+says so with a prefix or with its name.** "DONGJIN SEMICHEM CO., LTD. —
+₩76.6bn acquisition of shares in 혜주동진쎄미켐전자재료유한공사 (as filed)"
+was High.
+- Cause: its 회사와 관계 is 해외종속회사 (overseas subsidiary), which
+  `RELATIONSHIP_LABELS` did not read.
+- Rule: a location prefix (해외, 국내) is dropped before the lookup.
+- Also, as asked: a target whose filed name contains the filer's own Korean
+  corp name (legal forms and spaces removed, at least 3 characters) is in the
+  group, for the tier only. On that evidence alone the headline never says
+  "its subsidiary", because the filing does not say it.
+- Across all 56 stored DART stories, only this one changes tier.
+
+**Korean counterparties: a reviewed glossary, never machine translation.**
+- `korean_counterparty_glossary` maps recurring counterparties to the
+  English name their own official site uses, with that site's URL:
+  조달청, 한국항공우주연구원, 국방과학연구소, 방위사업청, 한국전자통신연구원,
+  한국남부발전. A headline reads "Public Procurement Service (as filed:
+  조달청)". The procurement form "조달청(수요기관: X)" renders both parties.
+- A filing that names no counterparty and describes it instead ("국내 소재
+  반도체 기업") gets a reviewed description, "a semiconductor company located
+  in Korea (as filed: ...)". It is never rendered as a name.
+- Anything not in the glossary stays Korean, marked "(as filed)".
+- KARI and ETRI were checked by reading their English pages. PPS, DAPA, ADD
+  and KOSPO refuse connections from outside Korea, so they were checked
+  through the search index of their own domains.
+- `scripts/repair_dart_group_and_counterparties.py` takes only the new tier
+  (when the new rule is the reason) and the new "(as filed)" headline from a
+  rebuild. Two stored DART stories rebuild Background where stored as
+  Watchlist, for older reasons. They are printed and left alone.

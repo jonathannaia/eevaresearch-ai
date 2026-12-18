@@ -33,11 +33,18 @@ def test_micron_story_is_not_attributed_to_sk_hynix():
 
 
 def test_without_the_veto_the_excerpt_verb_alone_would_attribute_sk_hynix():
-    """The same excerpt under a headline with no leading actor keeps the
-    old behaviour, which is what made the Micron story match."""
+    """Under a headline with no leading actor the veto does not apply,
+    so an excerpt verb next to SK hynix in the LEDE still attributes it.
+    The Micron excerpt itself names SK hynix only after its lede, so
+    since 2026-12-18 the lede rule keeps it out there too."""
     title = "Report: HBM packaging plants are coming to the US"
     assert _headline_actor(title) is None
-    assert _attributed(title, MICRON_EXCERPT, ["SK Hynix"]) == ["SK Hynix"]
+    lede_excerpt = (
+        "SK hynix announced it will build a $4-billion HBM packaging plant in West Lafayette, Indiana, "
+        "the first of its kind in the US, with output expected in 2028 and some 1,000 jobs."
+    )
+    assert _attributed(title, lede_excerpt, ["SK Hynix"]) == ["SK Hynix"]
+    assert _attributed(title, MICRON_EXCERPT, ["SK Hynix"]) == []
 
 
 def test_company_named_in_the_headline_keeps_its_tag():

@@ -9,6 +9,8 @@ the next field, and Samsung's 장래사업·경영계획, which mentions an
 investment amount in running prose and is not a field table at all."""
 from __future__ import annotations
 
+from src.data_access.daily_news.filing_event_headline import is_structured_headline_filed
+
 from decimal import Decimal
 
 import pytest
@@ -150,14 +152,18 @@ def test_a_latin_script_counterparty_is_kept_exactly_as_filed():
 
 def test_a_korean_counterparty_is_shown_as_filed_and_never_romanised():
     facts = D.parse_structured_fields(KAI)
-    name = D.counterparty_for_display(facts.counterparty)
-    assert name.text == "방위사업청"
+    # A name outside the reviewed glossary stays Korean, flagged.
+    name = D.counterparty_for_display("트리니티에셋매니지먼트 주식회사")
+    assert name.text == "트리니티에셋매니지먼트 주식회사"
     assert name.as_filed is True
+    # 방위사업청 is in korean_counterparty_glossary (2026-12-18): its
+    # official English, with the filing's Korean beside it.
     headline = D.structured_headline("Korea Aerospace Industries, Ltd.", facts)
     assert headline == (
         "Korea Aerospace Industries, Ltd. — ₩109.1bn supply contract with "
-        "방위사업청 (as filed) (3.0% of recent revenue)"
+        "Defense Acquisition Program Administration (as filed: 방위사업청) (3.0% of recent revenue)"
     )
+    assert is_structured_headline_filed(headline, "Korea Aerospace Industries, Ltd.", facts)
 
 
 def test_a_tracked_korean_counterparty_now_resolves_to_its_english_name():
@@ -171,10 +177,15 @@ def test_a_tracked_korean_counterparty_now_resolves_to_its_english_name():
     assert D.counterparty_for_display("\uc0bc\uc131\uc804\uc790") == D.CounterpartyName("Samsung Electronics", as_filed=False)
     assert D.counterparty_for_display("SK\ud558\uc774\ub2c9\uc2a4") == D.CounterpartyName("SK Hynix", as_filed=False)
 
-    # 2. a Korean body that is NOT a tracked company stays Korean and is
-    #    flagged, because nothing here may romanize it
-    procurement = D.counterparty_for_display("\ubc29\uc704\uc0ac\uc5c5\uccad")
-    assert procurement == D.CounterpartyName("\ubc29\uc704\uc0ac\uc5c5\uccad", as_filed=True)
+    # 2. a Korean body that is NOT a tracked company and NOT in the
+    #    reviewed glossary stays Korean and is flagged, because nothing
+    #    here may romanize it. (방위사업청, the example here until
+    #    2026-12-18, is now in korean_counterparty_glossary.)
+    unknown = D.counterparty_for_display("\ud574\ub0a8\ud76c\ub9dd\uc5d0\ub108\uc9c0(\uc8fc)")
+    assert unknown == D.CounterpartyName("\ud574\ub0a8\ud76c\ub9dd\uc5d0\ub108\uc9c0(\uc8fc)", as_filed=True)
+    assert D.counterparty_for_display("\ubc29\uc704\uc0ac\uc5c5\uccad") == D.CounterpartyName(
+        "Defense Acquisition Program Administration (as filed: \ubc29\uc704\uc0ac\uc5c5\uccad)", as_filed=False,
+    )
 
     # 3. the filing's own English parenthetical is the filing's, not ours
     croatia = D.counterparty_for_display(
