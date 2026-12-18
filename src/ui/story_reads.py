@@ -12,8 +12,9 @@ Three layers, each with one job:
 
   1. A WINDOWED read where the view only shows recent stories. Every
      editorial view that goes through editorial_pipeline's display rules
-     shows at most 72 hours, so it reads a 7-day window
-     (EDITORIAL_READ_WINDOW_DAYS) instead of the whole table. The display
+     shows at most 7 days (High and Early; Background 72 hours), so it
+     reads an 11-day window (EDITORIAL_READ_WINDOW_DAYS) instead of the
+     whole table. The display
      rules still run, unchanged, on what the window returns; the window
      is only a superset pre-filter (see story_window.py).
      Issuer stories are NOT windowed: the Signals page falls back to a
@@ -60,19 +61,20 @@ import psycopg
 import streamlit as st
 
 from src.config.settings import Settings
-from src.data_access.daily_news import daily_news_backend
+from src.data_access.daily_news import daily_news_backend, editorial_pipeline
 from src.data_access.daily_news.story_window import published_on_or_after_superset
 from src.models.daily_news_models import EditorialStory, NewsStory
 from src.ui import render_timing, rerun_memo
 
 STORY_READ_CACHE_TTL_SECONDS = 60
 
-# editorial_pipeline shows editorial stories from the last 72 hours. The
-# read window adds four days on top: enough for any UTC offset in a
-# stored timestamp (at most 14 h) and for a cache entry that is up to one
-# TTL old, with room to spare. Over-reading is harmless; under-reading
-# would hide a story, so the margin errs wide.
-EDITORIAL_READ_WINDOW_DAYS = 7
+# editorial_pipeline shows High and Early editorial stories from the last
+# 7 days (SIGNAL_WINDOW_DAYS; Background: 72 hours). The read window adds
+# four days on top: enough for any UTC offset in a stored timestamp (at
+# most 14 h) and for a cache entry that is up to one TTL old, with room to
+# spare. Over-reading is harmless; under-reading would hide a story, so
+# the margin errs wide.
+EDITORIAL_READ_WINDOW_DAYS = editorial_pipeline.SIGNAL_WINDOW_DAYS + 4
 
 
 def _identity(settings: Settings) -> tuple[str, str, bool]:
@@ -230,7 +232,8 @@ def canonical_issuer_stories(settings: Settings, raw: dict[str, NewsStory] | Non
 
 def recent_editorial_stories(settings: Settings) -> dict[str, EditorialStory]:
     """Editorial stories that may be from the last EDITORIAL_READ_WINDOW_DAYS
-    days — a superset of everything the 72-hour display rules can show.
+    days — a superset of everything the display rules (7 days at most)
+    can show.
     Use only for a view that applies those rules."""
     return _shared("recent_editorial_stories", settings, _recent_editorial_cached, _recent_editorial_uncached)
 

@@ -391,7 +391,7 @@ def test_subtitle_and_scope_line_render_exactly(tmp_path):
     all_text = " ".join(m.value for m in at.markdown)
     assert _SUBTITLE in all_text
     assert "Autonomously discovered company updates" not in all_text
-    assert "Showing tracked coverage from the past 7 days." in all_text
+    assert "Showing tracked coverage. High and Early: past 7 days. Background news: past 72 hours." in all_text
 
 
 def test_public_card_shows_exactly_the_five_approved_fields(tmp_path):
@@ -440,7 +440,7 @@ def test_official_only_visible_stories_render_the_fixed_subtitle(tmp_path):
     # EDINET-safety-review correction (design/DECISIONS.md): the static
     # freshness caption must read as a neutral coverage statement, not a
     # second, contradictory official-only claim.
-    assert "Showing tracked coverage from the past 7 days." in all_text
+    assert "Showing tracked coverage. High and Early: past 7 days. Background news: past 72 hours." in all_text
     assert "Showing official company updates from the past 7 days." not in all_text
 
 
@@ -473,7 +473,7 @@ def test_mixed_source_classes_render_the_same_fixed_subtitle(tmp_path):
     # EDINET-safety-review correction (design/DECISIONS.md): the static
     # freshness caption must read as a neutral coverage statement, not a
     # second, contradictory official-only claim.
-    assert "Showing tracked coverage from the past 7 days." in all_text
+    assert "Showing tracked coverage. High and Early: past 7 days. Background news: past 72 hours." in all_text
     assert "Showing official company updates from the past 7 days." not in all_text
 
 
@@ -811,12 +811,15 @@ def test_a_story_crowded_out_of_the_global_top_twenty_still_appears_for_its_comp
     # The core fix (requirement 1), exercised at the UI level: Oracle's
     # own matched story is ranked outside the shared "All companies"
     # top-20 by 25 newer, unrelated Intel stories, yet still appears when
-    # Oracle Corporation is selected directly.
+    # Oracle Corporation is selected directly. Since the Signals
+    # selection fix (2026-12-18) only Background is ever capped, so the
+    # crowding is shown on Background stories.
+    background = NewsMaterialityTier.BACKGROUND
     editorial_story_store.upsert_new_stories(tmp_path, [
         _editorial_story(
             id="oracle-crowded-out", published_at_offset=timedelta(hours=50),
             headline="Oracle Corporation reports strong AI cloud demand",
-            matched_companies=("Oracle Corporation",), matched_themes=(),
+            matched_companies=("Oracle Corporation",), matched_themes=(), materiality_tier=background,
         ),
     ])
     crowd = [
@@ -824,6 +827,7 @@ def test_a_story_crowded_out_of_the_global_top_twenty_still_appears_for_its_comp
             id=f"intel-crowd-{n}-{i}", published_at_offset=timedelta(hours=i),
             headline=f"Intel Corp. update {n}-{i}", publisher=f"Source{n}",
             source_feed_id=f"src-crowd-{n}", matched_companies=("Intel Corp.",), matched_themes=(),
+            materiality_tier=background,
         )
         for n in range(5) for i in range(5)
     ]
@@ -831,6 +835,7 @@ def test_a_story_crowded_out_of_the_global_top_twenty_still_appears_for_its_comp
 
     with patch("src.ui.pages.daily_news.get_settings", return_value=_settings(tmp_path)):
         at = AppTest.from_file(str(_HARNESS), default_timeout=10)
+        at.query_params["tier"] = "background"
         at.run()
         all_companies_text = " ".join(m.value for m in at.markdown)
         assert "Oracle Corporation reports strong AI cloud demand" not in all_companies_text  # crowded out globally
@@ -1126,7 +1131,7 @@ def test_background_story_is_hidden_by_default_and_reachable_only_through_its_ow
     assert not at.exception
     markdown_text = " ".join(m.value for m in at.markdown)
     assert "NVIDIA Announces Financial Results" not in markdown_text
-    assert "1 background item hidden" in markdown_text
+    assert "1 background card hidden" in markdown_text
 
     with patch("src.ui.pages.daily_news.get_settings", return_value=_settings(tmp_path)):
         at = AppTest.from_file(str(_HARNESS), default_timeout=10)
@@ -1211,7 +1216,7 @@ def test_legacy_unclassified_consumer_gaming_story_is_background_not_watchlist(t
 
     markdown_text = " ".join(m.value for m in at.markdown)
     assert _NO_WATCHLIST_EMPTY_STATE in markdown_text
-    assert "1 background item hidden" in markdown_text
+    assert "1 background card hidden" in markdown_text
     assert "GeForce NOW" not in markdown_text
     assert daily_news_store.load_stories(tmp_path)["legacy-gaming"].materiality_tier is None
 
@@ -1339,10 +1344,14 @@ def _tier_param(at):
 def test_bare_page_load_defaults_to_high_and_early_and_normalizes_the_url(tmp_path):
     """UI redesign item 2: the Feed opens with High and Early both on,
     in one list (design/ui-redesign/feed.html), and Background off."""
+    # Three companies: one company's same-day releases are one card
+    # (Signals selection fix, 2026-12-18), which this test is not about.
     daily_news_store.upsert_new_stories(tmp_path, [
         _story(),  # High-Signal tier by the shared fixture's own default
-        _story(id="newsitem-nvidia-early", headline="NVIDIA early item", materiality_tier=NewsMaterialityTier.WATCHLIST),
-        _story(id="newsitem-nvidia-bg", headline="NVIDIA background item", materiality_tier=NewsMaterialityTier.BACKGROUND),
+        _story(id="newsitem-nvidia-early", headline="NVIDIA early item", materiality_tier=NewsMaterialityTier.WATCHLIST,
+               company_name="Intel Corp."),
+        _story(id="newsitem-nvidia-bg", headline="NVIDIA background item", materiality_tier=NewsMaterialityTier.BACKGROUND,
+               company_name="Micron Technology, Inc."),
     ])
 
     with patch("src.ui.pages.daily_news.get_settings", return_value=_settings(tmp_path)):
@@ -1444,7 +1453,7 @@ def test_switching_the_tier_pills_updates_the_canonical_tier_url(tmp_path):
         ),
         _story(
             id="newsitem-nvidia-watch", materiality_tier=NewsMaterialityTier.WATCHLIST,
-            headline="NVIDIA Watchlist headline",
+            headline="NVIDIA Watchlist headline", company_name="Intel Corp.",  # another issuer: not one day group
         ),
     ])
 

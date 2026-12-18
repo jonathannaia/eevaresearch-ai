@@ -10,9 +10,12 @@ and where it comes from:
     the Radar worker's last completed scan via the sidebar's own
     _latest_filings_refresh_label(), omitted when unavailable.
   - High-signal list: daily_news.build_signals_feed() ("All companies",
-    High Signal tier) — the exact items the Feed lists as High, filings
-    included, newest first. This closes the redesign README's finding
-    that "Latest signals" showed news only.
+    High Signal events) — the exact cards the Feed lists as High, filings
+    included, newest first, one card per event (one issuer's batch of releases and
+    reports of the same event grouped, src/logic/signal_events.py). The
+    subtitle counts those same cards, as does the sidebar badge. If
+    either lane's read fails, the subtitle names it and gives no count,
+    and the list says it is incomplete.
   - Themes: how many High and Early Feed items each theme tag carries
     over the Feed's own 7-day window; each theme links to its page.
   - Active thesis: the most recently updated published research thesis
@@ -56,7 +59,7 @@ from src.models.daily_news_models import NewsMaterialityTier
 from src.ui import render_timing
 from src.ui.components import coverage_health
 from src.ui.components.empty_state import empty_state
-from src.ui.components.feed_rows import build_entry, entries_for_buckets, headline_list_html, theme_href
+from src.ui.components.feed_rows import build_entry, entries_for_events, headline_list_html, theme_href
 from src.ui.ui import _latest_filings_refresh_label, get_page
 from dataclasses import dataclass
 
@@ -95,7 +98,10 @@ def _eyebrow_text() -> str:
     return " · ".join(parts)
 
 
-def _header_subtitle(high_signal_total: int | None) -> str:
+def _header_subtitle(high_signal_total: int | None, unavailable_lanes: tuple[str, ...] = ()) -> str:
+    if unavailable_lanes:
+        names = " and ".join(unavailable_lanes)
+        return f"High-signal count unavailable: {names} could not be read."
     if high_signal_total is None:
         return "High-signal events are temporarily unavailable."
     noun = "event" if high_signal_total == 1 else "events"
@@ -119,9 +125,10 @@ def _render_header_frame():
     return subtitle_slot
 
 
-def _fill_header_subtitle(slot, high_signal_total: int | None) -> None:
+def _fill_header_subtitle(slot, high_signal_total: int | None, unavailable_lanes: tuple[str, ...] = ()) -> None:
+    text = _header_subtitle(high_signal_total, unavailable_lanes)
     slot.markdown(
-        f'<div class="er-page-subtitle" style="margin-bottom:0;">{_esc(_header_subtitle(high_signal_total))}</div>',
+        f'<div class="er-page-subtitle" style="margin-bottom:0;">{_esc(text)}</div>',
         unsafe_allow_html=True,
     )
 
@@ -130,7 +137,16 @@ def _render_high_signals(feed) -> None:
     if feed is None:
         empty_state("High-signal events are temporarily unavailable.")
         return
-    entries = entries_for_buckets([(NewsMaterialityTier.HIGH_SIGNAL, feed.high_signal)])[:_HIGH_SIGNAL_LIMIT]
+    if len(feed.unavailable_lanes) == 2:
+        empty_state("High-signal events are temporarily unavailable.")
+        return
+    if not feed.is_complete:
+        from src.ui.pages.daily_news import unavailable_lanes_notice
+
+        st.markdown(f'<div class="er-muted">{_esc(unavailable_lanes_notice(feed.unavailable_lanes))}</div>', unsafe_allow_html=True)
+    entries = entries_for_events(feed.high_events)[:_HIGH_SIGNAL_LIMIT]
+    if not entries and not feed.is_complete:
+        return
     if not entries:
         empty_state(
             "No high-signal events in the last 7 days",
@@ -491,14 +507,17 @@ def render() -> None:
 
     try:
         with render_timing.data_load(), render_timing.step("data_load.signals_feed"):
-            feed = build_signals_feed(settings, _ALL_COMPANIES_OPTION)
+            feed = build_signals_feed(settings, _ALL_COMPANIES_OPTION, allow_partial=True)
     except Exception:  # noqa: BLE001 — a Signals-backend problem must never take down Today
         feed = None
 
     with render_timing.stage("dashboard.latest_signals"):
         # The header's count subtitle comes from the same feed; one
         # markdown call, timed with the section that reads it.
-        _fill_header_subtitle(subtitle_slot, len(feed.high_signal) if feed is not None else None)
+        if feed is None:
+            _fill_header_subtitle(subtitle_slot, None)
+        else:
+            _fill_header_subtitle(subtitle_slot, len(feed.high_events), feed.unavailable_lanes)
         with signals_slot.container():
             _render_high_signals(feed)
 
@@ -508,7 +527,8 @@ def render() -> None:
     with render_timing.stage("dashboard.summary_cards"):
         theme_col, thesis_col, coverage_col = st.columns(3, gap="medium")
         with theme_col:
-            st.markdown(_themes_card_html(feed), unsafe_allow_html=True)
+            # A partial feed has no true per-theme counts (fail closed).
+            st.markdown(_themes_card_html(feed if feed is not None and feed.is_complete else None), unsafe_allow_html=True)
         with thesis_col:
             st.markdown(_thesis_card_html(themes, theme_details), unsafe_allow_html=True)
         with coverage_col:

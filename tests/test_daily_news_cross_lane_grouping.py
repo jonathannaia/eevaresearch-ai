@@ -573,9 +573,10 @@ def test_the_grouped_card_never_calls_the_coverage_corroboration(tmp_path):
         assert forbidden not in text, forbidden
 
 
-def test_the_section_count_stays_an_item_count(tmp_path):
-    """Grouping changes how many cards are drawn, not how much material
-    exists, so the header and the meta line keep counting items."""
+def test_the_section_count_is_a_card_count(tmp_path):
+    """Signals selection fix (2026-12-18): every count on the Feed counts
+    cards (events), so it matches Today's subtitle and the sidebar badge.
+    A release and its write-up are one card."""
     _seed(
         tmp_path,
         issuer_stories=(_fresh_issuer(tier=NewsMaterialityTier.HIGH_SIGNAL),),
@@ -584,8 +585,8 @@ def test_the_section_count_stays_an_item_count(tmp_path):
 
     text = _text(_run(tmp_path, tier="high_signal"))
 
-    assert "High Signals (2)" in text
-    assert "2 shown" in text
+    assert "High Signals (1)" in text
+    assert "1 shown" in text
 
 
 def test_a_cross_tier_pair_is_never_grouped_so_a_filter_cannot_be_bypassed(tmp_path):
@@ -634,8 +635,8 @@ def test_a_grouped_pair_in_background_is_one_entry_in_its_section(tmp_path):
     at = _run(tmp_path, tier="background")
     labels = [exp.label for exp in at.expander]
 
-    # The Background count stays an ITEM count, as in every other view.
-    assert "Background (2)" in _text(at)
+    # The Background count is a CARD count, as in every other view.
+    assert "Background (1)" in _text(at)
     # ...and inside it the pair is one entry, with the companion
     # attribution and its own expander.
     assert f"{_ALSO_COVERED_PREFIX} The Robot Report" in labels
@@ -790,7 +791,7 @@ def test_there_is_no_pagination_to_break_only_the_background_pill(tmp_path):
     text = _text(at)
     labels = [exp.label for exp in at.expander]
 
-    assert "2 background items hidden" in text
+    assert "1 background card hidden" in text
     assert not any("page" in label.lower() or "more" in label.lower() for label in labels)
 
 
@@ -996,9 +997,9 @@ def test_the_page_states_both_the_card_count_and_the_source_item_count(tmp_path)
 
     text = _text(_run(tmp_path, tier="high_signal"))
 
-    assert "High Signals (2)" in text                      # source items
-    assert "Showing 1 card for 2 source items" in text     # drawn cards, stated separately
-    assert "matching company and market coverage is grouped" in text
+    assert "High Signals (1)" in text                      # cards
+    assert "Showing 1 card for 2 source items" in text     # source items, stated separately
+    assert "reports of the same event, are grouped" in text
 
 
 def test_no_grouping_note_appears_when_nothing_grouped(tmp_path):
@@ -1069,7 +1070,7 @@ def test_a_grouped_pair_in_background_states_its_counts_too(tmp_path):
 
     at = _run(tmp_path, tier="background")
 
-    assert "Background (2)" in _text(at)
+    assert "Background (1)" in _text(at)
     assert "Showing 1 card for 2 source items" in _text(at)
 
 
@@ -1100,7 +1101,7 @@ def test_the_card_count_is_pluralized_correctly(tmp_path):
 
     text = _text(_run(tmp_path, tier="high_signal"))
 
-    assert "High Signals (4)" in text
+    assert "High Signals (2)" in text
     assert "Showing 2 cards for 4 source items" in text
 
 

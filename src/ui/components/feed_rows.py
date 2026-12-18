@@ -319,6 +319,36 @@ def entries_from_slots(slots, tier_for) -> list[FeedEntry]:
     return entries
 
 
+def entries_for_events(events, *, historical_releases: bool = False) -> list[FeedEntry]:
+    """One row per event (src/logic/signal_events.py), in the order
+    given: the lead is the row, under the event's tier; every other
+    member is a related link under it, with its own tier. The Feed's
+    rows, Today's High list and their counts all come from here."""
+    entries: list[FeedEntry] = []
+    for event in events:
+        lead_kind, lead = event.primary
+        others = tuple(build_entry(kind, item, event.tier_of(item)) for kind, item in event.secondary)
+        entries.append(build_entry(lead_kind, lead, event.tier, related=others))
+    if historical_releases:
+        entries = [
+            dataclasses.replace(entry, source_label=f"{entry.source_label} · Historical")
+            if entry.kind == KIND_RELEASE else entry
+            for entry in entries
+        ]
+    return entries
+
+
+def related_label(entry: FeedEntry) -> str:
+    """"+N related releases" for one issuer's batch of releases, "+N more
+    reports" for one event's other coverage, "Related" otherwise."""
+    count = len(entry.related)
+    if entry.kind == KIND_RELEASE and all(other.kind == KIND_RELEASE for other in entry.related):
+        return f"+{count} related release" + ("" if count == 1 else "s")
+    if entry.kind != KIND_RELEASE and all(other.kind != KIND_RELEASE for other in entry.related):
+        return f"+{count} more report" + ("" if count == 1 else "s")
+    return "Related"
+
+
 def _slot_time(slot: FeedSlot) -> str:
     return max(published_at_of(kind, item) for kind, item in slot.members)
 
@@ -450,7 +480,7 @@ def _related_html(entry: FeedEntry) -> str:
         f' <span class="er-row-muted">({esc(other.publisher)})</span>'
         for other in entry.related
     )
-    return f'<div class="er-row-related">Related: {links}</div>'
+    return f'<div class="er-row-related">{esc(related_label(entry))}: {links}</div>'
 
 
 def _also_on_html(entry: FeedEntry, exclude_issuer_id: str | None) -> str:
@@ -580,7 +610,7 @@ def headline_list_html(entries: list[FeedEntry]) -> str:
         rows.append(
             '<div class="er-hl-row">'
             f'<div class="er-hl-date">{esc(short_date(entry.day).upper())}</div>'
-            f'<div class="er-hl-body"><div class="er-hl-chips">{chips}</div>{headline_html}</div>'
+            f'<div class="er-hl-body"><div class="er-hl-chips">{chips}</div>{headline_html}{_related_html(entry)}</div>'
             f'<div class="er-hl-side">{ticker}<span class="er-hl-venue">{esc(venue)}</span></div>'
             "</div>"
         )

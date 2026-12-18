@@ -143,11 +143,16 @@ Grouping moves no item between tiers and creates no new rank position.
     the issuer's own timestamp) keeps the feed's reverse-chronological
     invariant exact; the card still presents the issuer release as the
     primary reference, and each member's own timestamp stays visible.
-  * Item counts are unchanged. Callers that count material — the
-    sidebar badge, the Dashboard tile, the section headers — keep
-    counting items, because grouping changes how many cards are drawn,
-    not how much material exists. Slot counts are available separately
+  * Item counts are unchanged. Slot counts are available separately
     for anything that needs to describe the rendered list.
+
+Superseded for the Feed, Today and the sidebar badge (Signals selection
+fix, design/DECISIONS.md 2026-12-18): those surfaces now show and count
+EVENTS from src/logic/signal_events.py, which reuses
+describes_same_announcement() for its cross-lane pairing, adds issuer
+batch (within 30 minutes) and editorial money-figure grouping, and gives a group the
+highest tier among its members. group_feed_slots() still serves the
+Company and Theme pages.
 """
 from __future__ import annotations
 

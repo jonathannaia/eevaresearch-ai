@@ -160,7 +160,7 @@ def test_background_stays_out_of_the_table_and_is_counted_below_it(tmp_path):
     at = _run(tmp_path)
 
     assert "Background chatter" not in _table(at)
-    assert "1 background item hidden" in " ".join(m.value for m in at.markdown)
+    assert "1 background card hidden" in " ".join(m.value for m in at.markdown)
 
 
 def test_the_source_filter_narrows_to_filings(tmp_path):

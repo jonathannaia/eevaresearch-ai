@@ -401,12 +401,19 @@ def test_present_description_produces_a_real_extractive_excerpt(tmp_path, monkey
 def _story(
     story_id: str, source_feed_id: str, hours_ago: float, headline: str = "Oracle Corporation AI news",
     matched_companies: tuple[str, ...] = ("Oracle Corporation",),
+    tier: NewsMaterialityTier | None = NewsMaterialityTier.BACKGROUND,
 ) -> EditorialStory:
+    # Background by default: the 72-hour window and the per-source and
+    # total caps apply to Background only (Signals selection fix,
+    # 2026-12-18), so these selection tests pin them on Background
+    # stories. High and Early are covered in
+    # tests/test_signal_selection_events.py.
     published_at = (datetime.now(timezone.utc) - timedelta(hours=hours_ago)).isoformat()
     return EditorialStory(
         id=story_id, headline=headline, publisher="CNBC", source_url=f"https://www.cnbc.com/{story_id}.html",
         published_at=published_at, retrieved_at=published_at, excerpt=None,
         matched_companies=matched_companies, matched_themes=(), source_feed_id=source_feed_id,
+        materiality_tier=tier,
     )
 
 
@@ -551,8 +558,8 @@ def test_for_company_unmatched_company_returns_empty_tuple_not_an_error():
 
 def test_global_select_visible_is_unaffected_by_the_new_per_company_function():
     # Regression: select_visible_editorial_stories() itself (the "All
-    # companies" path) must stay byte-for-byte unchanged — same 72h
-    # freshness, same 5-per-source cap, same 20-total cap — proven again
+    # companies" path) keeps, for Background, the same 72h freshness,
+    # 5-per-source cap and 20-total cap — proven again
     # here alongside the new function's own tests for direct comparison.
     stories = {}
     for source_n in range(6):

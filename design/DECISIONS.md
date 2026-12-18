@@ -7156,3 +7156,138 @@ rule of PR 173.
 
 Repairs: `scripts/repair_editorial_high_tier.py` and
 `scripts/repair_edgar_governance_and_headlines.py`.
+
+## 2026-12-18: Signals selection: High and Early for 7 days, one event = one card
+
+**Problem.** Today and the Feed dropped most High stories. The editorial lane
+(news and filings) took the 20 newest stories of any tier after a 72-hour
+window and a cap of 5 per source, and only then split by tier. A morning of
+Early and Background news therefore pushed older High stories out. On the
+production snapshot of 2026-12-18 18:16 UTC, 54 High editorial stories from
+the last 7 days were stored and Today showed 2 of them. Its "11 high-signal
+events" were 2 editorial stories and 9 issuer releases, 6 of them one Nidec
+earnings batch. The subtitle said "in the last 7 days", which was false for
+the editorial lane.
+
+**Selection** (`editorial_pipeline.select_visible_editorial_stories`, and its
+per-company variant):
+- High and Early (Watchlist): every story from the last 7 days
+  (`SIGNAL_WINDOW_DAYS`), the same window as the issuer lane, with no
+  per-source or total cap.
+- Background: unchanged values. That means the 72-hour window, at most 5
+  per source, and 20 in all on the "All companies" list (the company view
+  has no total cap, as before).
+- The caps now count Background stories only. Before, High and Early stories
+  used up slots in the 20, so Background got what was left: 9 stories on the
+  snapshot. It now gets its own 20. The rule that caps may only ever drop
+  Background reads both ways: a High story can no longer be dropped by a
+  cap, and it no longer takes a Background slot.
+- The windowed read (`story_reads.EDITORIAL_READ_WINDOW_DAYS`) widens from 7
+  to 11 days, so it keeps its 4-day margin over the longest display window.
+- Linked duplicates (`duplicate_of_story_id`) are still never their own card.
+
+**One event = one card** (`src/logic/signal_events.py`, pure, display only,
+no store writes, no tier changes):
+- Issuer lane: one issuer's releases are one card only when they were
+  released as one batch, published within 30 minutes of each other
+  (`ISSUER_BATCH_MINUTES`). Releases further apart on the same day stay
+  separate cards (product owner, 2026-12-18): L3Harris's $6B contract
+  release of 2026-12-15 15:08 UTC does not hold its 16:01 and 19:10
+  flight-test releases.
+  - A batch never spans more than 30 minutes from its first release, so no
+    chain can stretch it.
+  - A date-only release is timed by the ordering clock below. Nidec's seven
+    2026-12-16 notices were fetched at 07:04 (5), 08:07 (the review
+    disclaimer) and 09:10 (the semi-annual results) UTC, so they form a
+    batch of 5 and two separate cards.
+  - The others in a batch are "+N related releases" with their links.
+- One lead rule for every group (product owner, 2026-12-18): the
+  highest-tier member first, then a filing, then the earliest published. A
+  card therefore never leads with a headline from a lower tier than its
+  own. Within an issuer batch, the most specific release of the top tier
+  comes before the earliest, read from its stored materiality reasons: a
+  timely-disclosure or other event release, then the results announcement,
+  then the financial statements summary or statutory report.
+- Editorial lane: two stories are one card only when all three conditions
+  hold:
+  1. Identical, non-empty sets of tracked companies.
+  2. Published within 48 hours.
+  3. Their headlines share a money figure after normalising: "$133bn",
+     "$133 billion", "$133B", "$133 bil." and "US$133 billion" are one
+     figure; "₩504.0bn" equals "504 billion won". Only an amount with a
+     magnitude (million or more) counts, so "$5 per hour" is a price and
+     never groups.
+
+  Further limits:
+  - A cluster only grows while all its members still share one figure and
+    the cluster spans at most 48 hours, so A–B–C chains cannot form.
+  - Two filings never cluster: two DART amendments can share the amount one
+    of them replaced.
+  - The lead follows the rule above. On Samsung $133bn, The Korea Times
+    was first but is Early, so the earliest High story (Korea IT Times)
+    leads.
+  - The rest show as "+N more reports".
+- Cross-lane: a release and a write-up of the same announcement
+  (`describes_same_announcement`, unchanged) stay one card, with the release
+  leading.
+- A card's tier is the highest tier among its members. So a Background
+  release from the same batch sits under the batch's High card as a
+  related release instead of a Background row, and an Early outlet sits
+  under a High cluster. Every member keeps and shows its own tier.
+- Rejected: requiring a shared money figure only (two companies with a
+  "$25bn plant" on the same day would merge), and title-similarity
+  clustering ("when unsure, don't group"). Stories without a figure stay
+  separate. On the snapshot this leaves the two "Nvidia halts China
+  shipments" reports as two cards.
+- Rejected: one issuer, one calendar day (the first version of this PR).
+  It merged unrelated releases, such as the L3Harris contract and flight
+  tests.
+
+**One list behind every number.** Today's High list, its subtitle, the
+Feed's pills, section headers and "N shown" line, and the sidebar badge all
+read `SignalsFeed.events`, and every count counts cards. This reverses the
+old cross-lane rule in `daily_news_grouping.py` that counts stay item
+counts; the Feed says "Showing N cards for M source items" where the two
+differ. Ordering inside a tier is newest first, by the card's newest
+member, on one clock (`signal_events.ordering_instant`):
+- An item with a time is ordered by that time.
+- An item with a date and no time (DART and EDGAR filings, a Japanese
+  issuer's dated notice) is ordered by the time Eeva first retrieved it
+  (`retrieved_at`), capped at the end of that date in the source's home
+  time zone (DART Seoul, EDINET Tokyo, EDGAR New York; an issuer by its
+  region).
+- With no readable retrieval time, the start of that date.
+
+That instant only orders, batches and clusters. The card still shows the
+item's own date, and no time is ever shown for it ("Listed by latest
+coverage" names only the date). Before this, a bare-date filing sorted
+below every timestamped item of its day.
+
+Today keeps its 6 rows and
+"Open full feed →". A Feed filter keeps a card when any member passes, so a
+filter never splits an event. The Company and Theme pages keep the
+per-tier cross-lane grouping they had.
+
+**Fail closed.** With `allow_partial=True` (Today, the Feed, the badge), a
+lane whose read fails is named in `unavailable_lanes`:
+- Today's subtitle says "High-signal count unavailable: Company releases
+  could not be read", the list carries an "incomplete" note, and theme
+  counts show as unavailable.
+- The Feed shows a warning naming the lane and no counts anywhere.
+- The badge is hidden.
+
+The other lane is never shown alone as if complete. Without `allow_partial`
+(Company and Theme pages) a failed read still raises, as before.
+
+**Snapshot, before → after (cards):**
+
+| | Before | After |
+|---|---|---|
+| Today subtitle and badge | 11 | 55 |
+| Feed High | 11 | 55 (65 items) |
+| Feed Early | 15 | 191 (192 items) |
+| Feed Background | 40 | 47 (50 items) |
+
+Eight groups formed: 2 editorial money clusters, 1 release plus its
+write-up, and 5 issuer batches (Nidec ×5, Hamamatsu ×2, Meta ×2, and two
+Samsung pairs issued at the same minute).
