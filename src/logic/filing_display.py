@@ -312,10 +312,33 @@ _SENTENCE_END_PATTERN = re.compile(r"[.!?。！？](?:\s|$)")
 # whose only period happens to follow an abbreviation, changing a
 # readability verdict to fix a cut point. These are cut-point filters
 # and are used only where a cut is being chosen.
+#
+# Initials (2026-12-18): "appointed Kirsten M. Spears to the Board" was
+# cut at "Kirsten M" in KLA's 8-K headline. A single capital letter
+# before a period is a middle initial, and any dotted form ("U.S.",
+# "L.P.", "N.A.") is an abbreviation. filing_event_headline's headline
+# splitter uses is_abbreviation_word too, so the headline and the card
+# summary cut at the same places.
 _ABBREVIATIONS: frozenset[str] = frozenset({
-    "co", "corp", "dr", "etc", "inc", "jr", "l.p", "ltd", "mr", "mrs", "ms",
-    "no", "nos", "plc", "sr", "st", "u.s", "vs",
+    "assn", "bros", "co", "col", "corp", "cos", "dept", "dr", "esq", "etc", "gen", "hon", "inc", "jr",
+    "llc", "lp", "lt", "ltd", "messrs", "mr", "mrs", "ms", "no", "nos", "plc", "prof", "rev", "sr", "st", "vs",
 })
+_DOTTED_ABBREVIATION_PATTERN = re.compile(r"^(?:[A-Za-z]\.)+[A-Za-z]$")
+
+
+def is_abbreviation_word(word: str) -> bool:
+    """True when `word`, the text before a period (without that period),
+    is an abbreviation ("Inc", "Mr", "No", "U.S") or a single-capital
+    initial ("M" in "Kirsten M. Spears"), so the period does not end a
+    sentence. Pure."""
+    word = word.strip("(\"\u201c\u2018'[")
+    if not word:
+        return False
+    if len(word) == 1:
+        return word.isalpha() and word.isupper()
+    if _DOTTED_ABBREVIATION_PATTERN.match(word):
+        return True
+    return word.lower() in _ABBREVIATIONS
 
 
 def _is_abbreviation_boundary(normalized: str, end: int) -> bool:
@@ -330,7 +353,7 @@ def _is_abbreviation_boundary(normalized: str, end: int) -> bool:
         return False
     preceding = normalized[:end].rstrip(".!?。！？")
     last_word = preceding.rsplit(" ", 1)[-1] if " " in preceding else preceding
-    return last_word.strip("(\"“‘").lower() in _ABBREVIATIONS
+    return is_abbreviation_word(last_word)
 
 _MARKUP_DENSITY_PER_100_CHARS_LIMIT = 1.5
 _URL_DENSITY_PER_200_CHARS_LIMIT = 1.0

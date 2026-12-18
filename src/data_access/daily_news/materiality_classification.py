@@ -1648,6 +1648,99 @@ def _disqualifying_format_hit(headline: str) -> str | None:
     return None
 
 
+# --- Consumer and gadget news (editorial lane, 2026-12-18) ---------
+# Production's 7-day High list on 2026-12-18 held hardware leaks ("Core
+# Ultra 7 4850K beats last-gen flagship 270K Plus by 10% in leaked
+# multi-core test"), product reviews ("Biwin M560 2TB SSD Review"),
+# retail deals ("Act fast to score Intel's Core i7-14700K for its lowest
+# price ever") and theft stories ("Nvidia cargo theft bust by Cali cops,
+# $200M-plus in stolen chips recovered", "Foxconn fires subsidiary
+# employees for stealing Nvidia B200 GPUs"). A tracked company's name,
+# a dollar figure and a product name carry them through the gates, but
+# none is a business event at the company. Never High: Background, on
+# the editorial lane, before any gate.
+#
+# Headline patterns only, never the publisher: the same outlet also
+# runs real industry news. Each pattern is narrow and names its own
+# look-alikes that stay out:
+#   - a data or trade-secret theft, a ransomware claim (a security
+#     incident), and chip smuggling (export control) are not "theft";
+#   - "halts review of ... IPO" and "regulatory review" are not reviews
+#     (a review is "<product> review:" or a "We tested ..." piece);
+#   - "Black Friday: KOSPI sinks 6%" is a market move, not a sale;
+#   - a company publishing its own product benchmarks at launch ("AMD
+#     shares first official benchmarks for EPYC 'Venice' CPUs") is not a
+#     leak or a review.
+_CONSUMER_THEFT_EXCLUSION_PATTERN = re.compile(
+    r"\b(?:data|confidential|documents?|trade\s+secrets?|secrets?|ransomware|hack(?:er|ers|ed|ing)?|"
+    r"breach|intellectual\s+property|technology|tech\s+to|smuggl\w*)\b",
+    re.IGNORECASE,
+)
+_CONSUMER_LEAK_EXCLUSION_PATTERN = re.compile(
+    r"\b(?:data|confidential|documents?|memo|emails?|ransomware|hack(?:er|ers|ed|ing)?|breach|"
+    r"gas|oil|water|chemical|radiation|toxic)\b",
+    re.IGNORECASE,
+)
+_CONSUMER_GADGET_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
+    "retail_deal": (
+        re.compile(r"\b(?:black\s+friday|cyber\s+monday|prime\s+day)\b.{0,60}\b(?:deals?|sales?|bundles?|discounts?)\b"
+                   r"|\b(?:deals?|sales?|bundles?|discounts?)\b.{0,60}\b(?:black\s+friday|cyber\s+monday|prime\s+day)\b",
+                   re.IGNORECASE),
+        re.compile(r"\blowest\s+price\s+ever\b|\ball-time\s+low\s+price\b|\bat\s+(?:an|its)\s+all-time\s+low\b",
+                   re.IGNORECASE),
+        re.compile(r"\bis\s+a\s+steal\b|\bcheapest\s+way\s+to\s+(?:buy|get)\b|\brare\s+tech\s+deal\b", re.IGNORECASE),
+        # Never "Nvidia GPU deal" (a supply or financing deal).
+        re.compile(r"\b(?:best|top)\s+deals\b|\bgaming\s+(?:pc|laptop|desktop)\s+deals?\b"
+                   r"|\b(?:laptop|monitor|ssd|tv)\s+deals\b", re.IGNORECASE),
+        # "Save $400 on this RTX 5090 workstation", "... and save $600 —";
+        # never "Customers Can Now Save $40 Million a Year" (a company's
+        # own price cut).
+        re.compile(r"\bsave\s+\$\d[\d,.]*\s*(?:on|when|with|at)\b|\bsave\s+\$\d[\d,.]*\s*(?:[\u2014\u2013-]|$)"
+                   r"|\$\d[\d,.]*\s+off\b|\b\d+(?:\.\d+)?%\s+off\b", re.IGNORECASE),
+        re.compile(r"\b(?:now|officially|goes|go|went)\s+on\s+sale\b", re.IGNORECASE),
+    ),
+    "hardware_leak_or_benchmark": (
+        re.compile(r"\bleak(?:ed|s|ing|er|ers)?\b", re.IGNORECASE),
+        re.compile(r"\b(?:geekbench|cinebench|3dmark|passmark)\b", re.IGNORECASE),
+        re.compile(r"\b(?:single|multi)-core\s+(?:tests?|scores?|results?|benchmarks?)\b", re.IGNORECASE),
+        re.compile(r"^\s*benchmark(?:ed|ing)\b", re.IGNORECASE),
+    ),
+    "product_review": (
+        # "<product> review: ..." / "<product> Review \u2014 ...": a review
+        # followed by its verdict. Never "Blog Review: <date>" (a
+        # roundup), never "review of", never "scrapping Solidigm IPO
+        # review" (a headline ending in "review").
+        re.compile(r"(?<!\bblog\s)\breview\s*(?::|\s[\u2014\u2013-]\s)", re.IGNORECASE),
+        re.compile(r"^\s*we\s+tested\b|\bhands-on\b|\bfirst\s+look\b|\bunboxing\b", re.IGNORECASE),
+    ),
+    "theft_or_crime": (
+        re.compile(r"\b(?:theft|thief|thieves|stole|stolen|steal|steals|stealing|burglar\w*|robber\w*|heist)\b",
+                   re.IGNORECASE),
+    ),
+}
+
+
+def consumer_gadget_hit(headline: str | None) -> str | None:
+    """Pure. The consumer/gadget kind ("retail_deal",
+    "hardware_leak_or_benchmark", "product_review", "theft_or_crime")
+    when the HEADLINE is consumer or gadget news, else None. See the
+    comment above _CONSUMER_GADGET_PATTERNS for what stays out."""
+    if not headline:
+        return None
+    for kind, patterns in _CONSUMER_GADGET_PATTERNS.items():
+        if not any(pattern.search(headline) for pattern in patterns):
+            continue
+        if kind == "theft_or_crime" and _CONSUMER_THEFT_EXCLUSION_PATTERN.search(headline):
+            continue
+        if kind == "hardware_leak_or_benchmark" and _CONSUMER_LEAK_EXCLUSION_PATTERN.search(headline):
+            continue
+        return kind
+    return None
+
+
+_CONSUMER_GADGET_REASON = "consumer_gadget"
+
+
 # --- Gate G: leadership / governance change -----------------------
 # A change at the top of a company is a material event with no number
 # in it, so none of the existing gates reliably catch one. Gate A2 is
@@ -1730,7 +1823,11 @@ _AUDIT_SUPERVISORY_BOARD_PATTERN = re.compile(
 # Systems", "Names ... President of Americas") is another officer. It
 # counts only as "President and CEO", "Representative Director and
 # President", or in "Change of/in President".
+# A deputy, assistant or associate CFO is another officer (2026-12-18:
+# Synopsys's "Chief Accounting Officer and Deputy Chief Financial
+# Officer" read as a CFO change).
 _CEO_CFO_ROLE_PATTERN = re.compile(
+    r"(?<!deputy\s)(?<!assistant\s)(?<!associate\s)"
     r"\b(?:chief\s+(?:executive|financial)\s+officers?|co-?ceos?|ceos?|cfos?|"
     r"representative\s+directors?(?:\s*(?:,|and|&)\s*president)?|"
     r"president\s*(?:and|&)\s*(?:ceo|chief\s+executive\s+officer|representative\s+director))\b"
@@ -1795,6 +1892,144 @@ def _ceo_cfo_change_hit(headline: str) -> tuple[str, str] | None:
             if distance <= _GOVERNANCE_PROXIMITY_CHARS:
                 return role.group(0), change.group(0)
     return None
+
+
+def states_ceo_or_cfo_change(text: str | None, *, bare_president_is_ceo: bool = True) -> bool:
+    """Pure. True when `text` announces a change of CEO or CFO (or a
+    CEO-equivalent), by the issuer-lane rule (_ceo_cfo_change_hit): a
+    board seat, another officer or a reaffirmation is not. Used for the
+    EDGAR 8-K Item 5.02 tier on the filing's dated event sentence
+    (filing_signal_tiers.tier_for_edgar_governance, 2026-12-18).
+
+    With bare_president_is_ceo=False (EDGAR), "Change of President"
+    alone is not a CEO change: a US registrant's President is its own
+    office (states_company_president_change)."""
+    if not text:
+        return False
+    hit = _ceo_cfo_change_hit(text)
+    if hit is None:
+        return False
+    return bare_president_is_ceo or hit[0].strip().lower() != "president"
+
+
+# EDGAR 8-K Item 5.02 (2026-12-18, the product owner's rule): an
+# appointment or departure of the REGISTRANT'S OWN President is material
+# but not a CEO change (Watchlist / Early). "President and Chief
+# Executive Officer" is a CEO change (High, above). A division, segment,
+# business-unit, regional or subsidiary President is another officer
+# (Background). Read on the filing's dated event sentence only.
+#   company:  "appointed as President of AMD" (AMD is the sentence's
+#             defined name for the registrant), "promoted to President
+#             and Chief Operating Officer", "the Company's President",
+#             "President of the Company", "President, effective ...";
+#   not:      "Vice President" in any form, "Group President",
+#             "President of the Compute and Graphics Group", "President,
+#             Intel Foundry", "President of X, a wholly owned subsidiary".
+# Anything that is not clearly the registrant's own office stays
+# Background: the rule never raises a filing on a guess.
+_PRESIDENT_WORD_PATTERN = re.compile(r"(?<!vice\s)(?<!vice-)\bpresident\b", re.IGNORECASE)
+_UNIT_HEAD_BEFORE_PATTERN = re.compile(
+    r"\b(?:group|division(?:al)?|segment|sector|region(?:al)?|business(?:\s+unit)?|unit|area|country|"
+    r"subsidiary|executive\s+vice|senior\s+vice|vice)[\s-]+$",
+    re.IGNORECASE,
+)
+# What follows "President" that names something it heads: "of"/"for"/a
+# dash, then a name. Company-level only when that name is the registrant.
+_PRESIDENT_OF_PATTERN = re.compile(r"\s*(?:,\s*)?(?:of|for|[-–—])\s+(?P<rest>.*)", re.IGNORECASE | re.DOTALL)
+# After "President," an officer title, a date or a lower-case word
+# continues the same office ("President, Chief Operating Officer",
+# "President, effective January 1"); a capitalised name names a unit
+# ("President, Intel Foundry").
+_PRESIDENT_COMMA_PATTERN = re.compile(r"\s*,\s*(?P<rest>.*)", re.DOTALL)
+_OFFICE_CONTINUATION_PATTERN = re.compile(
+    r"(?:chief|ceo|cfo|coo|cto|treasurer|secretary|chair(?:man|woman|person)?|director|general\s+counsel|"
+    r"january|february|march|april|may|june|july|august|september|october|november|december)\b",
+    re.IGNORECASE,
+)
+# "Change of President", "a change in its President": "change" is a
+# change word only right before the office (as _TOP_ROLE_CHANGE_PHRASE_PATTERN).
+_PRESIDENT_CHANGE_PHRASE_BEFORE = re.compile(r"\bchanges?\s+(?:of|in|to)\s+(?:the\s+|its\s+|our\s+)?(?:new\s+)?$", re.IGNORECASE)
+_GENERIC_REGISTRANT_REFERENCES = ("the company", "the corporation", "the registrant", "the bank", "the partnership")
+# A name the sentence itself defines in quotes: (“AMD”), (the “Company”),
+# (“Coherent” or the “Company”).
+_DEFINED_NAME_PATTERN = re.compile(r"[“\"]\s*([^”\"]{2,60}?)\s*[”\"]")
+_LEGAL_SUFFIX_PATTERN = re.compile(
+    r"[\s,]+(?:inc|incorporated|corp|corporation|co|company|ltd|limited|plc|llc|n\.?v|s\.?a|ag|holdings)\.?$",
+    re.IGNORECASE,
+)
+
+
+def _registrant_references(text: str, registrant_names: tuple[str, ...]) -> tuple[str, ...]:
+    refs = set(_GENERIC_REGISTRANT_REFERENCES)
+    candidates = list(registrant_names) + _DEFINED_NAME_PATTERN.findall(text)
+    for name in candidates:
+        name = (name or "").strip()
+        while name:
+            refs.add(name.lower())
+            refs.add(f"the {name.lower()}")
+            shorter = _LEGAL_SUFFIX_PATTERN.sub("", name).strip()
+            if shorter == name:
+                break
+            name = shorter
+    return tuple(sorted((r for r in refs if len(r) >= 2), key=len, reverse=True))
+
+
+def _names_registrant(rest: str, refs: tuple[str, ...]) -> bool:
+    """True when `rest` starts with the registrant itself, not with one
+    of its units: "the Company" yes, "the Company's Americas region" no."""
+    head = rest.lstrip().lower()
+    for ref in refs:
+        if not head.startswith(ref):
+            continue
+        after = head[len(ref):]
+        if after and (after[0].isalnum() or after[0] == "&"):
+            continue
+        if after[:2] in ("'s", "’s"):
+            return False
+        return True
+    return False
+
+
+def _is_company_president(text: str, match: re.Match, refs: tuple[str, ...]) -> bool:
+    if _UNIT_HEAD_BEFORE_PATTERN.search(text[: match.start()]):
+        return False
+    tail = text[match.end():]
+    of_match = _PRESIDENT_OF_PATTERN.match(tail)
+    if of_match:
+        return _names_registrant(of_match.group("rest"), refs)
+    comma_match = _PRESIDENT_COMMA_PATTERN.match(tail)
+    if comma_match:
+        rest = comma_match.group("rest")
+        if not rest or not rest[0].isalpha() or rest[0].islower():
+            return True
+        return bool(_OFFICE_CONTINUATION_PATTERN.match(rest)) or _names_registrant(rest, refs)
+    return True
+
+
+def states_company_president_change(text: str | None, registrant_names: tuple[str, ...] = ()) -> bool:
+    """Pure. True when `text` announces an appointment or departure of
+    the registrant's own President (not a Vice President, and not the
+    President of a division, segment, region or subsidiary): the office
+    and a change word within _GOVERNANCE_PROXIMITY_CHARS, never a board
+    seat or a reaffirmation. `registrant_names` are the filer's names
+    (the sentence's own defined names are read from it as well). EDGAR
+    8-K Item 5.02 only (filing_signal_tiers.tier_for_edgar_governance)."""
+    if not text or _NOT_A_LEADERSHIP_CHANGE_PATTERN.search(text) or _BOARD_SEAT_PATTERN.search(text):
+        return False
+    refs = _registrant_references(text, registrant_names)
+    for role in _PRESIDENT_WORD_PATTERN.finditer(text):
+        if not _is_company_president(text, role, refs):
+            continue
+        if _PRESIDENT_CHANGE_PHRASE_BEFORE.search(text[: role.start()]):
+            return True
+        for change in _CEO_CFO_CHANGE_PATTERN.finditer(text):
+            if role.start() <= change.start():
+                distance = change.start() - role.end()
+            else:
+                distance = role.start() - change.end()
+            if distance <= _GOVERNANCE_PROXIMITY_CHARS:
+                return True
+    return False
 
 
 def _board_or_officer_change_hit(headline: str) -> bool:
@@ -2437,6 +2672,11 @@ def classify_editorial_story(
     never re-derived from source_feed_id here. `headline`/`excerpt`
     accept None for input-robustness — see classify_issuer_story's own
     docstring."""
+    # Consumer and gadget news is never High (2026-12-18): Background
+    # before any gate, so no figure or product name lifts it.
+    consumer = consumer_gadget_hit(headline)
+    if consumer is not None:
+        return NewsMaterialityTier.BACKGROUND, (f"{_CONSUMER_GADGET_REASON}:{consumer}",)
     text = _combined_text(headline, excerpt)
     is_independent_news = source_category == SourceCategory.INDEPENDENT_NEWS
     is_primary_disclosure = _editorial_is_primary_disclosure(text, source_category)

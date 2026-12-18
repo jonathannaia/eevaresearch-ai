@@ -53,7 +53,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from src.logic.filing_display import native_category_title
+from src.logic.filing_display import is_abbreviation_word, native_category_title
 
 #: A headline longer than this is trimmed by dropping trailing
 #: comma-delimited clauses. Set from the real corpus rather than taste:
@@ -105,11 +105,18 @@ _PARENTHETICAL_RE = re.compile(r"\s*\([^()]{0,160}\)")
 _PARENTHETICAL_MAX_PASSES = 3
 
 #: A sentence ends at a period followed by whitespace and a capital, or
-#: at the end of the text. Abbreviations ending in a period and followed
-#: by a capital ("Inc. (the") are the reason for the negative lookbehind
-#: list rather than a bare period test.
-_ABBREVIATIONS = ("Inc", "Corp", "Co", "Ltd", "L.P", "plc", "No", "Mr", "Ms", "Mrs", "Dr", "St")
+#: at the end of the text, unless the word before the period is an
+#: abbreviation ("Inc. (the", "Mr. Eggers") or an initial.
+#:
+#: Initials (2026-12-18): "The Board of Directors of KLA Corporation
+#: appointed Kirsten M. Spears to the Board" was cut at "Kirsten M", and
+#: Corning's "elected Mr. Daniel L. Eggers as a director" at "Daniel L":
+#: a single capital letter before a period is a middle initial, never a
+#: sentence end. Dotted forms ("U.S.", "L.P.", "N.A.") are abbreviations
+#: too, whatever their letters (filing_display.is_abbreviation_word, shared
+#: with the card summary's cut points).
 _SENTENCE_END_RE = re.compile(r"\.(?=\s+[A-Z(])|\.$")
+
 
 #: A headline must assert that something HAPPENED. The statutory item
 #: heading is a list of nouns ("Departure of Directors or Certain
@@ -313,7 +320,7 @@ def _sentence_bounds(excerpt: str, start: int) -> int | None:
     for match in _SENTENCE_END_RE.finditer(window):
         preceding = window[: match.start()]
         last_word = preceding.rsplit(" ", 1)[-1] if preceding else ""
-        if last_word.rstrip(".") in _ABBREVIATIONS:
+        if is_abbreviation_word(last_word):
             continue
         return start + match.end()
     return None
@@ -340,12 +347,14 @@ def _tidy(text: str) -> str:
 #: dropped ", effective immediately as Chief Executive Officer" would
 #: read as dropping a named person and send an otherwise good headline
 #: to the fallback.
+#: Board committees ("appointed him to the Audit Committee and the
+#: Finance Committee", Corning, 2026-12-18) are bodies, not names.
 _NON_NAME_CAPITALISED: frozenset[str] = frozenset({
-    "amended", "award", "awards", "board", "chairman", "chief", "committee",
-    "company", "compensation", "director", "directors", "exchange", "executive",
-    "financial", "general", "incentive", "officer", "officers", "operating",
-    "plan", "president", "registrant", "restated", "secretary", "senior",
-    "treasurer", "vice",
+    "amended", "and", "audit", "award", "awards", "board", "chairman", "chief", "committee",
+    "committees", "company", "compensation", "corporate", "director", "directors", "exchange",
+    "executive", "finance", "financial", "general", "governance", "incentive", "nominating",
+    "officer", "officers", "operating", "plan", "president", "registrant", "restated", "risk",
+    "secretary", "senior", "the", "treasurer", "vice",
 })
 
 _CAPITALISED_TOKEN_RE = re.compile(r"\b[A-Z][\w.'\u2019-]*")
@@ -468,6 +477,22 @@ def _prefixed_with_company(body: str, company: str) -> str:
     return f"{company} — {body}"
 
 
+def edgar_event_sentence(excerpt: str | None) -> str | None:
+    """The 8-K item's dated event sentence ("On December 15, 2026, the
+    Board ... appointed Kirsten M. Spears to the Board, effective
+    immediately."), exactly as filed, or None when the excerpt has no
+    dated sentence with a boundary in range. The same sentence
+    edgar_event_headline() takes its headline from."""
+    text = " ".join((excerpt or "").split())
+    preamble = _DATE_PREAMBLE_RE.search(text)
+    if preamble is None:
+        return None
+    end = _sentence_bounds(text, preamble.start())
+    if end is None:
+        return None
+    return text[preamble.start() : end].strip()
+
+
 def edgar_event_headline(
     *,
     company: str,
@@ -500,10 +525,9 @@ def edgar_event_headline(
     if preamble is None:
         return give_up("no dated event sentence")
 
-    end = _sentence_bounds(text, preamble.start())
-    if end is None:
+    source_sentence = edgar_event_sentence(text)
+    if source_sentence is None:
         return give_up("event sentence has no boundary in range")
-    source_sentence = text[preamble.start() : end].strip()
 
     body = source_sentence[preamble.end() - preamble.start() :]
     body = _TRAILING_PAREN_RE.sub("", body)

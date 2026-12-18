@@ -45,13 +45,7 @@ HARD_GATE_BODY = (
     pytest.param("Acme in talks to acquire Beta Corp for $5 billion",
                  "deliberative_or_speculative", id="in-talks"),
     pytest.param("Acme rumored to be planning a 2nm line", "deliberative_or_speculative", id="rumored"),
-    # Consumer retail pricing
-    pytest.param("Nintendo Switch 2 bundles drop to pre-hike pricing in Black Friday run-up sale",
-                 "consumer_retail_pricing", id="live-nintendo-black-friday"),
-    pytest.param("Act fast to score Intel's Core i7-14700K for its lowest price ever at $249.99",
-                 "consumer_retail_pricing", id="live-intel-retail-deal"),
-    pytest.param("The best Cyber Monday SSD deals, ranked", "consumer_retail_pricing", id="cyber-monday"),
-    pytest.param("Save $400 on this RTX 5090 workstation", "consumer_retail_pricing", id="save-dollars"),
+    # Consumer retail pricing: Background since 2026-12-18, below.
     # Trade-show demonstration
     pytest.param("Penguin shows off photonic memory box at SC26 that can expand AI accelerator capacity",
                  "trade_show_demo", id="live-penguin-sc26"),
@@ -68,6 +62,23 @@ def test_a_capped_shape_lands_on_watchlist_with_the_cap_named(headline, cap):
 
     assert tier is NewsMaterialityTier.WATCHLIST, reasons
     assert reasons[0].startswith(f"watchlist_cap:{cap}:"), reasons
+
+
+@pytest.mark.parametrize("headline", [
+    pytest.param("Nintendo Switch 2 bundles drop to pre-hike pricing in Black Friday run-up sale",
+                 id="live-nintendo-black-friday"),
+    pytest.param("Act fast to score Intel's Core i7-14700K for its lowest price ever at $249.99",
+                 id="live-intel-retail-deal"),
+    pytest.param("The best Cyber Monday SSD deals, ranked", id="cyber-monday"),
+    pytest.param("Save $400 on this RTX 5090 workstation", id="save-dollars"),
+])
+def test_a_retail_deal_is_background_not_watchlist(headline):
+    """These were Watchlist (consumer_retail_pricing). Since 2026-12-18 a
+    retail deal is consumer news and Background
+    (materiality_classification.consumer_gadget_hit), before this cap."""
+    tier, reasons = classify_editorial_story(headline, HARD_GATE_BODY, NEWS)
+    assert tier is NewsMaterialityTier.BACKGROUND, reasons
+    assert reasons == ("consumer_gadget:retail_deal",)
 
 
 def test_the_body_alone_would_otherwise_clear_a_hard_gate():
