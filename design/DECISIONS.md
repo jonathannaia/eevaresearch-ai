@@ -7291,3 +7291,98 @@ The other lane is never shown alone as if complete. Without `allow_partial`
 Eight groups formed: 2 editorial money clusters, 1 release plus its
 write-up, and 5 issuer batches (Nidec ×5, Hamamatsu ×2, Meta ×2, and two
 Samsung pairs issued at the same minute).
+
+## 2026-12-18: commentary, filler and third-party views are never High (editorial lane, headline only)
+
+**Problem.** Production's High/Early list on 2026-12-18 held items that
+report no event at a company: a personal-investing column ("Why I'm buying
+the stock"), a market-research report ad ("AI Infrastructure Market worth
+$651.00 billion by 2032 - Exclusive Report by MarketsandMarkets"), one
+person's advice ("Nvidia should ... cut its guidance, Klay's Aadil Ebrahim
+says"), analysis ("... extra RAM can't fix AMD's compute gap"), an
+explainer ("what it takes to put ASUS AI POD ... into production"), a
+hobby project ("Dev's open-source program lets Nvidia and AMD GPUs share
+VRAM") and a routine lifecycle note ("Windows Server 2016 ... reach end of
+support"). A figure, a company name or a "confirmed" verb carried each
+through the gates.
+
+**Rules** (`materiality_classification.py`, `classify_editorial_story`):
+1. Personal-investing and market-wrap columns → Background
+   (`market_column:<kind>`): "Why I'm buying/selling", "I'm buying",
+   "stocks to buy/watch", Jim Cramer's columns, "stocks making the biggest
+   moves", "biggest analyst calls", "things to watch in the stock market",
+   index ": Live updates" blogs, "Seoul shares open/close ..." wraps.
+2. Market-research report releases → Background (`research_report:<kind>`):
+   a named research-report vendor (MarketsandMarkets, Grand View,
+   Precedence, Fortune Business Insights, Mordor, Allied, Research and
+   Markets, IMARC, Maximize Market Research and similar) in the headline,
+   or "Exclusive Report by", "Market Size, Share", "Market worth/to reach
+   $X by 20XX", or "CAGR" beside "market".
+3. Opinion, analysis, explainers, hobby projects, routine product
+   lifecycle notes, third-party estimates, patents, statement-only
+   headlines and race framing are capped at Watchlist (Early), never High
+   (`commentary_cap:<kind>:<first reason>`): "X should ..., Y says",
+   "Op-ed:"/"Opinion:" labels, "can't/won't fix", "what it takes to",
+   "explained", "[Focus]"/"[Analysis]" tags, "Sponsored:", "Dev's ...",
+   "open-source program/tool ...", "end of support/life". Exception: a
+   headline that also reports a concrete company action with an amount (an
+   action word — deal, contract, acquire, invest, commit, bet, capex,
+   guidance, cut, layoff, stake — AND a money figure or a job count) keeps
+   its tier. Either half alone is not enough: "cut its guidance" as advice
+   has no amount, "A $30B Backlog" has no action.
+   - An outlet's own analysis or opinion label ("[Focus]", "[Analysis]",
+     "[Insight]", "Analysis:", "Op-ed:", "Opinion:") never gets the
+     exception: an analysis piece is Early at most even when it names an
+     amount ("[Focus] TSMC's $22.6B Texas Bet Sets Up 2nm Showdown" →
+     Early). Opinion labels were added beside the analysis labels asked
+     for, on the same reasoning.
+   - 3a. Third-party estimates: market-share figures ("Raises HBM Market
+     Share To 35%"), a named research firm (TrendForce, Counterpoint,
+     Omdia, IDC, Gartner, ...), a broker's number (": KIS", "Goldman Sachs
+     Cuts ... Price Targets"), "analysts expect", a forecast changed with
+     no company as actor ("Earnings Forecast Cut as ..."), price targets
+     and rating changes (never a company's own "upgrades"). A company's
+     own guidance change ("Micron cuts its revenue forecast") is not
+     matched. The exception here is only a company's own deal-type action
+     with an amount, never the estimate's own "cut" or "raise".
+   - 3b. Patents: "secures / granted / files patent". Never a patent suit,
+     verdict, licence or royalty.
+   - 3c. Statement-only headlines: "..., says X" / "X says ..." with no
+     company action verb anywhere in the headline. "X says it will cut
+     1,000 jobs", "X says it has halted shipments" and "... halts China
+     shipments, sources say" keep their tier.
+   - 3d. Race / showdown / rivalry / duel / "tests ... crown" framing,
+     unless a company action with an amount is in the headline ("Samsung
+     triples Texas chip investment to $133b in 2nm race" stays). Never a
+     legal, proxy, takeover or bidding battle.
+
+**Choices.**
+- Headline patterns, never the publisher: the same outlets run real news.
+  A reported statement stays High only when it carries a company action
+  (3c); the action-verb list is broad on purpose, so the cap errs toward
+  keeping an event.
+- Rules 1-2 run before the gates (like consumer news); rule 3 runs after
+  the headline ceiling and never raises or lowers anything but High.
+  Consumer reviews and "hands-on" pieces stay Background via the existing
+  consumer rule, which runs first.
+- Never a filing or an issuer release. A primary-disclosure source on the
+  editorial lane (official filing, regulator, exchange) skips all three
+  rules. `classify_issuer_story` and the filing tiers
+  (`filing_signal_tiers.py`) never call them.
+- Market-share data ("Samsung Raises HBM Market Share To 35%") is not a
+  research report and stays.
+
+**Snapshot** (read-only, the 1,848 stored editorial stories published
+2026-11-18 → 2026-12-18): rule 1 matched 143 (6 above Background), rule 2
+matched 7 (5 above Background), rule 3 moves 17 High → Early: 6 from the
+first kinds, plus the [Focus] TSMC piece (label), 4 third-party
+estimates, 1 patent, 2 statement-only and 3 race-framing headlines. The
+reviewer kept all three borderline matches (Seoul market wraps and the
+Dell'Oro forecast → Background, "[Focus]" read as analysis).
+
+**Repair.** `scripts/repair_editorial_commentary_tiers.py`: last 30 days
+by published date, never a filing (id or feed), a regulator/exchange/
+government source or a suppressed row; dry run by default; each update
+guarded by the stored tier and reasons; one `editorial_story_revisions` row
+each (reason `commentary_tier_repair:2026_12_18`); read-back on a fresh
+connection. 28 rows on the snapshot (6 + 5 + 17).

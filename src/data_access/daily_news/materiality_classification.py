@@ -1741,6 +1741,403 @@ def consumer_gadget_hit(headline: str | None) -> str | None:
 _CONSUMER_GADGET_REASON = "consumer_gadget"
 
 
+# --- Commentary and filler (editorial lane, 2026-12-18) ------------
+# Production's High/Early list on 2026-12-18 held three kinds of item
+# that report no event at a company:
+#
+#   1. personal-investing and market-wrap columns ("Constellation Energy
+#      is more than an AI power play. Why I'm buying the stock", "Stocks
+#      making the biggest moves premarket", "Here are Friday's biggest
+#      analyst calls") — Background;
+#   2. market-research report releases ("AI Infrastructure Market worth
+#      $651.00 billion by 2032 - Exclusive Report by MarketsandMarkets")
+#      — Background: the figure is a vendor's forecast for a whole
+#      market, not money a company committed;
+#   3. opinion, analysis, explainers, hobby projects and routine product
+#      lifecycle notes ("Nvidia should do the chip sector a favor and cut
+#      its guidance, Klay's Aadil Ebrahim says", "... can't fix AMD's
+#      compute gap", "what it takes to put ASUS AI POD ... into
+#      production", "Dev's open-source program lets Nvidia and AMD GPUs
+#      share VRAM", "Windows Server 2016 ... reach end of support") —
+#      never High, capped at Watchlist (Early). Such a headline that
+#      ALSO reports a concrete company action with an amount (a deal,
+#      contract, capex, guidance change, layoff, acquisition) keeps its
+#      tier: the action is the event. An outlet's own analysis or
+#      opinion label ("[Focus]", "[Analysis]", "Analysis:", "Op-ed:")
+#      never gets that exception: "[Focus] TSMC's $22.6B Texas Bet Sets
+#      Up 2nm Showdown" is Early.
+#      Same cap, added the same day (3a-3d):
+#      a. third-party estimates: market-share figures, research-firm and
+#         broker numbers, analyst forecasts, price targets and rating
+#         changes ("Samsung Earnings Forecast Cut as ...", "Goldman Sachs
+#         Cuts Samsung, SK hynix Price Targets"). A company's own
+#         guidance change ("Micron cuts its revenue forecast") is not
+#         one; only a company's own deal-type action with an amount is
+#         an exception, never the estimate's own "cut" or "raise";
+#      b. patents: "secures/granted/files patent", never a patent suit,
+#         verdict or licence;
+#      c. statement-only headlines: "..., says X" / "X says ..." with no
+#         company action verb anywhere ("China can have our AI chip
+#         hand-me-downs ..., says Uncle Sam's bean counter"). "X says it
+#         will cut 1,000 jobs" and "X says it has halted shipments" keep
+#         their tier;
+#      d. race / showdown / rivalry / "tests ... crown" framing with no
+#         company action with an amount ("Micron-Apple Alliance Tests
+#         Korea's Memory Crown"). "Samsung triples Texas chip investment
+#         to $133b in 2nm race" keeps its tier.
+#
+# Headline patterns only, never the publisher (the same outlets run
+# real news), and the editorial lane only: classify_issuer_story and
+# the filing tiers (filing_signal_tiers.py) never call these. Each
+# pattern is narrow and names what stays out:
+#   - "Sen. Kevin Cramer says ..." is not Jim Cramer's column;
+#   - "Samsung Raises HBM Market Share To 35%" is not "Market Size,
+#     Share" and not a research report;
+#   - "Intel upgrades bundle CPU coolers" is not a rating change;
+#   - a consumer review or "hands-on" piece is already Background
+#     (consumer_gadget_hit), which runs first.
+_MARKET_COLUMN_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
+    "personal_investing": (
+        re.compile(r"\bwhy\s+i(?:['\u2019]|\s+a)?m\s+(?:buying|selling|adding|holding|betting|bullish|bearish|"
+                   r"trimming|not\s+selling)\b", re.IGNORECASE),
+        re.compile(r"\bi(?:['\u2019]|\s+a)m\s+(?:buying|selling|betting\s+on|adding\s+to|trimming)\b", re.IGNORECASE),
+        re.compile(r"\bi\s+(?:just\s+)?(?:bought|sold)\s+(?:more\s+)?(?:shares|the\s+stock|this\s+stock)\b", re.IGNORECASE),
+        re.compile(r"\b(?:stocks?|shares)\s+to\s+(?:buy|watch|sell|own|avoid|consider)\b", re.IGNORECASE),
+        re.compile(r"\bshould\s+you\s+buy\b|\bis\s+it\s+(?:time|too\s+late)\s+to\s+buy\b|\bbuy\s+the\s+dip\b",
+                   re.IGNORECASE),
+        re.compile(r"\bwhat\s+investors\s+should\s+do\b|\bsays\s+it(?:['\u2019]|\si)s\s+a\s+(?:buy|sell)\b",
+                   re.IGNORECASE),
+        # Jim Cramer's columns, never "Sen. Kevin Cramer says ...".
+        re.compile(r"\bjim\s+cramer\b|^\W*cramer(?:\s*:|\s+(?:says|sees|thinks)\b)", re.IGNORECASE),
+    ),
+    "market_wrap": (
+        re.compile(r"\bstocks?\s+making\s+(?:the\s+)?biggest\s+moves\b", re.IGNORECASE),
+        re.compile(r"\bbiggest\s+analyst\s+calls\b", re.IGNORECASE),
+        re.compile(r"\bthings\s+to\s+watch\s+in\s+the\s+stock\s+market\b|\bstock\s+market\s+today\b", re.IGNORECASE),
+        re.compile(r"^\W*(?:stocks?|stock\s+futures|futures|dow|s&p(?:\s+500)?|nasdaq)\b.{0,140}:\s*live\s+updates\s*$",
+                   re.IGNORECASE),
+        re.compile(r"\b(?:seoul|tokyo|asian|asia-pacific|european|u\.s\.|wall\s+street|global|world)\s+"
+                   r"(?:stocks|shares|markets|equities)\s+(?:rise|rises|fall|falls|rally|rallies|slide|slides|"
+                   r"drop|drops|climb|climbs|gain|gains|sink|sinks|tumble|tumbles|jump|jumps|edge|edges|"
+                   r"end|ends|close|closes|open|opens|extend|extends)\b", re.IGNORECASE),
+    ),
+}
+
+_RESEARCH_REPORT_VENDOR_PATTERN = re.compile(
+    r"\b(?:markets\s*and\s*markets|marketsandmarkets|grand\s+view\s+research|precedence\s+research|"
+    r"fortune\s+business\s+insights|mordor\s+intelligence|allied\s+market\s+research|research\s+and\s+markets|"
+    r"researchandmarkets(?:\.com)?|imarc(?:\s+group)?|market\s+research\s+future|persistence\s+market\s+research|"
+    r"verified\s+market\s+(?:research|reports)|sns\s+insider|the\s+insight\s+partners|maximize\s+market\s+research|"
+    r"future\s+market\s+insights|transparency\s+market\s+research|data\s+bridge\s+market\s+research|"
+    r"polaris\s+market\s+research|straits\s+research|technavio|global\s+market\s+insights|"
+    r"coherent\s+market\s+insights|spherical\s+insights|market\.us|towards\s+(?:healthcare|packaging|automotive|"
+    r"chem\s+and\s+materials|fnb|ev\s+solutions|food\s+and\s+beverages))\b",
+    re.IGNORECASE,
+)
+_MARKET_FORECAST_AMOUNT = r"(?:\$|usd\s*|us\$\s*|eur\s*|\u20ac)\s?\d[\d,.]*\s*(?:billion|million|trillion|bn|mn|b)?"
+_RESEARCH_REPORT_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bexclusive\s+report\s+by\b", re.IGNORECASE),
+    re.compile(r"\bmarket\s+size\s*,?\s*(?:&|and)?\s*share\b", re.IGNORECASE),
+    # "<X> Market worth $651.00 billion by 2032", "Market Size to Reach
+    # USD 54.4 Billion by 2034", "Market to Hit USD 163.7 Billion by 2034".
+    re.compile(r"\bmarket\b(?:\s+size)?\s+(?:is\s+)?(?:worth|valued\s+at|projected\s+to\s+(?:reach|hit)|"
+               r"expected\s+to\s+(?:reach|hit)|set\s+to\s+(?:reach|hit)|to\s+(?:reach|hit|approach|surpass|exceed|"
+               r"top|cross|grow\s+to))\s+" + _MARKET_FORECAST_AMOUNT + r".{0,60}?\bby\s+20\d\d\b",
+               re.IGNORECASE),
+    re.compile(r"\bmarket\b.{0,120}\bcagr\b|\bcagr\b.{0,120}\bmarket\b", re.IGNORECASE),
+)
+
+# Outlets' own labels. A labelled analysis or opinion piece is Early at
+# most even when it names an amount ("[Focus] TSMC's $22.6B Texas Bet
+# Sets Up 2nm Showdown"): the concrete-action exception never applies.
+_LABEL_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
+    "opinion_label": (
+        re.compile(r"^\W*(?:op-ed|opinion|commentary|column|editorial|viewpoint|guest\s+post)\s*[:|\u2014\u2013-]",
+                   re.IGNORECASE),
+        re.compile(r"^\s*\[(?:opinion|column|editorial|viewpoint|commentary|op-ed)\]", re.IGNORECASE),
+    ),
+    "analysis_label": (
+        re.compile(r"^\W*(?:analysis|explainer|in[\s-]depth|insight|focus)\s*[:|\u2014\u2013]", re.IGNORECASE),
+        re.compile(r"^\s*\[(?:focus|analysis|in-depth|in\s+depth|explainer|insight|news\s+analysis|deep\s+dive)\]",
+                   re.IGNORECASE),
+    ),
+}
+
+_COMMENTARY_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
+    "opinion": (
+        # "Nvidia should ... cut its guidance, Klay's Aadil Ebrahim says":
+        # a recommendation, attributed to one person at the end.
+        re.compile(r"\bshould\b.{0,160},\s*[^,]{2,80}\s(?:says|said|argues|writes|thinks)\s*$", re.IGNORECASE),
+    ),
+    "analysis_or_explainer": (
+        re.compile(r"\b(?:can(?:['\u2019]|no)t|won['\u2019]t)\s+(?:fix|solve|save|close)\b", re.IGNORECASE),
+        re.compile(r"\bwhat\s+it\s+takes\s+to\b|\bwhat\s+you\s+need\s+to\s+know\b|\beverything\s+we\s+know\b",
+                   re.IGNORECASE),
+        re.compile(r"\bexplained\b|\bexplainer\b|\bdeep\s+dive\b", re.IGNORECASE),
+        re.compile(r"^\W*sponsored\s*[:|\u2014\u2013-]|\b(?:sponsored|partner)\s+content\b", re.IGNORECASE),
+    ),
+    "hobby_project": (
+        re.compile(r"^\W*dev['\u2019]?s\b|\b(?:hobbyist|homebrew|modder|modders|enthusiast['\u2019]?s?|fan-made)\b",
+                   re.IGNORECASE),
+        re.compile(r"^\W*open[- ]source\s+(?:program|tool|project|app|utility|driver|software|hack)\b", re.IGNORECASE),
+    ),
+    "product_lifecycle": (
+        re.compile(r"\bend[- ]of[- ](?:support|life|sale|servicing)\b|\bextended\s+security\s+updates\b",
+                   re.IGNORECASE),
+        re.compile(r"\b(?:support|updates)\s+(?:ends|end|ending)\b|\bends\s+support\b", re.IGNORECASE),
+    ),
+    # Rule 3b: a patent grant or filing is Early at most. Never a patent
+    # lawsuit, verdict, licence or royalty, which can be a material event.
+    "patent": (
+        re.compile(r"\b(?:secures?|secured|securing|granted|grants?|wins?|won|receives?|received|files?|filed|"
+                   r"filing|obtains?|obtained|awarded|earns?|earned|registers?|registered|acquires?\s+)"
+                   r"\b.{0,50}\bpatents?\b|\bpatents?\s+(?:granted|awarded|filed|registered|approved)\b",
+                   re.IGNORECASE),
+    ),
+    # Rule 3d: a race / showdown / rivalry frame. Never a legal, proxy,
+    # takeover or bidding battle, which is a company event.
+    "competition_framing": (
+        re.compile(r"\b(?:race|races|showdown|rivalry|duel|head-to-head)\b", re.IGNORECASE),
+        re.compile(r"\btests?\b.{0,60}\bcrown\b", re.IGNORECASE),
+        re.compile(r"(?<!legal\s)(?<!court\s)(?<!proxy\s)(?<!takeover\s)(?<!bidding\s)(?<!patent\s)"
+                   r"(?<!antitrust\s)\bbattles?\b", re.IGNORECASE),
+    ),
+}
+_PATENT_EXCLUSION_PATTERN = re.compile(
+    r"\b(?:infring\w*|lawsuits?|suits?|sues?|sued|suing|litigation|dispute|court|itc|verdict|damages|"
+    r"royalt\w*|licen[cs]\w*|invalidat\w*)\b",
+    re.IGNORECASE,
+)
+
+# A concrete company action with an amount keeps a rule-3 headline's
+# tier. Both halves are needed: an action word alone ("cut its guidance"
+# as advice) or a figure alone ("a $30B backlog") is not enough.
+_CONCRETE_ACTION_PATTERN = re.compile(
+    r"\b(?:acquir(?:e|es|ed|ing)|acquisition|takeover|buys?|bought|merg(?:e|es|ed|er)|deal|contract|"
+    r"orders?|agreement|signs?|signed|wins?|won|awarded|invest(?:s|ed|ing|ment)?|bets?|commit(?:s|ted|ting|ment)?|capex|capital\s+"
+    r"(?:expenditure|spending)|spend(?:s|ing)?|raises?|raised|cuts?|lifts?|lowers?|lowered|slash(?:es|ed)?|"
+    r"trims?|guidance|forecast|lay(?:s|ing)?\s+off|laid\s+off|layoffs?|job\s+cuts|stake)\b",
+    re.IGNORECASE,
+)
+_CONCRETE_AMOUNT_PATTERN = re.compile(
+    r"(?:\$|us\$|usd\s?|\u20ac|eur\s?|\u00a3|\u00a5|\u20a9|krw\s?|jpy\s?)\s?\d[\d,.]*"
+    r"|\b\d[\d,.]*\s*(?:billion|million|trillion|bn|mn)\s+(?:won|yen|dollars|euros|yuan)\b"
+    r"|\b\d[\d,.]*\s*(?:trillion|billion)\s+won\b"
+    r"|\b\d[\d,]*\s+(?:jobs|employees|workers|staff|positions|roles)\b",
+    re.IGNORECASE,
+)
+
+# Rule 3a: third-party estimates. A market-share figure, a research
+# firm's or a broker's number, an analyst forecast, a price target or a
+# rating change is someone else's estimate, not the company's own act.
+# A company's own guidance change ("Micron cuts its revenue forecast")
+# names the company as the actor and is never matched here.
+_BROKERS = (
+    r"goldman\s+sachs|morgan\s+stanley|jp\s?morgan|j\.p\.\s+morgan|citi(?:group)?|ubs|jefferies|bernstein|"
+    r"mizuho|nomura|macquarie|bofa(?:\s+securities)?|bank\s+of\s+america|barclays|hsbc|deutsche\s+bank|"
+    r"evercore(?:\s+isi)?|wedbush|td\s+cowen|piper\s+sandler|needham|raymond\s+james|loop\s+capital|rosenblatt|"
+    r"keybanc|oppenheimer|cantor\s+fitzgerald|bnp\s+paribas|clsa|daiwa|smbc\s+nikko|kis|"
+    r"korea\s+investment(?:\s+&\s+securities)?|kb\s+securities|mirae\s+asset(?:\s+securities)?|kiwoom(?:\s+securities)?|"
+    r"nh\s+investment(?:\s+&\s+securities)?|samsung\s+securities|shinhan(?:\s+securities)?|hana\s+securities|"
+    r"daishin(?:\s+securities)?|meritz(?:\s+securities)?|yuanta(?:\s+securities)?"
+)
+_RESEARCH_FIRMS = (
+    r"trendforce|counterpoint(?:\s+research)?|omdia|idc|gartner|canalys|yole(?:\s+group)?|techinsights|"
+    r"dell['\u2019]oro(?:\s+group)?|strategy\s+analytics|digitimes\s+research"
+)
+_THIRD_PARTY_ESTIMATE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    # Rating changes only: never "Intel upgrades bundle CPU coolers" or
+    # "SK hynix upgrades Japan operations" (a company's own upgrade).
+    re.compile(r"\bprice\s+targets?\b|\b(?:up|down)graded\s+(?:by|to)\b|\bcredit\s+(?:rating\s+)?(?:up|down)grades?\b"
+               r"|\bpossible\s+downgrade\b|\b(?:up|down)grades?\b.{0,40}\b(?:rating|to\s+(?:buy|sell|hold|neutral|"
+               r"overweight|underweight|equal[- ]weight|outperform|underperform|market\s+perform))\b",
+               re.IGNORECASE),
+    re.compile(r"\banalysts?\s+(?:expects?|sees?|says?|estimates?|forecasts?|predicts?|projects?|warns?|believes?|"
+               r"thinks?)\b|\b(?:analyst|consensus|street)\s+(?:estimates?|forecasts?|expectations?)\b",
+               re.IGNORECASE),
+    # "Samsung Earnings Forecast Cut as ...": a forecast changed with no
+    # company as the actor.
+    re.compile(r"\b(?:earnings|profit|revenue|sales|eps|operating[- ]profit|net[- ]profit)\s+(?:forecasts?|"
+               r"estimates?|projections?|outlook)\s+(?:cut|raised|lowered|trimmed|slashed|revised|lifted|"
+               r"upgraded|downgraded)\b", re.IGNORECASE),
+    # "Samsung Raises HBM Market Share To 35%": share figures come from
+    # research firms, never from the company's own filing.
+    re.compile(r"\bmarket\s+share\b.{0,40}?\d+(?:\.\d+)?\s*(?:%|percent\b|per\s+cent\b)"
+               r"|\d+(?:\.\d+)?\s*(?:%|percent|per\s+cent)\s+(?:global\s+)?market\s+share\b",
+               re.IGNORECASE),
+    re.compile(r"\b(?:" + _RESEARCH_FIRMS + r")\b", re.IGNORECASE),
+    re.compile(r":\s*(?:" + _BROKERS + r")\s*$", re.IGNORECASE),
+    re.compile(r"^\W*(?:" + _BROKERS + r")\s+(?:cuts?|raises?|lifts?|lowers?|trims?|hikes?|slashes)\b.{0,60}"
+               r"\b(?:targets?|forecasts?|estimates?|ratings?|outlook)\b"
+               r"|^\W*(?:" + _BROKERS + r")\s+(?:sees?|expects?|forecasts?|predicts?|estimates?|initiates?|"
+               r"upgrades?|downgrades?)\b",
+               re.IGNORECASE),
+)
+# For a third-party estimate, only a company's own deal-type action with
+# an amount is an exception. "Cuts", "raises", "forecast" and "guidance"
+# are the estimate itself ("Goldman cuts Samsung price target to $80").
+_FIRM_ACTION_PATTERN = re.compile(
+    r"\b(?:acquir(?:e|es|ed|ing)|acquisition|takeover|merg(?:e|es|ed|er)|deal|contract|orders?|agreement|"
+    r"signs?|signed|wins?|won|awarded|invest(?:s|ed|ing|ment)?|commit(?:s|ted|ting|ment)?|capex|"
+    r"lay(?:s|ing)?\s+off|laid\s+off|layoffs?|job\s+cuts|stake"
+    r"|cut(?:s|ting)?\s+[\d,.]+\s+(?:jobs|employees|workers|staff|positions|roles))\b",
+    re.IGNORECASE,
+)
+
+# Rule 3c: statement-only headlines. An attribution ("..., says X",
+# "X says ...") with no company action verb anywhere in the headline. A
+# statement that announces an action keeps its tier: "X says it will cut
+# 1,000 jobs", "X says it has halted shipments", "..., sources say" after
+# "halts China shipments".
+_STATEMENT_ATTRIBUTION_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?:,|['\u2019\"\u201d])\s*['\u2019\"\u201d]?\s*[^,]{1,80}?\s(?:says|said|claims|warns|argues|"
+               r"insists|admits|tells\s+\w+)\s*$", re.IGNORECASE),
+    re.compile(r",\s*(?:says|said|claims|warns|argues|according\s+to)\s+[^,]{1,80}$", re.IGNORECASE),
+    re.compile(r"^[^,:;]{2,80}?\s(?:says|say|said|tells|told|warns|claims|argues|insists|admits|believes|thinks)\b",
+               re.IGNORECASE),
+)
+_STATEMENT_ACTION_VERBS = (
+    "acquire acquires acquired acquiring buy buys bought buying sell sells sold selling sign signs signed "
+    "invest invests invested investing build builds built building open opens opened close closes closed "
+    "shut shuts halt halts halted halting suspend suspends suspended cancel cancels cancelled canceled "
+    "scrap scraps scrapped drop drops dropped cut cuts cutting slash slashes slashed hire hires hired "
+    "fire fires fired raise raises raised lower lowers lowered launch launches launched ship ships shipped "
+    "shipping order orders ordered win wins won award awards awarded sue sues sued file files filed "
+    "appoint appoints appointed name names named resign resigns resigned recall recalls recalled "
+    "delay delays delayed ban bans banned block blocks blocked approve approves approved settle settles "
+    "settled pay pays paid merge merges merged expand expands expanded stop stops stopped pause pauses "
+    "paused exit exits exited restrict restricts restricted require requires required investigate "
+    "investigates investigated investigating probe probes probed charge charges charged indict indicts "
+    "indicted fine fines fined release releases released unveil unveils unveiled announce announces "
+    "announced commit commits committed pledge pledges pledged agree agrees agreed tap taps tapped "
+    "select selects selected supply supplies supplied deliver delivers delivered deploy deploys deployed "
+    "license licenses licensed partner partners partnered retire retires retired spin spins reinstate "
+    "reinstates reinstated hike hikes hiked fix fixes fixed patch patches patched"
+).split()
+_STATEMENT_ACTION_PATTERN = re.compile(
+    r"\b(?:" + "|".join(_STATEMENT_ACTION_VERBS) + r"|lay(?:s|ing)?\s+off|laid\s+off|layoffs?|job\s+cuts|"
+    r"deal|contract|acquisition|takeover)\b",
+    re.IGNORECASE,
+)
+
+#: Rule-3 kinds in the order they are reported. A headline is capped by
+#: the first kind it matches whose exception does not apply.
+_COMMENTARY_KIND_ORDER: tuple[str, ...] = (
+    "opinion_label", "analysis_label", "opinion", "analysis_or_explainer", "hobby_project",
+    "product_lifecycle", "third_party_estimate", "patent", "statement_only", "competition_framing",
+)
+
+_MARKET_COLUMN_REASON = "market_column"
+_RESEARCH_REPORT_REASON = "research_report"
+_COMMENTARY_CAP_REASON = "commentary_cap"
+
+
+def market_column_hit(headline: str | None) -> str | None:
+    """Pure. "personal_investing" or "market_wrap" when the HEADLINE is
+    a personal-investing or market-wrap column (rule 1), else None."""
+    if not headline:
+        return None
+    for kind, patterns in _MARKET_COLUMN_PATTERNS.items():
+        if any(pattern.search(headline) for pattern in patterns):
+            return kind
+    return None
+
+
+def research_report_hit(headline: str | None) -> str | None:
+    """Pure. "vendor" or "market_forecast" when the HEADLINE is a
+    market-research report release (rule 2), else None."""
+    if not headline:
+        return None
+    if _RESEARCH_REPORT_VENDOR_PATTERN.search(headline):
+        return "vendor"
+    if any(pattern.search(headline) for pattern in _RESEARCH_REPORT_PATTERNS):
+        return "market_forecast"
+    return None
+
+
+def reports_concrete_action(headline: str | None) -> bool:
+    """Pure. True when the HEADLINE reports a company action AND an
+    amount (money or a job count): the rule-3 exception."""
+    if not headline:
+        return False
+    return bool(_CONCRETE_ACTION_PATTERN.search(headline) and _CONCRETE_AMOUNT_PATTERN.search(headline))
+
+
+def _commentary_kind_matches(kind: str, headline: str) -> bool:
+    if kind in _LABEL_PATTERNS:
+        return any(p.search(headline) for p in _LABEL_PATTERNS[kind])
+    if kind in _COMMENTARY_PATTERNS:
+        if not any(p.search(headline) for p in _COMMENTARY_PATTERNS[kind]):
+            return False
+        return not (kind == "patent" and _PATENT_EXCLUSION_PATTERN.search(headline))
+    if kind == "third_party_estimate":
+        return any(p.search(headline) for p in _THIRD_PARTY_ESTIMATE_PATTERNS)
+    if kind == "statement_only":
+        return (
+            any(p.search(headline) for p in _STATEMENT_ATTRIBUTION_PATTERNS)
+            and not _STATEMENT_ACTION_PATTERN.search(headline)
+        )
+    raise ValueError(kind)
+
+
+def _commentary_exception_applies(kind: str, headline: str) -> bool:
+    """The concrete-action exception for one rule-3 kind. Never for an
+    outlet's analysis or opinion label; for a third-party estimate only
+    a company's own deal-type action with an amount."""
+    if kind in _LABEL_PATTERNS:
+        return False
+    if kind == "third_party_estimate":
+        return bool(_FIRM_ACTION_PATTERN.search(headline) and _CONCRETE_AMOUNT_PATTERN.search(headline))
+    return reports_concrete_action(headline)
+
+
+def commentary_matches(headline: str | None) -> tuple[tuple[str, bool], ...]:
+    """Pure. Every rule-3 kind the HEADLINE matches, in report order,
+    each with whether its concrete-action exception keeps the tier."""
+    if not headline:
+        return ()
+    return tuple(
+        (kind, _commentary_exception_applies(kind, headline))
+        for kind in _COMMENTARY_KIND_ORDER if _commentary_kind_matches(kind, headline)
+    )
+
+
+def commentary_hit(headline: str | None) -> str | None:
+    """Pure. The rule-3 kind that caps the HEADLINE at Watchlist: the
+    first kind it matches whose exception does not apply, else None."""
+    for kind, kept in commentary_matches(headline):
+        if not kept:
+            return kind
+    return None
+
+
+def filler_background_reason(headline: str | None) -> str | None:
+    """Pure. The Background reason for rules 1-2 ("market_column:<kind>"
+    or "research_report:<kind>"), else None."""
+    column = market_column_hit(headline)
+    if column is not None:
+        return f"{_MARKET_COLUMN_REASON}:{column}"
+    report = research_report_hit(headline)
+    if report is not None:
+        return f"{_RESEARCH_REPORT_REASON}:{report}"
+    return None
+
+
+def cap_commentary(
+    tier: NewsMaterialityTier, reasons: tuple[str, ...], headline: str | None,
+) -> tuple[NewsMaterialityTier, tuple[str, ...]]:
+    """Pure. Rule 3: a HIGH_SIGNAL commentary headline drops to
+    WATCHLIST, the original gate kept behind "commentary_cap:<kind>:".
+    Never raises a tier; anything else passes through."""
+    if tier is not NewsMaterialityTier.HIGH_SIGNAL:
+        return tier, reasons
+    kind = commentary_hit(headline)
+    if kind is None:
+        return tier, reasons
+    capped_from = reasons[0] if reasons else "unknown"
+    return NewsMaterialityTier.WATCHLIST, (f"{_COMMENTARY_CAP_REASON}:{kind}:{capped_from}",) + reasons
+
+
 # --- Gate G: leadership / governance change -----------------------
 # A change at the top of a company is a material event with no number
 # in it, so none of the existing gates reliably catch one. Gate A2 is
@@ -2680,10 +3077,23 @@ def classify_editorial_story(
     text = _combined_text(headline, excerpt)
     is_independent_news = source_category == SourceCategory.INDEPENDENT_NEWS
     is_primary_disclosure = _editorial_is_primary_disclosure(text, source_category)
+    # Personal-investing / market-wrap columns and market-research
+    # report releases are Background (2026-12-18, rules 1-2). A filing
+    # or regulator action is never one, whatever its headline says.
+    filler = None if is_primary_disclosure else filler_background_reason(headline)
+    if filler is not None:
+        return NewsMaterialityTier.BACKGROUND, (filler,)
     combined = _classify_core(
         text, is_primary_disclosure=is_primary_disclosure,
         is_independent_news=is_independent_news, headline=headline or "",
     )
-    return _apply_headline_ceiling(
+    tier, reasons = _apply_headline_ceiling(
         combined, headline or "", is_primary_disclosure=is_primary_disclosure,
     )
+    if is_primary_disclosure:
+        # A filing or regulator action on the editorial lane keeps its
+        # tier: its headline is a form or docket line, not commentary.
+        return tier, reasons
+    # Opinion, analysis, explainers, hobby projects and lifecycle notes
+    # are never High (2026-12-18, rule 3).
+    return cap_commentary(tier, reasons, headline)
