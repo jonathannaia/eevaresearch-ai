@@ -32,7 +32,7 @@ from streamlit.testing.v1 import AppTest
 from src.config.settings import Settings
 from src.data_access import backend_factory
 from src.models.models import CandidateSignal, CandidateStatus, ExtractionState, FilingEvent, StateTransition
-from src.ui.pages.radar_inbox import _load_dashboard_snapshot
+from src.ui.pages.radar_inbox import _edinet_scope_line, _load_dashboard_snapshot
 
 from tests._postgres_test_support import pg_isolated_dsn  # noqa: F401
 
@@ -92,10 +92,44 @@ def _postgres_settings(dsn: str, **overrides) -> Settings:
     return Settings(**fields)
 
 
+def _ready_postgres_settings(dsn: str, **overrides) -> Settings:
+    """_postgres_settings for a real test schema, with EDGAR and DART
+    genuinely ready.
+
+    On Postgres, EDGAR and DART readiness read resolved identifiers from
+    the database (Durable-State Phase 4M-0), and each needs EVERY tracked
+    company resolved. A fresh test schema has none, so the page stopped
+    at "Latest Filings is not configured" before reading any candidate:
+    the tests that looked for a candidate failed, and the ones that
+    checked for an absence (no mutation, no signal, stable order) passed
+    without the page ever reading one. This seeds a synthetic identifier
+    for every tracked EDGAR and DART company, from the registry itself,
+    the same way the JSON tests seed edgar_ciks.json and the SQLite tests
+    use tests/dart_registry_fixtures.seed_sqlite_identifiers."""
+    from src.config.tracked_companies import get_tracked_companies_for_source
+    from src.data_access.postgres_state_db import identifier_repository as postgres_identifiers
+
+    settings = _postgres_settings(dsn, **overrides)
+    conn = backend_factory._require_postgres_connection(settings)
+    try:
+        for source, prefix in (("SEC EDGAR", "SYNTHCIK"), ("OpenDART / DART", "SYNTHCORP")):
+            for company in get_tracked_companies_for_source(source):
+                postgres_identifiers.upsert_resolved_identifier(
+                    conn, source, company.krx_code,
+                    postgres_identifiers.ResolvedIdentifierRecord(
+                        identifier=f"{prefix}{company.krx_code}", display_name=company.name,
+                        resolution_method="synthetic test fixture", retrieved_at="2026-08-01T00:00:00+00:00",
+                    ),
+                )
+    finally:
+        conn.close()
+    return settings
+
+
 # --- Postgres dashboard configuration renders persisted worker-style candidates ---
 
 def test_postgres_dashboard_configuration_renders_persisted_candidate(pg_isolated_dsn):
-    settings = _postgres_settings(pg_isolated_dsn)
+    settings = _ready_postgres_settings(pg_isolated_dsn)
     filing = _edgar_filing(
         "0001045810-26-000099", "NVIDIA", "2026-08-20",
         "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000099/",
@@ -115,7 +149,7 @@ def test_postgres_dashboard_configuration_renders_persisted_candidate(pg_isolate
 
 
 def test_edinet_scope_line_reflects_postgres_persisted_counts(pg_isolated_dsn):
-    settings = _postgres_settings(pg_isolated_dsn, edinet_subscription_key="test-key")
+    settings = _ready_postgres_settings(pg_isolated_dsn, edinet_subscription_key="test-key")
     filing = FilingEvent(
         rcept_no="S100EDINET1", corp_code="E00001", corp_name="SoftBank Group", stock_code="9984",
         report_nm="有価証券報告書", rcept_dt="2026-08-15", flr_nm="SoftBank Group",
@@ -127,14 +161,23 @@ def test_edinet_scope_line_reflects_postgres_persisted_counts(pg_isolated_dsn):
         [_needs_review_candidate("edinet-cand-pg-1", filing)]
     )
 
+    # The line itself, read through Postgres. It is no longer shown on the
+    # public page: commit 448d014 ("Remove public Radar workflow controls
+    # and unsupported dashboard status copy") removed it, and 6a1193a
+    # retired the JSON test that read it off the page. This test asserted
+    # it on the page, so it failed; it now checks the function's Postgres
+    # counts directly, and that the page does not display the line.
+    line = _edinet_scope_line(settings.cache_dir, settings)
+    assert "FilingEvents: 1" in line
+    assert "CandidateSignals: 1" in line
+
     with patch("src.ui.pages.radar_inbox.get_settings", return_value=settings):
         at = AppTest.from_file(str(_HARNESS), default_timeout=10)
         at.run()
 
     assert not at.exception
     all_text = " ".join(m.value for m in at.markdown)
-    assert "FilingEvents: 1" in all_text
-    assert "CandidateSignals: 1" in all_text
+    assert "FilingEvents:" not in all_text
 
 
 # --- Incomplete/unavailable Postgres reads degrade safely ---
@@ -200,7 +243,7 @@ def test_postgres_backend_broken_with_no_source_ready_shows_not_configured_safel
 # --- Deterministic ordering ---
 
 def test_candidate_ordering_is_deterministic_across_repeated_renders_with_same_date_ties(pg_isolated_dsn):
-    settings = _postgres_settings(pg_isolated_dsn)
+    settings = _ready_postgres_settings(pg_isolated_dsn)
     same_date = "2026-08-20"
     edgar_filing = _edgar_filing("0001045810-26-000100", "NVIDIA", same_date, "https://example.invalid/edgar-tie")
     dart_filing = _dart_filing("20260820000100", same_date.replace("-", ""))
@@ -220,13 +263,16 @@ def test_candidate_ordering_is_deterministic_across_repeated_renders_with_same_d
         all_text = " ".join(m.value for m in at.markdown)
         orders.append((all_text.find("NVIDIA"), all_text.find("실적 발표")))
 
+    # Both items must actually be on the page: without ready settings the
+    # page showed neither, and (-1, -1) == (-1, -1) passed vacuously.
+    assert -1 not in orders[0]
     assert orders[0] == orders[1]  # identical relative order on every render
 
 
 # --- Provider labels and canonical source links ---
 
 def test_provider_label_and_canonical_source_url_render_for_postgres_candidate(pg_isolated_dsn):
-    settings = _postgres_settings(pg_isolated_dsn)
+    settings = _ready_postgres_settings(pg_isolated_dsn)
     source_url = "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/"
     filing = _edgar_filing("0001045810-26-000101", "NVIDIA", "2026-08-21", source_url)
     backend_factory.get_candidate_repository(settings, "SEC EDGAR").upsert_new_candidates(
@@ -238,7 +284,16 @@ def test_provider_label_and_canonical_source_url_render_for_postgres_candidate(p
         at.run()
 
     assert not at.exception
-    assert any(source_url == lb.url for lb in at.get("link_button"))
+    # The public card links the primary filing document, not the bare
+    # accession directory listing (commit 33630f9, "Fix public EDGAR
+    # filing link to open the primary document, not the raw directory";
+    # radar_card._public_source_url). The fixture sets
+    # primary_document="doc.htm", so the canonical link is the directory
+    # URL plus that official document name, and the bare directory URL
+    # itself must never be what the card links to.
+    link_urls = [lb.url for lb in at.get("link_button")]
+    assert source_url + "doc.htm" in link_urls
+    assert source_url not in link_urls
     all_text = " ".join(m.value for m in at.markdown)
     assert "SEC EDGAR" in all_text
 
@@ -246,7 +301,7 @@ def test_provider_label_and_canonical_source_url_render_for_postgres_candidate(p
 # --- Bare filing (no matching candidate) still renders directly ---
 
 def test_bare_filing_with_no_candidate_renders_directly_not_hidden(pg_isolated_dsn):
-    settings = _postgres_settings(pg_isolated_dsn)
+    settings = _ready_postgres_settings(pg_isolated_dsn)
     filing = _edgar_filing("0001045810-26-000102", "NVIDIA", "2026-08-22", "https://example.invalid/no-candidate")
     # A bare filing event with no matching candidate — a real event the
     # scan rules simply didn't flag. Unify-Radar-into-Latest-Filings pass:
@@ -263,13 +318,18 @@ def test_bare_filing_with_no_candidate_renders_directly_not_hidden(pg_isolated_d
     assert not at.exception
     all_text = " ".join(m.value for m in at.markdown)
     assert "NVIDIA" in all_text
-    assert "8-K filing" in all_text
+    # The card shows the clean, mapped EDGAR title, never the raw
+    # report_nm (commit 1b781ee, "Improve public filing summaries and
+    # suppress raw XBRL text"; same expectation as
+    # tests/test_radar_card_public_contract.py's EDGAR fixture test).
+    assert "Current Report — Form 8-K" in all_text
+    assert "8-K filing" not in all_text
 
 
 # --- No writes / no status mutation during bare render; Signals stays PUBLISHED-only ---
 
 def test_bare_render_never_changes_a_postgres_backed_candidates_status_or_version(pg_isolated_dsn):
-    settings = _postgres_settings(pg_isolated_dsn)
+    settings = _ready_postgres_settings(pg_isolated_dsn)
     filing = _edgar_filing("0001045810-26-000103", "NVIDIA", "2026-08-23", "https://example.invalid/no-mutate")
     candidate = _needs_review_candidate("edgar-cand-nomutate", filing)
     repo = backend_factory.get_candidate_repository(settings, "SEC EDGAR")
@@ -287,7 +347,7 @@ def test_bare_render_never_changes_a_postgres_backed_candidates_status_or_versio
 
 
 def test_rendering_a_non_published_postgres_candidate_produces_no_signal(pg_isolated_dsn):
-    settings = _postgres_settings(pg_isolated_dsn)
+    settings = _ready_postgres_settings(pg_isolated_dsn)
     filing = _edgar_filing("0001045810-26-000104", "NVIDIA", "2026-08-24", "https://example.invalid/no-signal")
     candidate = _needs_review_candidate("edgar-cand-nosignal", filing)
     backend_factory.get_candidate_repository(settings, "SEC EDGAR").upsert_new_candidates([candidate])
@@ -301,28 +361,56 @@ def test_rendering_a_non_published_postgres_candidate_produces_no_signal(pg_isol
     assert signals == []
 
 
-# --- Review controls remain available for Postgres-backed candidates (Decision 1) ---
+# --- Publishing a Postgres-backed candidate still works; the public page has no controls ---
+#
+# This used to type a note and click the Radar page's Publish button.
+# Commit 448d014 ("Remove public Radar workflow controls and unsupported
+# dashboard status copy") removed Publish/Monitor/Exclude and the note
+# field from the public page, and tests/test_radar_public_read_only.py
+# (commit 6a1193a) now pins that contract for the JSON path, so the
+# button this test clicked no longer exists (KeyError on the note field).
+# What Decision 1 protected was that a Postgres-backed candidate can be
+# reviewed and published; that write path is review_actions.
+# record_review_decision, the function the button called. The test now
+# drives it directly and keeps every original storage assertion, and it
+# checks the Postgres-backed card renders with no review control.
 
 def test_publish_action_still_works_for_a_postgres_backed_candidate(pg_isolated_dsn):
-    settings = _postgres_settings(pg_isolated_dsn)
+    from src.data_access.edgar import edgar_pipeline
+    from src.logic.review_actions import record_review_decision
+
+    settings = _ready_postgres_settings(pg_isolated_dsn)
     filing = _edgar_filing("0001045810-26-000105", "NVIDIA", "2026-08-25", "https://example.invalid/publish")
     candidate = _needs_review_candidate("edgar-cand-publish-pg", filing)
     repo = backend_factory.get_candidate_repository(settings, "SEC EDGAR")
-    repo.upsert_new_candidates([candidate])
+    try:
+        repo.upsert_new_candidates([candidate])
 
-    with patch("src.ui.pages.radar_inbox.get_settings", return_value=settings):
-        at = AppTest.from_file(str(_HARNESS), default_timeout=10)
-        at.run()
-        at.text_input(key=f"radar-review-note-{candidate.id}").set_value("Confirmed material.")
-        at.run()
-        publish_button = next(b for b in at.button if b.key == f"publish-{candidate.id}")
-        publish_button.click()
-        at.run()
+        with patch("src.ui.pages.radar_inbox.get_settings", return_value=settings):
+            at = AppTest.from_file(str(_HARNESS), default_timeout=10)
+            at.run()
+        assert not at.exception
+        assert "NVIDIA" in " ".join(m.value for m in at.markdown)
+        review_keys = [
+            f"publish-{candidate.id}", f"monitor-{candidate.id}", f"exclude-{candidate.id}",
+        ]
+        assert not [b.key for b in at.button if b.key in review_keys]
+        assert not [t.key for t in at.text_input if t.key == f"radar-review-note-{candidate.id}"]
 
-    assert not at.exception
-    reloaded = repo.get_candidate(candidate.id)
-    assert reloaded.status == CandidateStatus.PUBLISHED
-    assert reloaded.reviewed_note == "Confirmed material."
+        published = record_review_decision(
+            settings.cache_dir, candidate.id, edgar_pipeline.CANDIDATE_STORE_FILENAME,
+            CandidateStatus.PUBLISHED, "Confirmed material.", settings=settings,
+        )
+        assert published is not None
 
-    signals = backend_factory.get_signal_repository(settings).get_all_signals()
-    assert [s.id for s in signals] == [f"signal-{candidate.id}"]
+        reloaded = repo.get_candidate(candidate.id)
+        assert reloaded.status == CandidateStatus.PUBLISHED
+        assert reloaded.reviewed_note == "Confirmed material."
+
+        signal_repository = backend_factory.get_signal_repository(settings)
+        signals = signal_repository.get_all_signals()
+        assert [s.id for s in signals] == [f"signal-{candidate.id}"]
+    finally:
+        # Close what this test holds before the fixture drops the schema
+        # (see tests/_postgres_test_support._drop_isolation_schema).
+        repo.conn.close()

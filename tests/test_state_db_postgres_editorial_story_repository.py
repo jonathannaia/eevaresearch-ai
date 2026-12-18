@@ -120,7 +120,14 @@ def test_upsert_new_stories_leaves_existing_entry_untouched(pg_conn):
 
 
 def test_upsert_new_stories_across_two_calls_accumulates(pg_conn):
+    # Two different stories need two different URLs: the schema keeps
+    # source_url unique (idx_editorial_stories_url, added with this table
+    # in the same commit as this test), and production ids are derived
+    # from the URL, so one URL never carries two ids there. Both stories
+    # used _story()'s default URL, so the second insert hit that index.
     editorial_story_repository.upsert_new_stories(pg_conn, [_story("editorial-a")])
-    editorial_story_repository.upsert_new_stories(pg_conn, [_story("editorial-b")])
+    editorial_story_repository.upsert_new_stories(
+        pg_conn, [_story("editorial-b", source_url="https://www.cnbc.com/2026/09/12/oracle-ai-cloud-b.html")],
+    )
     loaded = editorial_story_repository.load_stories(pg_conn)
     assert set(loaded.keys()) == {"editorial-a", "editorial-b"}

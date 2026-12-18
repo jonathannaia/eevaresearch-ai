@@ -29,7 +29,7 @@ repositories already reuse it without being "Radar."
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import date
 from pathlib import Path
 from typing import Protocol
@@ -268,30 +268,57 @@ class SqliteDailyNewsScanStatusRepository:
         sqlite_daily_news_scan_status.upsert_worker_status(self.conn, status)
 
 
+def _as_protocol_type(protocol_type, status):
+    """The protocol's own status object for a status read from Postgres.
+
+    postgres_state_db/daily_news_scan_status_repository.py keeps its own
+    copies of the three status dataclasses (that package shares no code
+    with state_db by design), so a Postgres read returned objects of a
+    different class from the ones this module's protocol promises. Field
+    for field they are the same, but `==` against a protocol object was
+    always False and `isinstance` failed, on the production backend only.
+    Converted here, at the one place both types meet. A field missing on
+    the Postgres side raises rather than defaulting, and
+    tests/test_daily_news_backend.py pins the two field lists equal."""
+    if status is None:
+        return None
+    return protocol_type(**{field.name: getattr(status, field.name) for field in fields(protocol_type)})
+
+
 @dataclass(frozen=True)
 class PostgresDailyNewsScanStatusRepository:
     conn: psycopg.Connection
 
     def get_feed_status(self, company_name: str) -> DailyNewsFeedScanStatus | None:
-        return postgres_daily_news_scan_status.get_feed_status(self.conn, company_name)
+        return _as_protocol_type(
+            DailyNewsFeedScanStatus, postgres_daily_news_scan_status.get_feed_status(self.conn, company_name),
+        )
 
     def get_all_feed_statuses(self) -> dict[str, DailyNewsFeedScanStatus]:
-        return postgres_daily_news_scan_status.get_all_feed_statuses(self.conn)
+        return {
+            key: _as_protocol_type(DailyNewsFeedScanStatus, status)
+            for key, status in postgres_daily_news_scan_status.get_all_feed_statuses(self.conn).items()
+        }
 
     def upsert_feed_status(self, status: DailyNewsFeedScanStatus) -> None:
         postgres_daily_news_scan_status.upsert_feed_status(self.conn, status)
 
     def get_source_status(self, source_id: str) -> DailyNewsSourceScanStatus | None:
-        return postgres_daily_news_scan_status.get_source_status(self.conn, source_id)
+        return _as_protocol_type(
+            DailyNewsSourceScanStatus, postgres_daily_news_scan_status.get_source_status(self.conn, source_id),
+        )
 
     def get_all_source_statuses(self) -> dict[str, DailyNewsSourceScanStatus]:
-        return postgres_daily_news_scan_status.get_all_source_statuses(self.conn)
+        return {
+            key: _as_protocol_type(DailyNewsSourceScanStatus, status)
+            for key, status in postgres_daily_news_scan_status.get_all_source_statuses(self.conn).items()
+        }
 
     def upsert_source_status(self, status: DailyNewsSourceScanStatus) -> None:
         postgres_daily_news_scan_status.upsert_source_status(self.conn, status)
 
     def get_worker_status(self) -> DailyNewsWorkerStatus | None:
-        return postgres_daily_news_scan_status.get_worker_status(self.conn)
+        return _as_protocol_type(DailyNewsWorkerStatus, postgres_daily_news_scan_status.get_worker_status(self.conn))
 
     def upsert_worker_status(self, status: DailyNewsWorkerStatus) -> None:
         postgres_daily_news_scan_status.upsert_worker_status(self.conn, status)

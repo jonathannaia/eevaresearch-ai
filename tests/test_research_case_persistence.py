@@ -590,7 +590,11 @@ def test_postgres_bulk_query_construction_uses_any():
 
 
 def test_postgres_migration_v5_to_v6_does_not_touch_existing_candidate_row(pg_isolated_connection):
+    import json
+    from datetime import datetime, timezone
+
     from src.data_access.postgres_state_db import candidate_repository as postgres_candidate_repository
+    from src.data_access.postgres_state_db import filing_event_repository as postgres_filing_event_repository
     from src.data_access.postgres_state_db import schema as postgres_schema
     from src.models.models import CandidateSignal, CandidateStatus, FilingEvent
 
@@ -615,17 +619,48 @@ def test_postgres_migration_v5_to_v6_does_not_touch_existing_candidate_row(pg_is
         id="edgar-cand-pg-mig", filing=filing, matched_rules=["financing_or_debt:8-K item 2.03"],
         confidence="Moderate", status=CandidateStatus.CANDIDATE_DETECTED,
     )
-    postgres_candidate_repository.upsert_new_candidates(conn, "SEC EDGAR", [candidate])
-    before = postgres_candidate_repository.get_candidate(conn, "edgar-cand-pg-mig")
+    # Brought in line with the SQLite counterpart above, which commit
+    # 280d5d2 ("Persist translation retry state across database
+    # backends") rewrote this way and whose comment gives the reason:
+    # candidate_repository's insert/read now assume the fully migrated
+    # column set and must not be made tolerant of an older schema
+    # (production always migrates first). Going through
+    # upsert_new_candidates() here failed on a v5 schema with
+    # "column translation_failure_category does not exist". So the row
+    # is written directly with exactly the candidates columns that
+    # existed at v5 (v1, plus v3's four and v4's evidence_source_member),
+    # and the migrated read is compared with the domain object the test
+    # wrote, the same "migrating never corrupts an existing row" proof.
+    postgres_filing_event_repository.upsert_filing_event(conn, filing)
+    now = datetime.now(timezone.utc).isoformat()
+    conn.execute(
+        """
+        INSERT INTO candidates (
+            id, source, filing_corp_code, filing_rcept_no, matched_rules_json, confidence, status,
+            extraction_state, translation_state, excerpt_quality, excerpt_original,
+            title_translation_json, excerpt_translation_json, reviewed_at, reviewed_note,
+            materiality_assessment, excerpt_supplemental, excerpt_retrieved_at, flag_reason_json,
+            evidence_location_json, evidence_source_member, version, created_at, updated_at
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1, %s, %s)
+        """,
+        (
+            candidate.id, filing.source_name, filing.corp_code, filing.rcept_no,
+            json.dumps(list(candidate.matched_rules)), candidate.confidence, candidate.status.value,
+            candidate.extraction_state.value, candidate.translation_state.value, candidate.excerpt_quality.value,
+            candidate.excerpt_original, None, None, candidate.reviewed_at, candidate.reviewed_note,
+            candidate.materiality_assessment, candidate.excerpt_supplemental, candidate.excerpt_retrieved_at,
+            None, None, candidate.evidence_source_member, now, now,
+        ),
+    )
+    conn.commit()
 
     result_version = postgres_schema.migrate(conn)
-    # See the SQLite counterpart's own comment — tracks the current
-    # latest schema version.
-    assert result_version == 9
+    assert result_version == postgres_schema.CURRENT_SCHEMA_VERSION
 
     after = postgres_candidate_repository.get_candidate(conn, "edgar-cand-pg-mig")
-    assert before == after
+    assert after == candidate
     assert postgres_research_repository.get_research_case(conn, "case-does-not-exist") is None
+    assert postgres_research_repository.get_evidence_items_for_case_ids(conn, ["edgar-cand-pg-mig"]) == {}
 
 
 # ============================================================

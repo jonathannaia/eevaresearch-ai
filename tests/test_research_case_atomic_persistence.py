@@ -260,7 +260,14 @@ def test_proof6_postgres_existing_case_id_rejects_whole_bundle(pg_conn):
     second = build_research_case_bundle(case_again, [new_item], [])
     assert postgres_research_repository.insert_research_case_bundle(pg_conn, second) is False
     evidence_result = postgres_research_repository.get_evidence_items_for_case_ids(pg_conn, [case_again.id])
-    assert evidence_result == {}
+    # Was `== {}`, which can never hold: case_again has the SAME id as
+    # `first`, whose own evidence item was persisted by the first insert.
+    # What the proof needs is that the rejected bundle added nothing, so
+    # the case's evidence must be exactly the first bundle's, and the
+    # second bundle's new item must be absent. Stricter than before, not
+    # looser: it pins the whole stored set.
+    assert evidence_result == {case_again.id: first.evidence_items}
+    assert new_item not in evidence_result[case_again.id]
     # Connection stays usable.
     other = _case(trigger_source_id="cand-pg-dup-3")
     assert postgres_research_repository.insert_research_case(pg_conn, other) is True

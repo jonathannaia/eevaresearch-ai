@@ -46,8 +46,8 @@ def _evidence(**overrides) -> CandidateEvidence:
     return CandidateEvidence(**fields)
 
 
-def test_creating_a_candidate_always_persists_its_first_evidence_row(pg_isolated_connection):
-    conn = pg_isolated_connection
+def test_creating_a_candidate_always_persists_its_first_evidence_row(pg_conn):
+    conn = pg_conn
     create_candidate_with_evidence(
         conn, issuer_id="candidate:abc123", legal_name="Example Materials Corp.", native_name="",
         country_or_jurisdiction="Unconfirmed", entity_kind="corporate", coverage_state="Discovered",
@@ -60,8 +60,8 @@ def test_creating_a_candidate_always_persists_its_first_evidence_row(pg_isolated
     assert len(evidence_rows) == 1
 
 
-def test_dedup_key_unique_constraint_prevents_duplicate_evidence(pg_isolated_connection):
-    conn = pg_isolated_connection
+def test_dedup_key_unique_constraint_prevents_duplicate_evidence(pg_conn):
+    conn = pg_conn
     create_candidate_with_evidence(
         conn, issuer_id="candidate:abc123", legal_name="Example Materials Corp.", native_name="",
         country_or_jurisdiction="Unconfirmed", entity_kind="corporate", coverage_state="Discovered",
@@ -73,14 +73,14 @@ def test_dedup_key_unique_constraint_prevents_duplicate_evidence(pg_isolated_con
     assert len(get_evidence_for_issuer(conn, "candidate:abc123")) == 1
 
 
-def test_append_evidence_to_existing_candidate_requires_the_candidate_to_already_exist(pg_isolated_connection):
-    conn = pg_isolated_connection
+def test_append_evidence_to_existing_candidate_requires_the_candidate_to_already_exist(pg_conn):
+    conn = pg_conn
     with pytest.raises(ValueError):
         append_evidence_to_existing_candidate(conn, _evidence(issuer_id="candidate:doesnotexist"), None, "2026-09-01T00:00:00+00:00")
 
 
-def test_list_candidates_filters_by_coverage_state(pg_isolated_connection):
-    conn = pg_isolated_connection
+def test_list_candidates_filters_by_coverage_state(pg_conn):
+    conn = pg_conn
     create_candidate_with_evidence(
         conn, issuer_id="candidate:disc", legal_name="Discovered Co.", native_name="",
         country_or_jurisdiction="Unconfirmed", entity_kind="corporate", coverage_state="Discovered",
@@ -97,8 +97,8 @@ def test_list_candidates_filters_by_coverage_state(pg_isolated_connection):
     assert len(list_candidates(conn)) == 2
 
 
-def test_record_score_updates_cache_and_appends_history(pg_isolated_connection):
-    conn = pg_isolated_connection
+def test_record_score_updates_cache_and_appends_history(pg_conn):
+    conn = pg_conn
     create_candidate_with_evidence(
         conn, issuer_id="candidate:abc123", legal_name="Example Materials Corp.", native_name="",
         country_or_jurisdiction="Unconfirmed", entity_kind="corporate", coverage_state="Discovered",
@@ -113,8 +113,8 @@ def test_record_score_updates_cache_and_appends_history(pg_isolated_connection):
     assert record.composite_score == 0.65
 
 
-def test_transition_state_updates_coverage_state(pg_isolated_connection):
-    conn = pg_isolated_connection
+def test_transition_state_updates_coverage_state(pg_conn):
+    conn = pg_conn
     create_candidate_with_evidence(
         conn, issuer_id="candidate:abc123", legal_name="Example Materials Corp.", native_name="",
         country_or_jurisdiction="Unconfirmed", entity_kind="corporate", coverage_state="Discovered",
@@ -129,8 +129,8 @@ def test_transition_state_updates_coverage_state(pg_isolated_connection):
     assert record.issuer.coverage_state.value == "Archived"
 
 
-def test_identifier_source_native_id_unique_constraint(pg_isolated_connection):
-    conn = pg_isolated_connection
+def test_identifier_source_native_id_unique_constraint(pg_conn):
+    conn = pg_conn
     create_candidate_with_evidence(
         conn, issuer_id="candidate:a", legal_name="A Corp.", native_name="",
         country_or_jurisdiction="Unconfirmed", entity_kind="corporate", coverage_state="Discovered",
@@ -154,8 +154,8 @@ def test_identifier_source_native_id_unique_constraint(pg_isolated_connection):
         ))
 
 
-def test_worker_status_round_trips_and_upserts(pg_isolated_connection):
-    conn = pg_isolated_connection
+def test_worker_status_round_trips_and_upserts(pg_conn):
+    conn = pg_conn
     assert get_worker_status(conn) is None
     upsert_worker_status(conn, CandidateWorkerStatus(
         worker_key="company_discovery", last_tick_started_at="2026-09-01T00:00:00+00:00",
@@ -167,8 +167,8 @@ def test_worker_status_round_trips_and_upserts(pg_isolated_connection):
     assert status.evidence_created_last_run == 3
 
 
-def test_get_aliases_returns_every_known_alias(pg_isolated_connection):
-    conn = pg_isolated_connection
+def test_get_aliases_returns_every_known_alias(pg_conn):
+    conn = pg_conn
     create_candidate_with_evidence(
         conn, issuer_id="candidate:abc123", legal_name="Example Materials Corp.", native_name="",
         country_or_jurisdiction="Unconfirmed", entity_kind="corporate", coverage_state="Discovered",
@@ -181,8 +181,8 @@ def test_get_aliases_returns_every_known_alias(pg_isolated_connection):
 # --- Identity-stability invariant (same proofs as the SQLite sibling) ------
 
 
-def test_duplicate_issuer_id_creation_raises_rather_than_silently_overwriting(pg_isolated_connection):
-    conn = pg_isolated_connection
+def test_duplicate_issuer_id_creation_raises_rather_than_silently_overwriting(pg_conn):
+    conn = pg_conn
     create_candidate_with_evidence(
         conn, issuer_id="candidate:abc123", legal_name="Example Materials Corp.", native_name="",
         country_or_jurisdiction="Unconfirmed", entity_kind="corporate", coverage_state="Discovered",
@@ -203,8 +203,8 @@ def test_duplicate_issuer_id_creation_raises_rather_than_silently_overwriting(pg
     assert len(list_candidates(conn)) == 1
 
 
-def test_issuer_id_and_identity_fields_survive_a_full_lifecycle_unsplit(pg_isolated_connection):
-    conn = pg_isolated_connection
+def test_issuer_id_and_identity_fields_survive_a_full_lifecycle_unsplit(pg_conn):
+    conn = pg_conn
     issuer_id = "candidate:abc123"
     create_candidate_with_evidence(
         conn, issuer_id=issuer_id, legal_name="Example Materials Corp.", native_name="",
