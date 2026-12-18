@@ -39,7 +39,12 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
-from src.data_access.daily_news.company_aliases import CompanyAliasEntry, alias_not_followed_by, build_company_alias_entries
+from src.data_access.daily_news.company_aliases import (
+    CompanyAliasEntry,
+    alias_not_followed_by,
+    alias_not_preceded_by,
+    build_company_alias_entries,
+)
 
 # Exact, approved compound phrases only — every entry here was
 # explicitly approved; do not add, remove, or broaden without a
@@ -100,7 +105,12 @@ def _boundary_pattern(phrase: str, case_sensitive: bool = False) -> re.Pattern[s
         re.escape(tail) + (r"\b" if tail[-1].isascii() and tail[-1].isalnum() else "") for tail in excluded
     )
     guard = r"(?!\s*(?i:" + tails + r"))" if excluded else ""
-    return re.compile(r"\b" + re.escape(phrase) + r"\b" + guard, flags)
+    # A word before the alias that makes it another company's name
+    # ("Hana Micron") gets a negative lookbehind, one per word, since a
+    # lookbehind must have a fixed width (company_aliases.
+    # _ALIAS_NOT_PRECEDED_BY, 2026-12-18).
+    before = "".join(r"(?<!(?i:" + re.escape(word) + r")\s)" for word in alias_not_preceded_by(phrase))
+    return re.compile(before + r"\b" + re.escape(phrase) + r"\b" + guard, flags)
 
 
 def _contains_phrase(text: str, phrase: str, case_sensitive: bool = False) -> bool:

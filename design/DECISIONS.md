@@ -7080,3 +7080,79 @@ the page body, so a cache miss held the whole screen blank. Behind them:
 - **Error details unchanged.** There is no admin-only error display today, and
   `client.showErrorDetails` is global, so it was left as it was. Hiding
   details from readers while keeping them for admins needs its own change.
+
+## 2026-12-18: five High-tier fixes: bare names, untagged cap, consumer news, EDGAR initials, 8-K 5.02
+
+All five were found in production's 7-day High list on 2026-12-18.
+
+**"Micron", "AMD" and "Hyosung Heavy" are brand aliases**, by the same rule
+as "Marvell" and "Samsung" (PR 175).
+- "Micron" is guarded two ways. It is not matched after "Hana", because
+  Hana Micron is a separate tracked company; this uses a new not-preceded-by
+  guard in `company_aliases`. It is not matched before "Solutions", because
+  Micron Solutions, Inc. is unrelated.
+- It is case-sensitive, so the unit "micron" never matches.
+
+**An editorial story with no tracked-company tag is never High.**
+- The rule already held at ingestion (`cap_without_tracked_company`, since
+  2026-11-24).
+- The 384 stored untagged High stories were either older than the cap, or
+  lost their last tag to a remove-only repair that left their tier alone:
+  - `repair_editorial_passing_mentions` (PR 178): 50 stories;
+  - the headline-actor repair (PR 174): 5 stories.
+- Rejected: changing those repairs to re-tier as they remove. That would
+  re-open merged work. The stored rows are capped here instead.
+- Any future remove-only tag repair must apply the cap in the same write.
+
+**Consumer and gadget news is Background**, on the editorial lane, before any
+gate (`consumer_gadget_hit`).
+- Kinds: hardware leaks and benchmarks, product reviews, retail deals,
+  theft.
+- Matched on headline patterns only, never the publisher, because the same
+  outlets also run real industry news.
+- Each pattern names the look-alikes it must not catch:
+  - a data or trade-secret theft and chip smuggling are security and export
+    control;
+  - "halts review of IPO" is not a product review;
+  - "Black Friday: KOSPI sinks 6%" is a market move;
+  - a company's own launch benchmarks are disclosure;
+  - "Customers Can Now Save $40 Million a Year" is a company's price cut.
+- This supersedes the Watchlist cap `consumer_retail_pricing` for retail
+  deals: that cap said Background would hide real content, and the product
+  rule is now that a retail deal is not a signal. The cap stays as a
+  fallback for shapes the new patterns do not match.
+
+**The EDGAR splitter skips initials and abbreviations.** "appointed Kirsten M"
+(KLA) and "elected Mr. Daniel L" (Corning) were cut at a middle initial.
+- `filing_display.is_abbreviation_word` (a single capital, a dotted form,
+  Inc., Corp., Mr., No. and the like) is used by both the headline splitter
+  and the card-summary cut, so they agree.
+- Board committees ("the Audit Committee") no longer count as a dropped
+  name.
+
+**EDGAR 8-K Item 5.02 is High only for a CEO or CFO change**, the issuer-lane
+rule of PR 173.
+- It is read from the filing's dated event sentence only. KLA's next
+  sentence says the new director "served as Chief Financial Officer ... at
+  Broadcom", which was her job elsewhere.
+- Any other officer, a director or a compensation plan is Background.
+- The registrant's own President is Early (Watchlist): an appointment or
+  departure of that office is material, but it is not a CEO change
+  (product owner's decision, 2026-12-18). "President and Chief Executive
+  Officer" / "President and CEO" stays a CEO change (High). A division,
+  segment, business-unit, regional or subsidiary President, and any Vice
+  President, is another officer (Background). It is the company's President
+  only when the sentence says so: bare "President", "the Company's
+  President", or "President of" the registrant (its name or the name the
+  sentence defines for it). "President of" anything else stays Background.
+  "Change of President" is a CEO-equivalent on the issuer lane (Japanese and
+  Korean issuers) but the President on EDGAR. Of the 14 stored 5.02
+  stories, AMD ("appointed as President of AMD") and Constellation
+  ("promoted to President and Chief Operating Officer") are Watchlist.
+- An excerpt with only the item heading is Early (Watchlist). The filing
+  says that something happened, not to whom, so it is neither asserted High
+  nor called routine.
+- A deputy or assistant CFO is not the CFO, on both lanes.
+
+Repairs: `scripts/repair_editorial_high_tier.py` and
+`scripts/repair_edgar_governance_and_headlines.py`.

@@ -45,7 +45,10 @@ from src.data_access.daily_news.filing_signal_tiers import (
     dart_title_requires_figures,
     is_amendment_category,
     is_dart_subsidiary_filing,
+    EDGAR_GOVERNANCE_CATEGORY,
+    tier_at_most,
     tier_for_amendment,
+    tier_for_edgar_governance,
     tier_for_filing_category,
     tier_for_structured_facts,
     tier_for_subsidiary_filing,
@@ -778,6 +781,16 @@ def build_filing_signal_story(
         # An unmapped category is not guessed at. See
         # filing_signal_tiers for why there is no default.
         return None
+    governance_reason = None
+    if filing.source_name == _ENGLISH_NATIVE_SOURCE and category == EDGAR_GOVERNANCE_CATEGORY:
+        # 8-K Item 5.02: High only for a CEO or CFO change, Early for the
+        # registrant's own President, read from the filing's dated event
+        # sentence (2026-12-18).
+        governance_tier, governance_reason = tier_for_edgar_governance(
+            filing_event_headline.edgar_event_sentence(excerpt),
+            tuple(name for name in (filing.corp_name, filing.flr_nm) if name),
+        )
+        tier = tier_at_most(tier, governance_tier)
 
     headline_result = _event_headline(
         filing, candidate, category, excerpt, item_anchor,
@@ -817,6 +830,8 @@ def build_filing_signal_story(
     if matched_rules:
         reasons.append(f"filing_rules:{','.join(matched_rules)}")
 
+    if governance_reason is not None:
+        reasons.append(f"filing_governance:{governance_reason}")
     reasons.append(f"filing_headline:{headline_result.provenance}")
     if document_cap is not None:
         reasons.append(f"filing_tier_cap:{document_cap}")

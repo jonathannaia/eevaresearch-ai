@@ -34,6 +34,14 @@ from src.models.models import FilingEvent
 
 NOW = "2026-11-24T00:00:00+00:00"
 ITEM_502_EXCERPT = "Item 5.02 Departure of Directors or Certain Officers; Election of Directors."
+#: NVIDIA's real event sentence. Since 2026-12-18 an Item 5.02 is High
+#: only for a CEO or CFO change stated in it (tier_for_edgar_governance);
+#: the item heading alone is Early.
+NVIDIA_502_EXCERPT = (
+    ITEM_502_EXCERPT + " On November 22, 2026, the Board of Directors of NVIDIA Corporation reinstated "
+    "Jen-Hsun Huang as NVIDIA\u2019s President, Chief Executive Officer and member of the Board of Directors, "
+    "effective immediately."
+)
 
 
 def _edgar(**overrides) -> FilingEvent:
@@ -54,10 +62,12 @@ def _edgar(**overrides) -> FilingEvent:
 def test_the_nvidia_governance_8k_becomes_a_high_signal():
     story = build_filing_signal_story(
         _edgar(), matched_rules=("governance_or_management_change:8-K item 5.02",), retrieved_at=NOW,
+        excerpt=NVIDIA_502_EXCERPT,
     )
     assert story is not None
     assert story.materiality_tier is NewsMaterialityTier.HIGH_SIGNAL
     assert story.materiality_reasons[0] == "filing_event:governance_or_management_change"
+    assert "filing_governance:ceo_or_cfo_change" in story.materiality_reasons
     assert story.matched_companies == ("NVIDIA",), "resolved against the tracked registry, not the filing's own name"
     assert story.publisher == "SEC EDGAR"
     assert story.source_feed_id == "filing-sec-edgar"
@@ -166,7 +176,7 @@ def test_a_pending_items_8k_recovers_from_its_own_excerpt():
 def test_the_recovered_items_carry_the_filing_all_the_way_to_high_signal():
     story = build_filing_signal_story(
         _edgar(), matched_rules=("material_event_8k_pending_items:8-K",), retrieved_at=NOW,
-        excerpt=ITEM_502_EXCERPT,
+        excerpt=NVIDIA_502_EXCERPT,
     )
     assert story is not None and story.materiality_tier is NewsMaterialityTier.HIGH_SIGNAL
 

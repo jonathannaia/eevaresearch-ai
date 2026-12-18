@@ -44,6 +44,10 @@ from src.data_access.daily_news.dart_structured_fields import (
     StructuredFilingFacts,
 )
 from src.data_access.daily_news.dart_event_fields import IN_GROUP_RELATIONSHIPS, counterparty_names_filer
+from src.data_access.daily_news.materiality_classification import (
+    states_ceo_or_cfo_change,
+    states_company_president_change,
+)
 from src.models.daily_news_models import NewsMaterialityTier
 
 #: Category -> tier. Source-system-agnostic on purpose: EDGAR, DART and
@@ -212,6 +216,11 @@ def _at_most(tier: NewsMaterialityTier, ceiling: NewsMaterialityTier | None) -> 
     return ceiling
 
 
+def tier_at_most(tier: NewsMaterialityTier, ceiling: NewsMaterialityTier | None) -> NewsMaterialityTier:
+    """`tier`, lowered to `ceiling` when above it. Never raises a tier."""
+    return _at_most(tier, ceiling)
+
+
 def is_dart_subsidiary_filing(report_nm: str) -> bool:
     """True for a parent's report of a subsidiary's event, read from
     the report name DART itself assigns."""
@@ -253,6 +262,52 @@ def base_category_of(category: str) -> str:
     if not is_amendment_category(category):
         return category
     return category[len(_AMENDMENT_PREFIX):]
+
+
+# --- EDGAR 8-K Item 5.02 (2026-12-18) ---------------------------------
+# High only for a change of CEO or CFO, the issuer-lane rule of PR 173
+# (materiality_classification._ceo_cfo_change_hit). Production's 7-day
+# High list held "Maya Bernal notified AST SpaceMobile, Inc. of her
+# resignation as Chief Accounting Officer", a board seat at KLA and
+# Corning, an incentive plan at Skyworks: every Item 5.02 was High by
+# document type alone. Read from the filing's dated event sentence
+# only (filing_event_headline.edgar_event_sentence), never the whole
+# excerpt: KLA's next sentence says the new director "served as Chief
+# Financial Officer ... at Broadcom", which is her past job elsewhere.
+#   - a CEO/CFO change stated in that sentence: High ("President and
+#     Chief Executive Officer" is a CEO change);
+#   - the registrant's own President appointed or departing, with no
+#     CEO title: Early (2026-12-18, product owner's rule: material, but
+#     not a CEO change). "Mark Papermaster has been appointed as
+#     President of AMD". A Vice President, or the President of a
+#     division, segment, region or subsidiary, is another officer;
+#   - any other officer, a director, a compensation arrangement: Background;
+#   - no dated event sentence in the excerpt (only the statutory item
+#     heading was captured): Early. The filing says a 5.02 event
+#     happened and not whose, so it is neither asserted High nor
+#     called routine.
+EDGAR_GOVERNANCE_CATEGORY = "governance_or_management_change"
+GOVERNANCE_CEO_CFO_CHANGE = "ceo_or_cfo_change"
+GOVERNANCE_PRESIDENT_CHANGE = "company_president_change"
+GOVERNANCE_OTHER_CHANGE = "not_ceo_or_cfo_change"
+GOVERNANCE_EVENT_NOT_STATED = "event_sentence_not_in_excerpt"
+
+
+def tier_for_edgar_governance(
+    event_sentence: str | None, registrant_names: tuple[str, ...] = (),
+) -> tuple[NewsMaterialityTier, str]:
+    """(tier ceiling, reason) for an EDGAR 8-K Item 5.02 filing, from
+    its dated event sentence (None or empty when the excerpt has none).
+    `registrant_names` are the filer's own names, used to tell its
+    President from a division's. The caller lowers the document-type
+    tier to it. Pure."""
+    if not (event_sentence or "").strip():
+        return NewsMaterialityTier.WATCHLIST, GOVERNANCE_EVENT_NOT_STATED
+    if states_ceo_or_cfo_change(event_sentence, bare_president_is_ceo=False):
+        return NewsMaterialityTier.HIGH_SIGNAL, GOVERNANCE_CEO_CFO_CHANGE
+    if states_company_president_change(event_sentence, registrant_names):
+        return NewsMaterialityTier.WATCHLIST, GOVERNANCE_PRESIDENT_CHANGE
+    return NewsMaterialityTier.BACKGROUND, GOVERNANCE_OTHER_CHANGE
 
 
 def tier_for_filing_category(category: str) -> NewsMaterialityTier | None:

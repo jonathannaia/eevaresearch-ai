@@ -110,6 +110,22 @@ _BRAND_ALIAS_OVERLAY: dict[str, tuple[str, ...]] = {
     # wholly owned NAND subsidiary, so "Solidigm confirms plans to build
     # a fab in the US" is an SK Hynix story.
     "SK Hynix": ("Solidigm",),
+    # More bare names (2026-12-18, same rule as "Marvell"/"Samsung"
+    # above). "Micron-Apple Alliance Tests Korea's Memory Crown", "Micron
+    # announces $25 billion HBM packaging facility in New York state",
+    # "AMD Shares Slide 8% on China Export-Control and Financing
+    # Concerns" and "Hyosung Heavy deepens US push with local circuit
+    # breaker production" name each company only this way.
+    #   "Micron" is guarded against "Hana Micron" (a separate tracked
+    #   company, _ALIAS_NOT_PRECEDED_BY) and "Micron Solutions" (an
+    #   unrelated US company, _ALIAS_NOT_FOLLOWED_BY).
+    #   "AMD" is the company's own ticker and short name; case-sensitive,
+    #   so "amd" in a URL or word does not match.
+    #   "Hyosung Heavy" is how Korean business media shorten Hyosung Heavy
+    #   Industries; the mechanical alias needs "Industries".
+    "Micron Technology": ("Micron",),
+    "Advanced Micro Devices": ("AMD",),
+    "Hyosung Heavy Industries Corporation": ("Hyosung Heavy",),
 }
 
 # Short-alias guard (Korea DART expansion, 2026-12-15, design/
@@ -200,7 +216,25 @@ _ALIAS_NOT_FOLLOWED_BY: dict[str, tuple[str, ...]] = {
         "Electro-Mechanics", "Electro Mechanics", "Display", "Medical Center", "Welstory", "Lions",
         "Foundation", "Hospital",
     ),
+    # Micron Solutions, Inc. (NYSE American: MICR) is an unrelated US
+    # medical-device maker (2026-12-18).
+    "Micron": ("Solutions",),
 }
+
+# An alias that names the company everywhere except after one known word
+# that turns it into another company's name (2026-12-18). Keyed by the
+# alias; editorial_matching.py adds a negative lookbehind for the word and
+# one whitespace character, case-insensitively.
+#   "Micron" after "Hana" is Hana Micron Inc., a separate tracked company.
+_ALIAS_NOT_PRECEDED_BY: dict[str, tuple[str, ...]] = {
+    "Micron": ("Hana",),
+}
+
+
+def alias_not_preceded_by(alias: str) -> tuple[str, ...]:
+    """The words after which `alias` does not name its company; () for
+    every alias without one."""
+    return _ALIAS_NOT_PRECEDED_BY.get(alias, ())
 
 
 def alias_not_followed_by(alias: str) -> tuple[str, ...]:

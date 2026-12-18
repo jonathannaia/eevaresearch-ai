@@ -132,6 +132,11 @@ def test_brand_alias_overlay_is_exactly_the_approved_low_ambiguity_list():
         "Marvell Technology, Inc.": ("Marvell",),
         "Samsung Electronics": ("Samsung",),
         "SK Hynix": ("Solidigm",),
+        # More bare names (2026-12-18), pinned with their guards in
+        # tests/test_high_tier_five_fixes.py.
+        "Micron Technology": ("Micron",),
+        "Advanced Micro Devices": ("AMD",),
+        "Hyosung Heavy Industries Corporation": ("Hyosung Heavy",),
     }
 
 
