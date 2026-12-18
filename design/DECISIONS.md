@@ -6717,3 +6717,85 @@ tagged SK Hynix.
     subject is Solidigm.
   - "Samsung Group to invest $1 bil. …" loses Samsung Electronics: the
     group is not the listed company.
+
+## 2026-12-18: DART headlines never carry the Korean report title; image-only feed items are not releases; bare-name and subsidiary aliases
+
+Four production findings after PR 174's repairs.
+
+**A DART headline never contains the raw Korean report title.** Story
+`00126566:20261204800005` (Hanwha Aerospace) read "Supply or Sales Contract —
+[기재정정]단일판매ㆍ공급계약체결": no company and the raw title.
+- Cause: it was stored on 2026-12-04, before the amendment reader existed
+  (PR 165, 2026-12-15), so no structured headline could be built, and the
+  fallback joined the document-type label to the native title. That fallback
+  never names the company. Stories are insert-only, and PR 174's field-note
+  repair rewrote only the note, which is why the note had both figures while
+  the headline stayed stale. Rebuilt today it reads "Hanwha Aerospace Co.,
+  Ltd. — contract amended to ₩133.2bn (from ₩134.9bn)".
+- Rule: a DART headline is the field-table template or "[Company] —
+  [document type]", plus "(correction)" for a [기재정정] filing and the period
+  digits of a periodic report ("(2026.06)"). With no reviewed label or no
+  company it is not published. Every DART headline, whatever built it, falls
+  back if it repeats the report title or a Korean word of it.
+- Not covered: a Korean counterparty name a structured headline copies "(as
+  filed)" ("… with 조달청(수요기관: 한국항공우주연구원) (as filed)"). It is the
+  filing's own words for the other party, not the report title, and
+  romanising it would be a translation. EDINET keeps "label — Japanese
+  title" for now.
+- Production on 2026-12-18: 29 stored DART headlines contain Hangul. 26 carry
+  the report title; 3 are "(as filed)" counterparty names.
+  `scripts/repair_dart_headlines.py` rebuilds only the headline (and its
+  `filing_headline:` provenance reason) of the 26. It reports a rebuilt tier
+  that differs and does not change it.
+
+**A feed item whose body has no words is not a release.** Samsung's
+newsroom RSS (`samsung-newsroom-rss`) published eight campus location pages
+on 2026-09-29 ("Samsung Nano City – Giheung", …). Each body is an image
+gallery with no text.
+- Rule: an issuer item whose body exists but is empty once markup, entities
+  and whitespace are removed is dropped at ingestion. An item with no body
+  (most IR feeds) is admitted as before, and so is any body with words. It is
+  a test for the absence of words, not a judgement about which words are
+  news. A headline-only source's body is never read, so it is not judged.
+- Rejected: a title pattern ("Samsung … City – …"). It would also catch
+  "From Smart City to Race Circuit: Samsung's The Wall in Control Rooms",
+  a real release, and would need a new pattern for the next site.
+- Production: exactly these eight rows match. `scripts/repair_hide_image_only_stories.py`
+  sets them to `Suppressed` with an audit transition each. Nothing is deleted.
+
+**Bare common names as brand aliases.** "Marvell to buy Lumentum in $115
+billion all-stock deal" and "Samsung expands Taylor, Texas site to five fabs"
+had no company tag.
+- Cause: matching knew only the legal name and its suffix-stripped form
+  ("Marvell Technology", "Samsung Electronics"). Neither is in such a
+  headline, so PR 174's headline-actor veto saw no tracked actor and removed
+  the excerpt-only tags.
+- "Marvell" and "Samsung" are now curated brand aliases, case-sensitive like
+  every brand alias. "Samsung" is guarded against "Samsung Group" and the
+  other Samsung group companies (SDI, SDS, C&T, Biologics, Heavy Industries,
+  Life, Electro-Mechanics, Display, …), case-insensitively. The guard checks
+  that a whole word follows, so "Samsung Lifestyle" still names the company.
+
+**Subsidiary-alias rule.** A subsidiary's own brand is an alias of its
+parent only when the parent owns it **wholly**: then news about the
+subsidiary is news about the parent's business and nothing else.
+- "Solidigm" is now an alias of SK Hynix (wholly owned NAND subsidiary).
+  This reverses the 2026-12-18 headline-actor note that "Solidigm confirms
+  plans to build a fab in the US" correctly lost SK Hynix.
+- A partly owned subsidiary is not an alias. Samsung Display (majority, not
+  wholly, owned) is excluded from "Samsung" for that reason. Group sister
+  companies are never aliases.
+- Each such alias needs a reviewed ownership fact in its comment, and is
+  added by name, like every brand alias.
+- Production backtest: 109 stored editorial stories gain a tag (Samsung
+  Electronics 93, Marvell 13, SK Hynix 4). None of these gains happens without
+  the new aliases. Linked duplicates are never tagged: they carry no
+  companies by design. `scripts/repair_editorial_bare_name_tags.py` adds and
+  never removes, with a revision row each. The list is reviewed before
+  `--apply`.
+
+**Clock-independent hold test.** `test_the_worker_holds_the_0852_filings_and_says_so`
+started failing on 2026-12-17 08:51 UTC, 48 hours after its fixed
+detection time: the worker stamped `retrieved_at` with the wall clock. The
+projection now takes the tick's `now`; the test passes its own, and a new
+test pins the expiry side of the 48-hour wait.

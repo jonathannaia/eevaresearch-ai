@@ -224,7 +224,8 @@ def test_a_results_filing_without_figures_is_early_not_high(report_nm):
     for excerpt in (None, unreadable):
         story = _story(TCK, report_nm, excerpt)
         assert story.materiality_tier is E, (report_nm, excerpt)
-        assert story.headline.startswith("Earnings or Results Report — ")
+        # The company and the document type, never the Korean title (2026-12-18).
+        assert story.headline == "TOKAI CARBON KOREA CO., LTD — Earnings or Results Report"
 
 
 def test_after_the_hold_fallback_a_results_filing_is_still_not_high():
@@ -269,7 +270,7 @@ def test_the_forecast_is_not_earnings():
 def test_a_forecast_without_figures_is_early_under_its_own_label():
     story = _story(SANIL, FORECAST_TITLE, None)
     assert story.materiality_tier is E
-    assert story.headline == f"Results or Business Forecast — {FORECAST_TITLE}"
+    assert story.headline == "SANIL ELECTRIC CO., LTD — Results or Business Forecast"
     assert "filing_event:results_forecast" in story.materiality_reasons
     assert "filing_label:Forecast" in story.materiality_reasons
 
@@ -428,7 +429,7 @@ def test_a_derivatives_loss_without_its_share_of_equity_is_early():
 def test_a_derivatives_loss_without_figures_is_early():
     story = _story(ADTECH, DERIVATIVES_TITLE, None)
     assert story.materiality_tier is E
-    assert story.headline == f"Risk or Incident Disclosure — {DERIVATIVES_TITLE}"
+    assert story.headline == "ADTechnology Co., Ltd. — Risk or Incident Disclosure"
 
 
 def test_a_derivatives_loss_now_waits_for_its_document():

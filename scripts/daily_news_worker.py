@@ -501,7 +501,7 @@ _FILING_SIGNAL_SOURCES: tuple[str, ...] = ("SEC EDGAR", "OpenDART / DART", "EDIN
 _DART_SOURCE_NAME = "OpenDART / DART"
 
 
-def _run_filing_signal_projection(worker_settings) -> None:
+def _run_filing_signal_projection(worker_settings, *, now: datetime | None = None) -> None:
     """Projects recent filings into the Signals feed, behind
     EDGE_FILING_SIGNALS_ENABLED.
 
@@ -516,15 +516,22 @@ def _run_filing_signal_projection(worker_settings) -> None:
 
     Isolated like every other tick stage: an unexpected failure here is
     logged as one sanitized line and never allowed to take down the
-    news discovery that already ran."""
+    news discovery that already ran.
+
+    `now` is the tick's clock, read once (the current UTC time when
+    omitted). It sets both the lookback cutoff and the projection's
+    retrieved_at, which the document hold measures its 48 hours
+    against; tests pass a fixed one so they do not depend on the date
+    they run."""
     if not worker_settings.filing_signals_enabled:
         return
+    now = now or datetime.now(timezone.utc)
 
     try:
         editorial_repository = daily_news_backend.get_editorial_story_repository(worker_settings)
 
         cutoff = (
-            datetime.now(timezone.utc) - timedelta(days=worker_settings.filing_signals_lookback_days)
+            now - timedelta(days=worker_settings.filing_signals_lookback_days)
         ).date().isoformat()
 
         filings_with_rules: list[tuple[object, tuple[str, ...]]] = []
@@ -558,7 +565,7 @@ def _run_filing_signal_projection(worker_settings) -> None:
 
         projection = filing_signal_bridge.project_filing_signals_with_report(
             tuple(filings_with_rules),
-            retrieved_at=datetime.now(timezone.utc).isoformat(),
+            retrieved_at=now.isoformat(),
             documents_by_story_id=documents,
             dividend_history=dart_structured_fields.build_dividend_history(dividend_entries),
         )

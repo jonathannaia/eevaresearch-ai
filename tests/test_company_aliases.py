@@ -126,6 +126,12 @@ def test_brand_alias_overlay_is_exactly_the_approved_low_ambiguity_list():
         # their collision tests in tests/test_tracked_companies_dart_batch2.py.
         "Koh Young Technology Inc.": ("Koh Young", "고영테크놀러지"),
         "LIGHTRON FIBER-OPTIC DEVICES INC.": ("Lightron",),
+        # Bare common names and a wholly owned subsidiary's brand
+        # (2026-12-18), pinned with their tests in
+        # tests/test_editorial_bare_name_aliases.py.
+        "Marvell Technology, Inc.": ("Marvell",),
+        "Samsung Electronics": ("Samsung",),
+        "SK Hynix": ("Solidigm",),
     }
 
 

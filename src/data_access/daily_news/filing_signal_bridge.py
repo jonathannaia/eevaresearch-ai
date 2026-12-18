@@ -412,6 +412,34 @@ def _structured_dart_headline(company: str, facts, change=None):
     )
 
 
+def _dart_event_headline(filing: FilingEvent, candidate, category: str, facts, change):
+    """A Korean filing's headline: its field-table template, else the
+    fail-closed "[Company] — [document type]" fallback; None when
+    neither can be built, and the story is then not published.
+
+    Never the raw Korean report title (2026-12-18). The old path joined
+    the document-type phrase to that title — "Supply or Sales Contract —
+    [기재정정]단일판매ㆍ공급계약체결" — which named no company and put
+    Korean text in an English headline. Whatever path built it, a
+    headline that repeats the title falls back."""
+    company = candidate.company_name
+    report_title = candidate.title_native or filing.report_nm
+    structured = _structured_dart_headline(company, facts, change)
+    if structured is not None and not filing_event_headline.headline_repeats_report_title(
+        structured.headline, report_title,
+    ):
+        return structured
+    fallback = filing_event_headline.dart_fallback_headline(
+        company=company, source_name=filing.source_name, category=category,
+        report_title=report_title,
+    )
+    if fallback is None or filing_event_headline.headline_repeats_report_title(
+        fallback.headline, report_title,
+    ):
+        return None
+    return fallback
+
+
 def _event_headline(
     filing: FilingEvent,
     candidate,
@@ -420,18 +448,18 @@ def _event_headline(
     item_anchor: str | None,
     facts=None,
     change=None,
-) -> filing_event_headline.HeadlineResult:
+) -> filing_event_headline.HeadlineResult | None:
     """The card's title line. Never the bare form name.
 
     EDGAR goes through the extractive path, which returns a verified
     span of the filing's own text or a fallback naming the company, the
-    event type and the document. DART and EDINET go through the curated
-    English document-type phrase joined to their own title."""
+    event type and the document. DART goes through its field-table
+    template or the company-named fallback (_dart_event_headline), and
+    is None when neither exists. EDINET goes through the curated English
+    document-type phrase joined to its own title."""
     company = candidate.company_name
     if filing.source_name == _DART_SOURCE:
-        structured = _structured_dart_headline(company, facts, change)
-        if structured is not None:
-            return structured
+        return _dart_event_headline(filing, candidate, category, facts, change)
     if filing.source_name == _ENGLISH_NATIVE_SOURCE:
         return filing_event_headline.edgar_event_headline(
             company=company,
@@ -692,14 +720,14 @@ def build_filing_signal_story(
     headline_result = _event_headline(
         filing, candidate, category, excerpt, item_anchor, facts, change,
     )
+    if headline_result is None:
+        # A DART card's title is never the filing's Korean title: with
+        # no structured headline and no reviewed document-type label
+        # (or no company name) to build the fallback from, the story is
+        # not published. (Every lexicon category has a label; a test
+        # holds that.)
+        return None
     if filing.source_name == _DART_SOURCE:
-        if headline_result.provenance != filing_event_headline.PROVENANCE_STRUCTURED and not (
-            native_category_label(filing.source_name, category)
-        ):
-            # A DART card's title is never the filing's bare Korean
-            # title: an unlabelled category is not published. (Every
-            # lexicon category has a label; a test holds that.)
-            return None
         # THE invariant: High only with filed figures in the headline.
         tier = tier_with_figures_invariant(
             tier,

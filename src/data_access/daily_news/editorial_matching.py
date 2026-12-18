@@ -90,7 +90,16 @@ def _boundary_pattern(phrase: str, case_sensitive: bool = False) -> re.Pattern[s
     # something else gets a negative lookahead for it (company_aliases.
     # _ALIAS_NOT_FOLLOWED_BY). Every other phrase is unchanged.
     excluded = alias_not_followed_by(phrase)
-    guard = r"(?!\s*(?:" + "|".join(re.escape(tail) for tail in excluded) + r"))" if excluded else ""
+    # The continuation is case-insensitive even for a case-sensitive
+    # brand alias: "Samsung group" is the group as surely as "Samsung
+    # Group" (2026-12-18).
+    # An ASCII word continuation must end there ("Samsung Life", not
+    # "Samsung Lifestyle"); "-" and a Korean continuation, which a
+    # particle may follow directly, are matched as prefixes, as before.
+    tails = "|".join(
+        re.escape(tail) + (r"\b" if tail[-1].isascii() and tail[-1].isalnum() else "") for tail in excluded
+    )
+    guard = r"(?!\s*(?i:" + tails + r"))" if excluded else ""
     return re.compile(r"\b" + re.escape(phrase) + r"\b" + guard, flags)
 
 

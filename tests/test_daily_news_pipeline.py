@@ -1023,6 +1023,67 @@ def test_samsung_off_domain_entry_is_suppressed(tmp_path, monkeypatch):
     assert daily_news_store.load_stories(tmp_path) == {}
 
 
+#: The body of "Samsung Nano City – Giheung" as the feed carried it on
+#: 2026-09-29 (image URLs shortened): a gallery and no words.
+_SAMSUNG_CAMPUS_BODY = (
+    '<figure class="wp-block-gallery has-nested-images columns-default is-cropped">\n'
+    '<figure class="wp-block-image size-large"><img alt="" class="wp-image-177601" '
+    'src="https://img.global.news.samsung.com/global/wp-content/uploads/2026/09/29/giheung-1.jpg"/></figure>\n'
+    '<figure class="wp-block-image size-large"><img alt="" class="wp-image-177602" '
+    'src="https://img.global.news.samsung.com/global/wp-content/uploads/2026/09/29/giheung-2.jpg"/></figure>\n'
+    '</figure>\n<p>&nbsp;</p>'
+)
+
+
+def test_samsung_campus_page_with_an_image_only_body_is_not_ingested(tmp_path, monkeypatch):
+    _mock_fetch({
+        _SAMSUNG_SOURCE.feed_url: FeedFetchResult(
+            entries=(
+                _entry("Samsung Nano City – Giheung", "https://news.samsung.com/global/samsung-nano-city-giheung",
+                       summary=_SAMSUNG_CAMPUS_BODY),
+                # A real release whose title also says "City" is kept.
+                _entry("From Smart City to Race Circuit: Samsung’s The Wall in Control Rooms",
+                       "https://news.samsung.com/global/from-smart-city-to-race-circuit-samsungs-the-wall-in-control-rooms",
+                       summary='<figure><img src="https://img.global.news.samsung.com/a.jpg"/></figure>'
+                               "<p>On the front lines of crisis management, control rooms are evolving.</p>"),
+            ),
+            failure_code=None,
+        ),
+    }, monkeypatch)
+
+    report = daily_news_pipeline.run_discovery(tmp_path, feed_sources=(_SAMSUNG_SOURCE,))
+
+    assert report.stories_published == 1
+    (story,) = daily_news_store.load_stories(tmp_path).values()
+    assert story.headline.startswith("From Smart City to Race Circuit")
+    assert (
+        "Samsung Electronics", "Samsung Nano City – Giheung", daily_news_pipeline.NO_TEXT_REASON,
+    ) in report.suppressed_items
+
+
+def test_an_item_with_no_body_at_all_is_still_ingested(tmp_path, monkeypatch):
+    # Most IR feeds carry a title and a link only: no body is not the
+    # same as a body with no words.
+    _mock_fetch({
+        _SAMSUNG_SOURCE.feed_url: FeedFetchResult(
+            entries=(_entry("Samsung Announces Q4 Results", "https://news.samsung.com/global/q4-results", summary=None),),
+            failure_code=None,
+        ),
+    }, monkeypatch)
+
+    report = daily_news_pipeline.run_discovery(tmp_path, feed_sources=(_SAMSUNG_SOURCE,))
+
+    assert report.stories_published == 1
+
+
+def test_body_has_no_text_is_about_words_not_markup():
+    assert daily_news_pipeline.body_has_no_text(_SAMSUNG_CAMPUS_BODY)
+    assert daily_news_pipeline.body_has_no_text("<p>&nbsp;&#160;</p><img src='x.jpg'/>")
+    assert not daily_news_pipeline.body_has_no_text(None)
+    assert not daily_news_pipeline.body_has_no_text("   ")
+    assert not daily_news_pipeline.body_has_no_text("<p>Giheung.</p>")
+
+
 def test_murata_duplicate_title_entries_within_one_run_are_deduplicated(tmp_path, monkeypatch):
     # The issuer pipeline (daily_news_pipeline.run_discovery) has no
     # ingestion-time staleness/freshness gate of its own — freshness

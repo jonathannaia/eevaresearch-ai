@@ -64,6 +64,7 @@ from src.logic.formatting import fmt_date, fmt_datetime_local
 from src.logic.market_map import REGION_SOURCE
 from src.logic.recent_theme_activity import ThemeActivityItem, ThemeActivityRow, build_recent_theme_activity
 from src.logic.source_link import public_source_url
+from src.models.daily_news_models import NewsStoryStatus
 from src.models.models import FilingEvent
 from src.models.published_date import published_instant
 from src.ui.components.primitives import theme_dot_html
@@ -193,6 +194,10 @@ def _load_daily_news_items(
         except Exception:  # noqa: BLE001 — fail closed; Daily News unavailability must never take down the rollup
             return items
     for story in stories.values():
+        if story.status == NewsStoryStatus.SUPPRESSED:
+            # Never shown, so never counted (e.g. the image-only campus
+            # pages hidden on 2026-12-18).
+            continue
         if not story.theme_slug or not story.sources:
             continue
         source_ref = story.sources[0]

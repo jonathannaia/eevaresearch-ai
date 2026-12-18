@@ -231,6 +231,27 @@ def _classification_text(raw_description: str | None) -> str | None:
     return trimmed or None
 
 
+#: The suppression reason for a feed item whose body holds no words.
+NO_TEXT_REASON = "Not a release: the item's body has no text (image-only page)"
+
+
+def body_has_no_text(raw_description: str | None) -> bool:
+    """True only when the feed DID carry a body and it holds no text at
+    all once markup, entities and whitespace are removed: a gallery of
+    images under a title. Samsung's newsroom feed published eight such
+    campus location pages on 2026-09-29 ("Samsung Nano City – Giheung"),
+    and they reached the feed as Samsung stories (2026-12-18).
+
+    An item with no body is NOT this case — most IR feeds carry only a
+    title and a link — and is admitted as before. A body with any text,
+    however short, is admitted too: this is a test for the absence of
+    words, not a judgement about which words are news."""
+    if raw_description is None or not raw_description.strip():
+        return False
+    no_tags = _HTML_TAG_RE.sub(" ", html.unescape(raw_description))
+    return not _WHITESPACE_RE.sub(" ", no_tags).strip()
+
+
 def effective_issuer_tier(story: NewsStory) -> NewsMaterialityTier:
     """The tier to DISPLAY for an issuer story (Signals quality pass,
     legacy-tier option (a)). A stored tier always wins. A story persisted
@@ -691,6 +712,16 @@ def run_discovery(
             if story_id in store:
                 items_already_seen += 1
                 continue  # already-seen item on a prior run — idempotent no-op
+
+            # A body with no words is a location or gallery page, not a
+            # release (2026-12-18). Only for a source whose body is
+            # stored and shown: a headline-only source's body is never
+            # read for anything, so its shape is not judged either.
+            if source.content_policy != SourceContentPolicy.HEADLINE_LINK_DATE_ONLY and body_has_no_text(
+                entry.summary,
+            ):
+                suppressed_items.append((source.company_name, entry.title, NO_TEXT_REASON))
+                continue
 
             # An issuer-bound source's title dedup needs the item's date,
             # so it runs after the date checks below.

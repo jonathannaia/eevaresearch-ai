@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import pytest
 
+from src.data_access.daily_news.filing_event_headline import contains_hangul
 from src.data_access.daily_news import dart_event_fields as V
 from src.data_access.daily_news import dart_structured_fields as D
 from src.data_access.daily_news.filing_signal_bridge import (
@@ -102,26 +103,68 @@ def test_no_dart_card_without_figures_is_ever_high(category, report_nm):
 
 @pytest.mark.parametrize("category, report_nm", _one_title_per_category())
 def test_every_category_that_reaches_the_feed_has_an_english_label(category, report_nm):
-    """A DART card's title is the curated document-type label joined to
-    the filing's title, never the bare Korean title. Production stored 29
-    bare titles, trailing spaces and all, from the bridge before PR 135
-    (2026-11-24 and 11-27); the bridge now refuses an unlabelled
-    category rather than fall back to the bare title."""
+    """A DART card's title is the company and the curated document-type
+    label, never the Korean title. Production stored 29 bare titles,
+    trailing spaces and all, from the bridge before PR 135 (2026-11-24
+    and 11-27), and 24 "label — Korean title" headlines after it
+    (2026-12-18); the bridge now refuses an unlabelled category, and
+    never copies the title."""
     story = _story(SAMSUNG, report_nm, None)
     if story is None:
         return
     assert native_category_title(DART, category), category
     assert story.headline != report_nm
     assert story.headline == story.headline.strip()
-    assert " — " in story.headline
+    assert story.headline.startswith("Samsung Electronics — ")
+    assert not contains_hangul(story.headline), story.headline
 
 
 def test_a_raw_title_with_trailing_spaces_never_becomes_the_headline():
     # As list.json returned it for the stored 2026-11-27 story.
     raw = "[기재정정]단일판매ㆍ공급계약체결              "
     story = _story(HANWHA_AERO, raw, None)
-    assert story.headline == "Supply or Sales Contract — [기재정정]단일판매ㆍ공급계약체결"
+    assert story.headline == "Hanwha Aerospace Co., Ltd. — Supply or Sales Contract (correction)"
     assert story.materiality_tier is B
+
+
+def test_the_stored_hanwha_amendment_now_names_the_company_and_the_change():
+    """filing:OpenDART / DART:00126566:20261204800005, stored 2026-12-04
+    under "Supply or Sales Contract — [기재정정]단일판매ㆍ공급계약체결": no
+    company and the raw Korean title. Rebuilt from the same document
+    today it is the structured amendment headline."""
+    story = _story(HANWHA_AERO, AMENDED_CONTRACT, X.HANWHA_AEROSPACE_GE_AMOUNT_CUT)
+    assert story.headline == "Hanwha Aerospace Co., Ltd. — contract amended to ₩133.2bn (from ₩134.9bn)"
+    assert story.materiality_tier is E
+    assert "filing_headline:structured_fields" in story.materiality_reasons
+
+
+def test_without_its_correction_table_the_hanwha_amendment_falls_back_with_no_korean():
+    story = _story(HANWHA_AERO, AMENDED_CONTRACT, None)
+    assert story.headline == "Hanwha Aerospace Co., Ltd. — Supply or Sales Contract (correction)"
+    assert "filing_headline:fallback" in story.materiality_reasons
+    assert story.materiality_tier is B
+
+
+def test_a_periodic_reports_period_is_kept_and_its_korean_title_is_not():
+    story = _story(SAMSUNG, "반기보고서 (2026.06)", None)
+    if story is None:
+        pytest.skip("semiannual reports are not a published category")
+    assert story.headline.startswith("Samsung Electronics — ")
+    assert story.headline.endswith("(2026.06)")
+    assert not contains_hangul(story.headline)
+
+
+def test_a_structured_headline_that_repeated_the_title_would_fall_back():
+    from src.data_access.daily_news import filing_event_headline as F
+
+    title = "[기재정정]단일판매ㆍ공급계약체결"
+    assert F.headline_repeats_report_title("X — Supply or Sales Contract — " + title, title)
+    assert F.headline_repeats_report_title("X — 단일판매ㆍ공급계약체결 amended", title)
+    assert not F.headline_repeats_report_title("X — Supply or Sales Contract (correction)", title)
+    # A Korean counterparty name copied "as filed" is not the report title.
+    assert not F.headline_repeats_report_title(
+        "HANWHA SYSTEMS Co., Ltd. — ₩1.0bn contract with 조달청 (as filed)", title,
+    )
 
 
 def test_an_unlabelled_dart_category_is_not_published(monkeypatch):
@@ -141,7 +184,7 @@ def test_an_unlabelled_dart_category_is_not_published(monkeypatch):
     (SAMSUNG, "현금ㆍ현물배당결정", X.SAMSUNG_DIVIDEND_2026Q2,
      "Samsung Electronics — ₩2.5tn dividend, ₩374 per common share (0.1% dividend yield)", E),
     (LG_INNOTEK, "중대재해발생", X.LG_INNOTEK_SERIOUS_ACCIDENT,
-     "Risk or Incident Disclosure — 중대재해발생", E),
+     "LG Innotek Co., Ltd. — Risk or Incident Disclosure", E),
 ])
 def test_stored_high_stories_rebuild_from_their_own_documents(stock_code, report_nm, excerpt, headline, tier):
     """Five of the stories production holds at High under a bare Korean
@@ -211,7 +254,7 @@ def test_a_parents_copy_names_the_subsidiary_that_is_buying():
 def test_a_parents_copy_without_a_readable_subsidiary_has_no_structured_headline():
     text = X.SAMSUNG_MODEXUS_SUBSIDIARY_COPY.replace("종속회사인 Samsung Electronics America, Inc. 의 주요경영사항 신고 ", "")
     story = _story(SAMSUNG, "타법인주식및출자증권취득결정(종속회사의주요경영사항)", text)
-    assert story.headline.startswith("Equity Stake or Investment Decision — ")
+    assert story.headline == "Samsung Electronics — Equity Stake or Investment Decision"
     assert story.materiality_tier is E
 
 
@@ -245,7 +288,7 @@ def test_a_plan_without_an_amount_is_early():
     text = X.SAMSUNG_2026_CAPEX_PLAN.replace("약 84.4조원 - DS: 76.8조원 - SDC: 3.9조원", "-")
     assert V.parse_business_plan(text) is None
     story = _story(SAMSUNG, PLAN, text)
-    assert story.headline == f"Forward-Looking Business Plan — {PLAN}"
+    assert story.headline == "Samsung Electronics — Forward-Looking Business Plan"
     assert story.materiality_tier is E
 
 
@@ -374,7 +417,8 @@ def test_an_amended_amount_is_early_with_what_changed(stock_code, excerpt, headl
 def test_any_other_amendment_is_background(stock_code, excerpt):
     assert V.parse_contract_amendment(excerpt) is None
     story = _story(stock_code, AMENDED_CONTRACT, excerpt)
-    assert story.headline == f"Supply or Sales Contract — {AMENDED_CONTRACT}"
+    assert story.headline.endswith(" — Supply or Sales Contract (correction)")
+    assert not contains_hangul(story.headline)
     assert story.materiality_tier is B
 
 

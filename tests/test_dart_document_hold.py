@@ -435,7 +435,11 @@ class _Stories:
         return dict(self.stored)
 
 
-def _run_worker(monkeypatch, capsys, pairs, stories):
+def _run_worker(monkeypatch, capsys, pairs, stories, now=NOW):
+    """Runs one worker tick at a fixed clock (NOW unless given), so the
+    48-hour document hold is measured from the fixture's own times and
+    never from the date the suite happens to run."""
+    from datetime import datetime
     from types import SimpleNamespace
 
     from scripts import daily_news_worker
@@ -453,7 +457,7 @@ def _run_worker(monkeypatch, capsys, pairs, stories):
         lambda _s, source: SimpleNamespace(load_candidates=lambda: {c.id: c for _f, c in by_source.get(source, [])}),
     )
     settings = SimpleNamespace(filing_signals_enabled=True, filing_signals_lookback_days=10_000)
-    daily_news_worker._run_filing_signal_projection(settings)
+    daily_news_worker._run_filing_signal_projection(settings, now=datetime.fromisoformat(now))
     return capsys.readouterr().out
 
 
@@ -464,6 +468,18 @@ def test_the_worker_holds_the_0852_filings_and_says_so(monkeypatch, capsys):
     assert stories.stored == {}
     assert f"filing signals held=1 — 1 {bridge.HELD_AWAITING_DOCUMENT}" in out
     assert "fallback headline" not in out
+
+
+def test_the_worker_stops_holding_once_the_48_hour_wait_has_passed(monkeypatch, capsys):
+    """The same filing, one tick after the wait expired: published with
+    the fallback headline and logged once. Pins the boundary the test
+    above relies on, instead of whatever day the suite runs."""
+    filing = _filing(HD_HYUNDAI_ELECTRIC, "20261215801540", FACILITY)
+    stories = _Stories()
+    late = "2026-12-17T08:51:00+00:00"  # DETECTED + 48h + a few seconds
+    out = _run_worker(monkeypatch, capsys, [(filing, _candidate(filing, detected=DETECTED))], stories, now=late)
+    assert bridge.story_id_for(filing) in stories.stored
+    assert f"({bridge.FALLBACK_WAIT_EXPIRED})" in out
 
 
 def test_the_worker_logs_a_fallback_publication_once(monkeypatch, capsys):
