@@ -107,7 +107,7 @@ from src.models.daily_news_models import EditorialStory, NewsMaterialityTier, Ne
 from src.models.models import CandidateStatus, FilingEvent
 from src.models.published_date import published_instant
 from src.ui.components.editorial_coverage import get_visible_editorial_stories
-from src.ui import render_timing
+from src.ui import render_timing, story_reads
 from src.ui.components.primitives import cjk_html
 from src.ui.ui import get_page
 
@@ -384,7 +384,9 @@ def _news_row_sources(
         stories = preloaded_stories
     else:
         try:
-            stories = daily_news_backend.get_daily_news_repository(settings).load_stories()
+            # Dashboard speed pass: the shared, cached, once-per-rerun
+            # read (src/ui/story_reads.py), reconciled once per rerun.
+            stories = story_reads.canonical_issuer_stories(settings)
             # Dashboard/Signals quality fix (design/
             # DASHBOARD_SIGNAL_QUALITY_FIX_DESIGN.md): read-time
             # reconciliation — collapses a cross-language localized-
@@ -397,7 +399,6 @@ def _news_row_sources(
             # select_canonical_stories() takes no TranslationProvider — it
             # only ever reads an already-cached translation, never triggers
             # a live translation request during render.
-            stories = daily_news_pipeline.select_canonical_stories(stories, settings.cache_dir)
         except Exception:  # noqa: BLE001 — fail closed; Daily News unavailability must never take down the feed
             return sources
     # Instrumentation only (see render_timing.count): production measures

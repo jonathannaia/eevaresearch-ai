@@ -16,7 +16,7 @@ propagates as a real exception rather than becoming an empty result."""
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import psycopg
 
@@ -68,6 +68,29 @@ def load_stories(conn: psycopg.Connection) -> dict[str, EditorialStory]:
     """Every story that is not suppressed (schema V35)."""
     rows = conn.execute(
         "SELECT * FROM editorial_stories WHERE status <> %s", (STATUS_SUPPRESSED,),
+    ).fetchall()
+    return {row["id"]: _row_to_story(row) for row in rows}
+
+
+#: Same text as story_window.SQL_ISO_DATE_PREFIX_PATTERN, as a literal
+#: for the same reason STATUS_SUPPRESSED is one: this repository imports
+#: nothing from the daily_news package. A parity test pins the two.
+_ISO_DATE_PREFIX_PATTERN = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}"
+
+
+def load_stories_published_since(conn: psycopg.Connection, since: date) -> dict[str, EditorialStory]:
+    """load_stories() restricted to a date window (dashboard speed pass,
+    design/DECISIONS.md 2026-12-18): the same columns, the same
+    suppressed-row rule, the same row-to-story mapping, but only rows
+    that may be on or after `since`. A superset by construction — see
+    src/data_access/daily_news/story_window.py: a value that does not
+    start with YYYY-MM-DD, or is NULL, is always returned, and the
+    display rules still run on the result. Production on 2026-12-18:
+    541 of 4,431 rows for a 7-day window."""
+    rows = conn.execute(
+        "SELECT * FROM editorial_stories WHERE status <> %s "
+        "AND (published_at IS NULL OR published_at !~ %s OR published_at >= %s)",
+        (STATUS_SUPPRESSED, _ISO_DATE_PREFIX_PATTERN, since.isoformat()),
     ).fetchall()
     return {row["id"]: _row_to_story(row) for row in rows}
 

@@ -475,3 +475,84 @@ def _emit_steps(
     if failure_kind is not None:
         message += f' failure_kind="{failure_kind}"'
     _LOGGER.info(message)
+
+
+# --- Repository-read timing (dashboard speed pass, design/DECISIONS.md
+# 2026-12-18) ---------------------------------------------------------
+#
+# The page record above says how long a render took; nothing said which
+# READS it was made of, or whether a read went to the database at all.
+# repository_read() emits one line per real read, at the point the read
+# happens, whether or not a page render is in flight (a read made by a
+# cached loader on a worker thread, or outside any page, still logs, with
+# route="none").
+#
+# Names only. `name` is a fixed internal identifier chosen in code
+# (e.g. "editorial_stories.recent"); anything else is replaced with
+# "unnamed" so a caller can never push data into a log line by accident.
+# The row count is an integer. No query text, parameter, DSN, user,
+# story, company or exception text is ever written: a failed read logs
+# outcome="failed" and the exception's class name only, then re-raises
+# unchanged.
+
+_READ_NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_.")
+
+
+def _is_read_name(name: object) -> bool:
+    return isinstance(name, str) and 0 < len(name) <= 64 and set(name) <= _READ_NAME_CHARS
+
+
+class _ReadHandle:
+    """What repository_read() yields: the caller sets `rows` once the
+    read returns, so the line can say how much came back."""
+
+    __slots__ = ("rows",)
+
+    def __init__(self) -> None:
+        self.rows: int | None = None
+
+
+@contextmanager
+def repository_read(name: str):
+    """Times one repository read and writes one structured line:
+
+        event="repository_read_timing" route="dashboard"
+        read="editorial_stories.recent" elapsed_ms=212.4 rows=541
+        outcome="completed"
+
+    Also counts the read on the in-flight render's step record
+    (`reads.<name>`), so a page's step line says which reads that render
+    actually sent to a store. Never suppresses an exception."""
+    safe_name = name if _is_read_name(name) else "unnamed"
+    handle = _ReadHandle()
+    started_at = time.monotonic()
+    outcome = OUTCOME_COMPLETED
+    failure_kind: str | None = None
+    try:
+        yield handle
+    except BaseException as exc:
+        outcome = OUTCOME_FAILED
+        failure_kind = type(exc).__name__
+        raise
+    finally:
+        elapsed_ms = (time.monotonic() - started_at) * 1000
+        try:
+            record = _current()
+            if record is not None:
+                # A count only, never a duration: a read usually sits
+                # inside a step() already, and adding its milliseconds to
+                # the step record would count them twice.
+                record.counters[f"reads.{safe_name}"] = record.counters.get(f"reads.{safe_name}", 0) + 1
+            _ensure_logger_configured()
+            message = (
+                f'event="repository_read_timing" route="{record.route if record is not None else "none"}" '
+                f'read="{safe_name}" elapsed_ms={elapsed_ms:.1f}'
+            )
+            if handle.rows is not None:
+                message += f" rows={int(handle.rows)}"
+            message += f' outcome="{outcome}"'
+            if failure_kind is not None:
+                message += f' failure_kind="{failure_kind}"'
+            _LOGGER.info(message)
+        except Exception:  # noqa: BLE001 — instrumentation must never break a read
+            pass

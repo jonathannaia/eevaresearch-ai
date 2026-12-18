@@ -68,27 +68,11 @@
     --space-8: 48px;
 }
 
-/* ---------- Streamlit chrome (brief §17) ---------- */
-#MainMenu, footer,
-[data-testid="stDecoration"], [data-testid="stStatusWidget"] {
-    display: none !important; visibility: hidden !important;
-}
-/* stHeader and stToolbar themselves stay in the tree (not display:none)
-   because the sidebar's expand button lives inside stToolbar in this
-   Streamlit version — display:none on an ancestor can't be overridden
-   per-descendant, which is what made that button permanently unreachable
-   once the sidebar was collapsed. Hide their unwanted native children
-   individually instead (deploy button, hamburger menu, toolbar actions);
-   the shells themselves get a transparent background so they don't paint
-   a visible bar (see the visibility-override rule further down for the
-   expand/collapse buttons themselves). */
-[data-testid="stHeader"], [data-testid="stToolbar"] {
-    background: transparent !important; box-shadow: none !important;
-}
-[data-testid="stToolbarActions"], [data-testid="stAppDeployButton"],
-[data-testid="stMainMenu"], [data-testid="stMainMenuButton"] {
-    display: none !important; visibility: hidden !important;
-}
+/* ---------- Streamlit chrome (brief §17) ----------
+   Moved to assets/chrome.css (dashboard speed pass, 2026-12-18), which
+   app.py injects as its very first element, before the sign-in gate and
+   any read, so the chrome is hidden from the first paint instead of
+   only once this stylesheet arrives. */
 
 /* The theme bridge (src/ui/theme.py) is a script-only element; its keyed
    container and layout wrapper never take space or leave a gap. */
@@ -946,6 +930,7 @@ a:hover { color: var(--link-hover); }
 /* ---------- skeleton loading rows ---------- */
 .er-skel { background: var(--surface); border-radius: var(--r-sm); }
 .er-skel-line { height: 0.8rem; border-radius: 4px; background: var(--surface-chip); margin-bottom: 0.5rem; }
+.er-loading { padding: var(--space-3) 0; }
 @media (prefers-reduced-motion: no-preference) {
     /* 1.4s per brief §14 ("subtle shimmer, 1.4s") — the one motion
        instance outside §16's "exactly two" count, since it's explicitly

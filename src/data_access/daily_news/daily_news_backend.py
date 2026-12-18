@@ -30,19 +30,21 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Protocol
 
 import psycopg
 
 from src.config.settings import Settings
+from src.data_access import backend_factory
 from src.data_access.backend_factory import BackendConfigurationError
 from src.data_access.daily_news import daily_news_store, editorial_story_store
+from src.data_access.daily_news.story_window import published_on_or_after_superset
 from src.data_access.postgres_state_db import connection as postgres_state_db_connection
 from src.data_access.postgres_state_db import daily_news_repository as postgres_daily_news
 from src.data_access.postgres_state_db import daily_news_scan_status_repository as postgres_daily_news_scan_status
 from src.data_access.postgres_state_db import editorial_story_repository as postgres_editorial_story
-from src.data_access.postgres_state_db import schema as postgres_schema
 from src.data_access.state_db import connection as state_db_connection
 from src.data_access.state_db import daily_news_repository as sqlite_daily_news
 from src.data_access.state_db import daily_news_scan_status_repository as sqlite_daily_news_scan_status
@@ -89,7 +91,13 @@ def _require_postgres_connection(settings: Settings) -> psycopg.Connection:
             f"EDGE_DB_BACKEND=postgres connection attempt failed ({type(exc).__name__}). "
             "No connection information is included in this message."
         ) from None
-    postgres_schema.migrate(conn)
+    # Dashboard speed pass (design/DECISIONS.md 2026-12-18): migrate at
+    # most once per process per database, through the same guard
+    # backend_factory's own repositories use. This factory used to run
+    # the full migration check (several round trips) on EVERY call, and
+    # the dashboard called it several times per render. A failed
+    # migration is still never remembered, so the next call retries.
+    backend_factory._migrate_postgres_once(conn, backend_factory._postgres_identity(dsn))
     return conn
 
 
@@ -322,6 +330,7 @@ def get_daily_news_scan_status_repository(settings: Settings) -> DailyNewsScanSt
 
 class EditorialStoryRepositoryProtocol(Protocol):
     def load_stories(self) -> dict[str, EditorialStory]: ...
+    def load_stories_published_since(self, since: date) -> dict[str, EditorialStory]: ...
     def upsert_new_stories(self, new_stories: list[EditorialStory]) -> dict[str, EditorialStory]: ...
 
 
@@ -331,6 +340,12 @@ class JsonEditorialStoryRepository:
 
     def load_stories(self) -> dict[str, EditorialStory]:
         return editorial_story_store.load_stories(self.cache_dir)
+
+    def load_stories_published_since(self, since: date) -> dict[str, EditorialStory]:
+        return {
+            story_id: story for story_id, story in self.load_stories().items()
+            if published_on_or_after_superset(story.published_at, since)
+        }
 
     def upsert_new_stories(self, new_stories: list[EditorialStory]) -> dict[str, EditorialStory]:
         return editorial_story_store.upsert_new_stories(self.cache_dir, new_stories)
@@ -343,6 +358,9 @@ class PostgresEditorialStoryRepository:
     def load_stories(self) -> dict[str, EditorialStory]:
         return postgres_editorial_story.load_stories(self.conn)
 
+    def load_stories_published_since(self, since: date) -> dict[str, EditorialStory]:
+        return postgres_editorial_story.load_stories_published_since(self.conn, since)
+
     def upsert_new_stories(self, new_stories: list[EditorialStory]) -> dict[str, EditorialStory]:
         return postgres_editorial_story.upsert_new_stories(self.conn, new_stories)
 
@@ -351,8 +369,8 @@ def get_editorial_story_repository(settings: Settings) -> EditorialStoryReposito
     """Follows settings.db_backend the same way get_daily_news_repository()
     does for issuer stories: EDGE_DB_BACKEND=postgres selects a durable
     Postgres-backed repository via the existing
-    _require_postgres_connection() helper (which already runs
-    postgres_schema.migrate() unconditionally); every other value
+    _require_postgres_connection() helper (which migrates the schema
+    once per process per database); every other value
     (unset/blank/unrecognized/"sqlite") falls back to the JSON-backed
     repository, which remains the local-development-only path."""
     if _normalized_backend(settings) == "postgres":

@@ -7020,3 +7020,63 @@ was High.
   (when the new rule is the reason) and the new "(as filed)" headline from a
   rebuild. Two stored DART stories rebuild Background where stored as
   Watchlist, for older reasons. They are printed and left alone.
+
+## 2026-12-18 — Dashboard speed pass: shared story reads, paint first, no Streamlit chrome
+
+**Cause.** The Render instance was idle (under 1% CPU, about 190 MB). The time
+was in the app. Production `page_render_timing` (2026-12-15 to 12-18) showed
+cold renders of 3.6–7.4 s, and 2.5–4.5 s of that was `setup_ms`: the sidebar's
+count badges and "Filings refreshed" line ran their 60 s-cached reads before
+the page body, so a cache miss held the whole screen blank. Behind them:
+- `load_stories()` was a `SELECT *` of every issuer and every editorial story,
+  excerpts included, called by six modules and up to three times per render.
+- `daily_news_backend` opened a new Postgres connection and ran the full
+  migration on every factory call.
+- `select_canonical_stories` (an O(n²) pairing pass, 150–700 ms at 857 rows)
+  ran on every render.
+
+**Rules.**
+- **One read per rerun, cached across users for 60 s.** `src/ui/story_reads.py`
+  is the only way pages read the story stores. `st.cache_data`, TTL
+  `STORY_READ_CACHE_TTL_SECONDS = 60`, keyed on (backend, cache dir, whether a
+  state DB URL is set) — never the URL or the Settings object. A worker write
+  shows within 60 s. A per-rerun memo (`src/ui/rerun_memo.py`) shares one
+  object across the sections of a render. The issuer entry also holds the
+  reconciled canonical set, so the pairing pass runs once per minute per
+  process, not per render.
+- **Fail closed.** A read that raises is never cached or memoized; the next
+  call reads again and each caller keeps its own "unavailable" handling.
+  Nothing user-scoped goes through the shared cache.
+- **Editorial views read a 7-day window.** Every editorial display rule shows
+  at most 72 hours, so `load_stories_published_since` reads 7 days (541 of
+  4,431 rows in production). `published_at` is text in five shapes, so the
+  window is a superset: a value that doesn't start `YYYY-MM-DD` (compact
+  `YYYYMMDD`, empty) is always kept, and the display rules still run on the
+  result. Themes evidence still reads all editorial stories, cached.
+- **Issuer stories are not windowed** (857 rows): the Signals page falls back
+  to a company's older official updates, and duplicate pairing needs the
+  whole set. Rejected: a 30-day window, which would silently drop that
+  fallback.
+- **The daily-news factories migrate once per process**, through
+  `backend_factory`'s existing guard (a failed migration is retried).
+- **Paint first.** The chrome draws with no data read; the sidebar badges and
+  refresh line are reserved slots filled after the page body (`DeferredRail`).
+  Today, Feed, Company and the Radar inbox draw their header and section titles
+  before their reads, with a quiet skeleton (`loading_slot`) where data will
+  appear.
+- **Timing logs, names only.** `render_timing.repository_read(name)` logs
+  `repository_read_timing` with the route, a fixed read name, elapsed ms, the
+  row count and, on failure, the exception class only.
+- **Streamlit's chrome is hidden for everyone.** `client.toolbarMode =
+  "minimal"` in `.streamlit/config.toml` removes the main menu and Deploy at
+  the source. `assets/chrome.css` hides the running indicator, menu, Deploy,
+  footer and header decoration, and `app.py` injects it right after
+  `set_page_config`, before the gates, so it never flashes. The sidebar expand
+  button is left alone.
+- **One title and favicon.** `set_page_config(page_title="EevaResearch",
+  page_icon=assets/favicon)`. Checked in a browser: the entrypoint's title
+  wins over each `st.Page` title, both on a full load and after in-app
+  navigation, so the tab reads "EevaResearch" everywhere.
+- **Error details unchanged.** There is no admin-only error display today, and
+  `client.showErrorDetails` is global, so it was left as it was. Hiding
+  details from readers while keeping them for admins needs its own change.

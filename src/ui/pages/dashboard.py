@@ -69,6 +69,7 @@ from src.ui.components.recent_theme_activity import load_theme_activity_rows, re
 from src.ui.components.recently_updated import render_recently_updated
 from src.ui.components.regional_brief import render_regional_brief
 from src.ui.components.section import section_header
+from src.ui.components.skeletons import loading_slot
 from src.ui.ui import LAST_SEEN_KEY, READ_IDS_KEY
 
 PRIORITY_SIGNAL_COUNT = 3
@@ -94,22 +95,35 @@ def _eyebrow_text() -> str:
     return " · ".join(parts)
 
 
-def _render_header(high_signal_total: int | None) -> None:
+def _header_subtitle(high_signal_total: int | None) -> str:
+    if high_signal_total is None:
+        return "High-signal events are temporarily unavailable."
+    noun = "event" if high_signal_total == 1 else "events"
+    return f"{high_signal_total} high-signal {noun} across tracked coverage in the last 7 days"
+
+
+def _render_header_frame():
+    """The header without its one data-backed line (paint first): the
+    eyebrow, the title and the feed link draw at once; the subtitle's
+    place is returned as an empty slot for _fill_header_subtitle()."""
     left, right = st.columns([4, 1], vertical_alignment="bottom")
     with left:
         st.markdown(f'<div class="er-eyebrow-mono">{_esc(_eyebrow_text())}</div>', unsafe_allow_html=True)
         st.markdown(f'<div class="er-page-title">{_esc(_PAGE_TITLE)}</div>', unsafe_allow_html=True)
-        if high_signal_total is None:
-            subtitle = "High-signal events are temporarily unavailable."
-        else:
-            noun = "event" if high_signal_total == 1 else "events"
-            subtitle = f"{high_signal_total} high-signal {noun} across tracked coverage in the last 7 days"
-        st.markdown(f'<div class="er-page-subtitle" style="margin-bottom:0;">{_esc(subtitle)}</div>', unsafe_allow_html=True)
+        subtitle_slot = st.empty()
     with right:
         feed_page = get_page("daily_news")
         if feed_page is not None:
             with st.container(key="cta-tertiary-dashboard-open-feed"):
                 st.page_link(feed_page, label="Open full feed →")
+    return subtitle_slot
+
+
+def _fill_header_subtitle(slot, high_signal_total: int | None) -> None:
+    slot.markdown(
+        f'<div class="er-page-subtitle" style="margin-bottom:0;">{_esc(_header_subtitle(high_signal_total))}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def _render_high_signals(feed) -> None:
@@ -430,7 +444,7 @@ def _load_daily_news_snapshot(settings) -> DailyNewsSnapshot:
     canonicalization and editorial-visibility calls are the same ones
     the consuming sections already made, performed once instead of
     once each."""
-    from src.data_access.daily_news import daily_news_backend, daily_news_pipeline
+    from src.ui import story_reads
     from src.ui.components.editorial_coverage import get_visible_editorial_stories
 
     # Phase 2F: timers only. Each step() wraps a call this function
@@ -439,12 +453,16 @@ def _load_daily_news_snapshot(settings) -> DailyNewsSnapshot:
     # three regions do not overlap, so their sum cannot double count.
     with render_timing.step("data_load.daily_news_raw"):
         try:
-            raw_stories = daily_news_backend.get_daily_news_repository(settings).load_stories()
+            raw_stories = story_reads.issuer_stories(settings)
+            raw_read_ok = True
         except Exception:  # noqa: BLE001 — fail closed, as both call sites already did
             raw_stories = {}
+            raw_read_ok = False
     with render_timing.step("data_load.daily_news_canonical"):
         try:
-            canonical_stories = daily_news_pipeline.select_canonical_stories(raw_stories, settings.cache_dir)
+            # Only a successful read is reconciled (and remembered for the
+            # rest of the rerun); a failed one stays an empty set here.
+            canonical_stories = story_reads.canonical_issuer_stories(settings, raw_stories) if raw_read_ok else {}
         except Exception:  # noqa: BLE001 — reconciliation failure never hides the section
             canonical_stories = {}
     with render_timing.step("data_load.editorial_stories"):
@@ -464,17 +482,25 @@ def render() -> None:
 
     settings = get_settings()
 
+    # Paint first (dashboard speed pass, design/DECISIONS.md 2026-12-18):
+    # the header and a quiet placeholder for the latest signals draw
+    # before any store is read, then the slots are filled.
+    with render_timing.stage("dashboard.header"):
+        subtitle_slot = _render_header_frame()
+    signals_slot = loading_slot(lines=4)
+
     try:
         with render_timing.data_load(), render_timing.step("data_load.signals_feed"):
             feed = build_signals_feed(settings, _ALL_COMPANIES_OPTION)
     except Exception:  # noqa: BLE001 — a Signals-backend problem must never take down Today
         feed = None
 
-    with render_timing.stage("dashboard.header"):
-        _render_header(len(feed.high_signal) if feed is not None else None)
-
     with render_timing.stage("dashboard.latest_signals"):
-        _render_high_signals(feed)
+        # The header's count subtitle comes from the same feed; one
+        # markdown call, timed with the section that reads it.
+        _fill_header_subtitle(subtitle_slot, len(feed.high_signal) if feed is not None else None)
+        with signals_slot.container():
+            _render_high_signals(feed)
 
     with render_timing.stage("dashboard.published_theme_stats"):
         themes, theme_details = _published_theme_stats(settings)
@@ -492,12 +518,13 @@ def render() -> None:
     # unchanged and in their previous order, under one plain heading. The
     # mockup has no slot for them; whether they stay is a product call,
     # not something a layout pass should decide by deleting them.
+    st.markdown('<div class="er-more-heading">More from tracked coverage</div>', unsafe_allow_html=True)
+    more_slot = loading_slot(lines=5)
     ctx = get_repositories()
     with render_timing.data_load():
         source_reads = _load_source_reads(settings)
         daily_news_snapshot = _load_daily_news_snapshot(settings)
-
-    st.markdown('<div class="er-more-heading">More from tracked coverage</div>', unsafe_allow_html=True)
+    more_slot.empty()
     with render_timing.stage("dashboard.theme_activity_rows"):
         theme_rows = load_theme_activity_rows(
             ctx, settings, max_rows=THEME_ACTIVITY_MAX_ROWS,

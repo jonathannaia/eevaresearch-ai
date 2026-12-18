@@ -1,0 +1,257 @@
+"""Shared, cached reads of the Daily News story stores (dashboard speed
+pass, design/DECISIONS.md 2026-12-18).
+
+Before this module, every section that needed stories loaded the whole
+table for itself: `SELECT *` of every issuer story and every editorial
+story, excerpts included, through a factory that opened a new Postgres
+connection each time. A cold dashboard render did that three times per
+table (sidebar badge, Signals feed, "More from tracked coverage"); the
+Signals page and a Company page did it twice for editorial alone.
+
+Three layers, each with one job:
+
+  1. A WINDOWED read where the view only shows recent stories. Every
+     editorial view that goes through editorial_pipeline's display rules
+     shows at most 72 hours, so it reads a 7-day window
+     (EDITORIAL_READ_WINDOW_DAYS) instead of the whole table. The display
+     rules still run, unchanged, on what the window returns; the window
+     is only a superset pre-filter (see story_window.py).
+     Issuer stories are NOT windowed: the Signals page falls back to a
+     company's older official updates when it has none in 7 days, and
+     cross-language duplicate pairing walks the whole set, so both need
+     the full table (857 rows on 2026-12-18).
+
+  2. A CROSS-USER cache: `st.cache_data`, TTL STORY_READ_CACHE_TTL_SECONDS
+     (60 s). These are shared reads — the same stories for every
+     signed-in user — and the cache key is only the backend name, the
+     cache directory and whether a state DB URL is configured (never the
+     URL, a DSN or the Settings object, which is passed underscore-
+     prefixed so Streamlit never hashes it). A worker write therefore
+     shows up on the next read after the entry expires, at most 60 s
+     later. Nothing user-scoped goes through this module.
+     The issuer entry holds the raw stories AND their reconciled
+     canonical set (select_canonical_stories, an O(n^2) pairing pass of
+     150-700 ms at 857 rows), computed once per entry instead of once
+     per render. Both come from the same read, so they never disagree.
+
+  3. A PER-RERUN memo (src/ui/rerun_memo.py), so the sections of one
+     render share one object instead of each unpickling its own copy of
+     a cache hit.
+
+Fail closed. A read that raises is never cached and never memoized: the
+exception reaches the caller exactly as before, and each caller keeps
+its own existing "unavailable" handling. `st.cache_data` stores only a
+value that was returned, never an exception.
+
+Outside a running Streamlit script (workers, scripts, plain unit tests)
+the cache layer is skipped and every call reads the store, which is what
+those callers did before.
+
+Every real read is logged by render_timing.repository_read() (names and
+counts only).
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta, timezone
+
+import sqlite3
+
+import psycopg
+import streamlit as st
+
+from src.config.settings import Settings
+from src.data_access.daily_news import daily_news_backend
+from src.data_access.daily_news.story_window import published_on_or_after_superset
+from src.models.daily_news_models import EditorialStory, NewsStory
+from src.ui import render_timing, rerun_memo
+
+STORY_READ_CACHE_TTL_SECONDS = 60
+
+# editorial_pipeline shows editorial stories from the last 72 hours. The
+# read window adds four days on top: enough for any UTC offset in a
+# stored timestamp (at most 14 h) and for a cache entry that is up to one
+# TTL old, with room to spare. Over-reading is harmless; under-reading
+# would hide a story, so the margin errs wide.
+EDITORIAL_READ_WINDOW_DAYS = 7
+
+
+def _identity(settings: Settings) -> tuple[str, str, bool]:
+    """Non-secret cache identity: backend name, cache directory, and
+    whether a state DB URL is configured at all (never its value)."""
+    return (
+        (settings.db_backend or "json").strip().lower(),
+        str(settings.cache_dir),
+        bool(settings.state_db_url),
+    )
+
+
+def _in_script_run() -> bool:
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+
+        return get_script_run_ctx(suppress_warning=True) is not None
+    except Exception:  # noqa: BLE001 — no runtime means no cache, never an error
+        return False
+
+
+def _close(repository) -> None:
+    """Closes the connection a Postgres/SQLite repository was built
+    around. The factory opens a new one per call and nothing used to
+    close it; a JSON repository has none."""
+    conn = getattr(repository, "conn", None)
+    if isinstance(conn, (psycopg.Connection, sqlite3.Connection)):
+        try:
+            conn.close()
+        except Exception:  # noqa: BLE001 — closing must never mask the read
+            pass
+
+
+# --- the reads themselves (no cache) --------------------------------------
+
+def _read_issuer_stories(settings: Settings) -> dict[str, NewsStory]:
+    with render_timing.repository_read("daily_news_stories.all") as read:
+        repository = daily_news_backend.get_daily_news_repository(settings)
+        try:
+            stories = repository.load_stories()
+        finally:
+            _close(repository)
+        read.rows = len(stories)
+    return stories
+
+
+def _read_editorial_stories(settings: Settings, since: date | None) -> dict[str, EditorialStory]:
+    name = "editorial_stories.all" if since is None else "editorial_stories.recent"
+    with render_timing.repository_read(name) as read:
+        repository = daily_news_backend.get_editorial_story_repository(settings)
+        try:
+            if since is None:
+                stories = repository.load_stories()
+            elif hasattr(repository, "load_stories_published_since"):
+                stories = repository.load_stories_published_since(since)
+            else:
+                # A repository without the windowed read (an older
+                # implementation of the protocol): read everything and
+                # apply the same superset rule, so the result is the same.
+                stories = {
+                    story_id: story for story_id, story in repository.load_stories().items()
+                    if published_on_or_after_superset(story.published_at, since)
+                }
+        finally:
+            _close(repository)
+        read.rows = len(stories)
+    return stories
+
+
+def _editorial_window_start() -> date:
+    return (datetime.now(timezone.utc) - timedelta(days=EDITORIAL_READ_WINDOW_DAYS)).date()
+
+
+# --- the cross-user cache (only inside a running script) ------------------
+
+def _reconcile(settings: Settings, raw: dict[str, NewsStory]) -> dict[str, NewsStory]:
+    from src.data_access.daily_news import daily_news_pipeline
+
+    return daily_news_pipeline.select_canonical_stories(raw, settings.cache_dir)
+
+
+@st.cache_data(ttl=STORY_READ_CACHE_TTL_SECONDS, show_spinner=False, max_entries=8)
+def _issuer_bundle_cached(
+    identity: tuple[str, str, bool], _settings: Settings,
+) -> tuple[dict[str, NewsStory], dict[str, NewsStory]]:
+    """(raw, canonical) from ONE read, cached together. Reconciliation is
+    a pairwise pass over every story (about 367,000 comparisons for 857
+    stories, 150-700 ms) and a pure function of the stories plus the
+    translations already cached on disk, so it is shared for the same
+    TTL as the read it came from — the two can never disagree."""
+    raw = _read_issuer_stories(_settings)
+    return raw, _reconcile(_settings, raw)
+
+
+@st.cache_data(ttl=STORY_READ_CACHE_TTL_SECONDS, show_spinner=False, max_entries=8)
+def _recent_editorial_cached(identity: tuple[str, str, bool], _settings: Settings) -> dict[str, EditorialStory]:
+    # The window start is computed inside the cached body, so an entry
+    # covers [fill time - 7 days, now]; the 4-day margin above absorbs
+    # the up-to-60-second age of the entry.
+    return _read_editorial_stories(_settings, _editorial_window_start())
+
+
+@st.cache_data(ttl=STORY_READ_CACHE_TTL_SECONDS, show_spinner=False, max_entries=8)
+def _all_editorial_cached(identity: tuple[str, str, bool], _settings: Settings) -> dict[str, EditorialStory]:
+    return _read_editorial_stories(_settings, None)
+
+
+def _shared(kind: str, settings: Settings, cached, uncached):
+    identity = _identity(settings)
+
+    def _load():
+        if _in_script_run():
+            return cached(identity, settings)
+        return uncached(settings)
+
+    return rerun_memo.get_or_load((kind, identity), _load)
+
+
+# --- public API ------------------------------------------------------------
+
+def _issuer_bundle(settings: Settings) -> tuple[dict[str, NewsStory], dict[str, NewsStory]]:
+    """Inside a running script only: the cached (raw, canonical) pair,
+    once per rerun."""
+    identity = _identity(settings)
+    return rerun_memo.get_or_load(("issuer_bundle", identity), lambda: _issuer_bundle_cached(identity, settings))
+
+
+def issuer_stories(settings: Settings) -> dict[str, NewsStory]:
+    """Every persisted issuer story (the same dict
+    get_daily_news_repository(settings).load_stories() returns). Read-only:
+    every caller in a rerun gets the same object."""
+    if _in_script_run():
+        return _issuer_bundle(settings)[0]
+    return rerun_memo.get_or_load(("issuer_stories", _identity(settings)), lambda: _read_issuer_stories(settings))
+
+
+def canonical_issuer_stories(settings: Settings, raw: dict[str, NewsStory] | None = None) -> dict[str, NewsStory]:
+    """issuer_stories() after cross-language duplicate reconciliation —
+    the exact call the Signals feed and the dashboard each made, made
+    once (and, in a running app, cached with the read it came from).
+    Reads only an already-cached translation, never a live one (see
+    select_canonical_stories).
+
+    `raw`, when given, must be what issuer_stories(settings) just
+    returned (a successful read) — it saves a second read outside a
+    running app. Never pass a stand-in for a failed read: the result is
+    remembered for the rest of the rerun."""
+    if _in_script_run():
+        return _issuer_bundle(settings)[1]
+    return rerun_memo.get_or_load(
+        ("canonical_issuer_stories", _identity(settings)),
+        lambda: _reconcile(settings, raw if raw is not None else issuer_stories(settings)),
+    )
+
+
+def recent_editorial_stories(settings: Settings) -> dict[str, EditorialStory]:
+    """Editorial stories that may be from the last EDITORIAL_READ_WINDOW_DAYS
+    days — a superset of everything the 72-hour display rules can show.
+    Use only for a view that applies those rules."""
+    return _shared("recent_editorial_stories", settings, _recent_editorial_cached, _recent_editorial_uncached)
+
+
+def all_editorial_stories(settings: Settings) -> dict[str, EditorialStory]:
+    """Every non-suppressed editorial story, for a view with no date rule
+    (Theme evidence: newest first, any age)."""
+    return _shared("all_editorial_stories", settings, _all_editorial_cached, _all_editorial_uncached)
+
+
+def _recent_editorial_uncached(settings: Settings) -> dict[str, EditorialStory]:
+    return _read_editorial_stories(settings, _editorial_window_start())
+
+
+def _all_editorial_uncached(settings: Settings) -> dict[str, EditorialStory]:
+    return _read_editorial_stories(settings, None)
+
+
+def clear_cache() -> None:
+    """Drops every cached story read. For tests (each test builds its own
+    stores, often under the same default cache directory) and for any
+    caller that has just written and must not wait out the TTL."""
+    for cached in (_issuer_bundle_cached, _recent_editorial_cached, _all_editorial_cached):
+        cached.clear()

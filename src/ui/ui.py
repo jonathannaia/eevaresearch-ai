@@ -17,7 +17,7 @@ import streamlit as st
 from src.config.settings import APP_NAME, APP_VERSION, Settings, get_settings
 from src.data_access import backend_factory
 from src.logic.formatting import fmt_time_local, today_local
-from src.ui import render_timing, theme
+from src.ui import render_timing, rerun_memo, theme
 from src.ui.theme_tokens import ThemePreference, render_token_css
 
 METHODOLOGY_STATEMENT = (
@@ -292,16 +292,33 @@ def _nav_badge_counts() -> dict[str, int]:
     return {key: n for key, n in counts.items() if n > 0}
 
 
-def _nav_item(page, key: str, label: str, current_key: str, badge: int | None = None) -> None:
+# Nav items that can carry a count badge (see _nav_badge_counts()). Only
+# these get a deferred badge slot, so every other row stays exactly one
+# element tall.
+_BADGED_NAV_KEYS = ("daily_news", "themes")
+
+
+def _badge_html(badge: int) -> str:
+    return f'<span class="er-rail-count">{badge}</span>'
+
+
+def _nav_item(page, key: str, label: str, current_key: str, badge: int | None = None, *, defer_badge: bool = False):
     """One sidebar destination: a real st.page_link inside the keyed
     container the active-state/icon CSS reads (st-key-navitem-{key}[-active]),
     plus an optional real count badge rendered as a sibling the CSS
-    overlays on the row's right edge."""
+    overlays on the row's right edge.
+
+    With defer_badge (dashboard speed pass), the badge is not computed
+    here: an st.empty() slot is left in its place and returned, and
+    with_chrome() fills it after the page body has painted."""
     container_key = f"navitem-{key}-active" if key == current_key else f"navitem-{key}"
     with st.container(key=container_key):
         st.page_link(page, label=label)
+        if defer_badge:
+            return st.empty()
         if badge:
-            st.markdown(f'<span class="er-rail-count">{badge}</span>', unsafe_allow_html=True)
+            st.markdown(_badge_html(badge), unsafe_allow_html=True)
+    return None
 
 
 def _latest_filings_refresh_label() -> str | None:
@@ -329,15 +346,51 @@ def _latest_filings_refresh_label() -> str | None:
         return None
 
 
+def _refresh_block_html(label: str) -> str:
+    return (
+        '<div class="er-rail-status-block"><div class="er-rail-status-title"><span class="dot live"></span>Live data</div>'
+        f'<div class="er-rail-status">{label}</div></div>'
+    )
+
+
 def _render_sidebar_refresh() -> None:
     label = _latest_filings_refresh_label()
     if not label:
         return
-    st.markdown(
-        '<div class="er-rail-status-block"><div class="er-rail-status-title"><span class="dot live"></span>Live data</div>'
-        f'<div class="er-rail-status">{label}</div></div>',
-        unsafe_allow_html=True,
-    )
+    st.markdown(_refresh_block_html(label), unsafe_allow_html=True)
+
+
+class DeferredRail:
+    """The sidebar's data-backed parts, filled after the page body has
+    painted (dashboard speed pass, design/DECISIONS.md 2026-12-18).
+
+    The count badges and the "Filings refreshed" line each sit behind a
+    60-second cache (High Signals count, published Theses count, the
+    Radar snapshot). When those expire together, the misses used to run
+    in the sidebar, BEFORE the page body: 2.5-4.5 s of a blank page in
+    production. Their slots are now reserved in place and filled last.
+    Same values, same fail-closed rules: a count that is not > 0, or a
+    refresh time that is not known, leaves its slot empty — never a
+    guessed or stale value."""
+
+    def __init__(self, badge_slots: dict, refresh_slot) -> None:
+        self._badge_slots = badge_slots
+        self._refresh_slot = refresh_slot
+
+    def fill(self) -> None:
+        try:
+            with render_timing.step("sidebar.deferred_badges"):
+                badges = _nav_badge_counts() if self._badge_slots else {}
+            for key, slot in self._badge_slots.items():
+                if badges.get(key):
+                    slot.markdown(_badge_html(badges[key]), unsafe_allow_html=True)
+            if self._refresh_slot is not None:
+                with render_timing.step("sidebar.deferred_refresh"):
+                    label = _latest_filings_refresh_label()
+                if label:
+                    self._refresh_slot.markdown(_refresh_block_html(label), unsafe_allow_html=True)
+        except Exception:  # noqa: BLE001 — sidebar chrome never takes down a page
+            return
 
 
 # Breadcrumb group + label per route key (redesign v2 top bar). Nav tables
@@ -379,9 +432,14 @@ def _render_topbar(nav_key: str) -> None:
     )
 
 
-def render_sidebar(current_key: str) -> None:
+def render_sidebar(current_key: str, *, defer_data: bool = False) -> "DeferredRail | None":
+    """Draws the rail. With defer_data, the count badges and the refresh
+    line are left as empty slots and returned as a DeferredRail for the
+    caller to fill() after the page body (see DeferredRail)."""
     _correct_sidebar_state_for_width()
-    badges = _nav_badge_counts()
+    badges = {} if defer_data else _nav_badge_counts()
+    badge_slots: dict = {}
+    refresh_slot = None
 
     pages = st.session_state.get("_pages", {})
     # The wordmark goes to Dashboard, not Home. Home is a redirect-only
@@ -468,7 +526,12 @@ def render_sidebar(current_key: str) -> None:
             # key — instead: a real "st-key-navitem-{key}-active" class
             # exists only when this item is active, and assets/
             # styles.css's nav-item rules now key off that directly.
-            _nav_item(page, key, label, current_key, badges.get(key))
+            slot = _nav_item(
+                page, key, label, current_key, badges.get(key),
+                defer_badge=defer_data and key in _BADGED_NAV_KEYS,
+            )
+            if slot is not None:
+                badge_slots[key] = slot
 
         # Admin Users v1 (design/DECISIONS.md) — cosmetic only: hiding
         # this link from a non-admin is not authorization (the page's own
@@ -485,7 +548,10 @@ def render_sidebar(current_key: str) -> None:
         # anchor the pair to the sidebar's visual bottom via margin-top:auto
         # on a real flex child (stSidebarUserContent is made a flex column).
         with st.container(key="rail-bottom"):
-            _render_sidebar_refresh()
+            if defer_data:
+                refresh_slot = st.empty()
+            else:
+                _render_sidebar_refresh()
             _render_sidebar_account(current_key)
 
         # Account control — rendered inside the rail-bottom container above
@@ -498,6 +564,7 @@ def render_sidebar(current_key: str) -> None:
         # Dashboard) are real and live, others (About's theme cards,
         # Methodology/Disclaimer's own copy) are not yet, and there is
         # no single truthful word for the whole app at once.
+    return DeferredRail(badge_slots, refresh_slot) if defer_data else None
 
 
 # Full text stays on Methodology/Disclaimer (which already carry this
@@ -602,20 +669,39 @@ def with_chrome(page_fn: Callable[[], None], nav_key: str, show_sidebar: bool = 
         # it here covers the whole navigation without touching routing,
         # state, caching, or any page's own behavior. The helpers below
         # only read a clock and, once per render, write a log record.
-        with render_timing.page_render(nav_key):
+        #
+        # Dashboard speed pass (design/DECISIONS.md 2026-12-18):
+        # rerun_memo.scope() lets every section of this one render share
+        # a store read (src/ui/story_reads.py); nothing in it outlives the
+        # render. Paint first: the chrome draws with no data read at all,
+        # the sidebar's data-backed parts are left as slots, and they are
+        # filled only after the page body — so a cache miss there can no
+        # longer hold the whole screen blank.
+        with render_timing.page_render(nav_key), rerun_memo.scope():
             preference = theme.current_preference()
             load_css(preference)
             theme.render_bridge(preference)
+            deferred_rail = None
             if show_sidebar:
-                render_sidebar(nav_key)
+                deferred_rail = render_sidebar(nav_key, defer_data=True)
                 _render_topbar(nav_key)
             # Everything above is chrome: theme, CSS, sidebar, topbar.
             # Everything below is the page's own body plus the footer.
             render_timing.mark_setup_complete()
 
-            with st.container(key="page-content"):
-                page_fn()
-            render_footer(nav_key)
+            try:
+                with st.container(key="page-content"):
+                    page_fn()
+                render_footer(nav_key)
+            except BaseException as exc:
+                # st.stop() ends a page early on purpose (a gate, an
+                # empty state); the rail still gets its data. A rerun or
+                # a real error does not: the next run redraws anyway.
+                if deferred_rail is not None and type(exc).__name__ == "StopException":
+                    deferred_rail.fill()
+                raise
+            if deferred_rail is not None:
+                deferred_rail.fill()
 
     _wrapped.__name__ = getattr(page_fn, "__name__", "page")
     return _wrapped

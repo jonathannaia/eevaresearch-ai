@@ -67,6 +67,7 @@ from src.logic.source_link import public_source_url
 from src.models.daily_news_models import NewsStoryStatus
 from src.models.models import FilingEvent
 from src.models.published_date import published_instant
+from src.ui import story_reads
 from src.ui.components.primitives import theme_dot_html
 from src.ui.ui import get_page
 
@@ -190,7 +191,7 @@ def _load_daily_news_items(
         stories = preloaded_stories
     else:
         try:
-            stories = daily_news_backend.get_daily_news_repository(settings).load_stories()
+            stories = story_reads.issuer_stories(settings)  # shared, cached read (src/ui/story_reads.py)
         except Exception:  # noqa: BLE001 — fail closed; Daily News unavailability must never take down the rollup
             return items
     for story in stories.values():
