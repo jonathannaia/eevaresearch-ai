@@ -66,10 +66,7 @@ def test_sidebar_status_renders():
     at.run()
     assert not at.exception
     all_html = " ".join(m.value for m in at.markdown)
-    # The brand is the sidebar's home page_link (the style block, which
-    # once also carried the word in a CSS comment, is an st.html element
-    # since the launch-speed pass).
-    assert "EevaResearch" in {pl.label for pl in at.sidebar.get("page_link")}
+    assert "EevaResearch" in all_html
     assert "Demo environment" not in all_html
     # Every visible WORKSPACE + SYSTEM nav item renders as a real
     # st.page_link (navigation-cleanup pass, design/DECISIONS.md) — a
@@ -191,15 +188,14 @@ def test_dark_theme_tokens_are_loaded_into_the_page():
     """load_css() (called by with_chrome()/every real page render, and
     directly by the sidebar_rail.py harness) injects the rendered theme
     tokens (src/ui/theme_tokens.py) followed by assets/styles.css in one
-    st.html call (st.markdown until the launch-speed pass, design/DECISIONS.md
-    2026-12-19) — this confirms the actual
+    st.markdown(unsafe_allow_html=True) call — this confirms the actual
     token CSS reached this render (Dark as the bare :root default, Light
     behind its data-theme stamp), not just that the source has the right
     values (already checked by tests/test_theme_tokens.py)."""
     at = AppTest.from_file(str(HARNESS_DIR / "sidebar_rail.py"), default_timeout=10)
     at.run()
     assert not at.exception
-    style_blocks = [h.proto.body for h in at.get("html") if h.proto.body.startswith("<style>")]
+    style_blocks = [m.value for m in at.get("markdown") if m.value.startswith("<style>")]
     assert style_blocks, "no <style> block was rendered at all"
     css_in_page = style_blocks[0]
     # Web-font @import rules come first — a browser ignores an @import

@@ -268,12 +268,6 @@ def _shared(kind: str, settings: Settings, cached, uncached, versioned=None, gro
     def _load():
         if not _in_script_run():
             return uncached(settings)
-        from src.ui import today_warmup
-
-        if kind in today_warmup.KIND_GROUPS:
-            warm = today_warmup.served(settings, kind)
-            if warm is not today_warmup.MISSING:
-                return warm
         if versioned is not None:
             version = data_version.version_of(settings, group)
             if version is None:
@@ -294,11 +288,6 @@ def _issuer_bundle(settings: Settings) -> tuple[dict[str, NewsStory], dict[str, 
     identity = _identity(settings)
 
     def _load():
-        from src.ui import today_warmup
-
-        warm = today_warmup.served(settings, "issuer_bundle")
-        if warm is not today_warmup.MISSING:
-            return warm
         version = _issuer_version(settings)
         if version is None:
             return _issuer_bundle_uncached(settings)  # version unknown: read normally, cache nothing

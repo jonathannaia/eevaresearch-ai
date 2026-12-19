@@ -195,12 +195,7 @@ def load_css(preference: ThemePreference = "system") -> None:
     css = _css_text()
     imports = "".join(match.group(0).strip() + "\n" for match in _IMPORT_RULE.finditer(css))
     rest = _IMPORT_RULE.sub("", css)
-    # st.html, not st.markdown (launch speed pass, design/DECISIONS.md
-    # 2026-12-19): a style-only block goes to Streamlit's event container
-    # as plain HTML. Through st.markdown the browser ran this ~150 KB block
-    # through the Markdown parser on every page run, about 0.5 s of each
-    # launch (measured locally; same CSS, same order, same rules).
-    st.html(f"<style>{imports}{render_token_css(preference)}\n{rest}</style>")
+    st.markdown(f"<style>{imports}{render_token_css(preference)}\n{rest}</style>", unsafe_allow_html=True)
 
 
 def brand_mark_html(size_px: int | None = None) -> str:
