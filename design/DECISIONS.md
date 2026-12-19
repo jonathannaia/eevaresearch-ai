@@ -7553,6 +7553,177 @@ page lists tracked companies, and no Taiwan company is tracked yet.
 accessible); any logo strip, testimonial, user count or performance claim
 (none is true today; the test checks for such wording).
 
+## 2026-12-19: Launch speed: warm Today at boot, no redirect at "/", per-session work off the first page
+
+**Measured first** (local run against a production-sized Postgres, 140 ms per
+connection open as on Render; and production read-only, to the sign-in
+screen, because a headless browser has no Google session). Where a launch
+went on main:
+- the root page ran once only to `st.switch_page` to Dashboard: a second
+  script run plus a client rebuild, about 0.6 s;
+- the first visitor after a deploy, and the first after a worker write,
+  read every store while waiting (Today 0.8 s on a miss locally, 0.8-1.3 s
+  in production), and the first run of a process also imported every page
+  (1.1 s);
+- every new session made three round trips before any page drew: the
+  theme preference read on a new connection (145 ms), the sign-in write
+  (150 ms) and the unread seed, a read of every signal (195 ms).
+
+**Warm generation** (`src/ui/today_warmup.py`). One background thread per
+process builds a generation of Today's shared cross-user reads: scan status,
+coverage rows, published themes, the issuer bundle, recent editorial stories
+and the radar source reads. It reads the data versions first, then every
+kind through the loaders' own read functions, on its own connection. A build
+is complete or nothing: any error, an incomplete theme read or incomplete
+source reads stores nothing. Its connection opens through
+`backend_factory._require_postgres_connection`, which runs the
+once-per-process schema migration first, so the first build reads a
+migrated schema. It polls the versions every 15 s and rebuilds
+when they move or the generation is 10 minutes old.
+
+A render uses the generation in two cases only:
+- **hit:** its keys equal the versions this render just read, so it shows
+  the same values the per-group caches would return.
+- **previous:** the versions moved, a rebuild was requested at most 30 s ago,
+  and no build has failed since. The page shows the last complete generation
+  WHOLE, including the scan-status rows behind "Updated hh:mm". So "Updated"
+  is always the time of the scan whose data is on the page, never a newer
+  one. That holds because a worker writes its scan status after the scan's
+  data: a generation keyed on a scan-status version holds every write of
+  that scan.
+
+In every other case the render reads exactly as before: no generation yet, a
+build failed, the generation is past the old 15-minute TTL, the version read
+failed, or the backend is not Postgres. The generation is used once per
+rerun, so a page never mixes two generations. Values are pickled and
+unpickled per rerun, like `st.cache_data`.
+
+**On by default, with an off switch** (`EDGE_TODAY_WARMUP_ENABLED=0`). This
+departs from "dormant behind a flag" on purpose. A dormant warm-up does not
+fix launch, and it adds no new data path: it calls the same reads, keyed the
+same way, and falls back to them.
+
+**Entry point.** `scripts/render_start.sh` now runs `streamlit run serve.py`.
+`serve.py` wraps the unchanged `app.py` in `st.App` to get two things a plain
+`streamlit run app.py` has no hook for:
+- a lifespan that starts the warm-up at boot;
+- `/healthz`: 503 until the first build was attempted (at most 60 s, so a
+  database outage cannot hold a deploy), then 200.
+
+`EDGE_STREAMLIT_ENTRYPOINT=app.py` restores the old start exactly; the
+warm-up then starts on the first page run instead. Under AppTest and bare
+runs nothing starts: no server mode, no thread.
+
+**"/" renders Today in place.** No `switch_page`: one script run, under
+Today's own chrome. The address bar stays "/" on launch. The sidebar link and
+the wordmark still go to "/dashboard". Dashboard keeps its own URL and the
+hidden root stays the one default page (the routing bugs pinned in
+`tests/test_root_route_redirect.py` stay fixed).
+
+**Per-session work moved off the first page:**
+- the sign-in record is written on a short background thread, with the same
+  values, the same once-per-session guard and the same sanitized failure
+  line;
+- the unread seed is taken by Today and Signals from the signals they
+  already hold (the same value);
+- the theme preference is read on the shared render connection, falling
+  back to its own connection as before.
+
+**Federal Register:** the warm-up refreshes the process cache 30 s before
+it expires, so no render waits on the outbound call (75-220 ms in
+production logs).
+
+**Result, local, fresh process each cycle, Today painted and styled**
+(re-measured for the re-land, see the next entry): main 2.46-2.50 s for the
+first visitor and about 1.8 s for later ones; this change 1.25-1.8 s for the
+first and about 1.5 s for later ones. The first render is a cache hit at
+200-265 ms of server time (main: a 160 ms root run, then a 500-760 ms
+miss).
+
+**Inherent to Streamlit, not fixed here:**
+- the 2.2 MB JS bundle (550 KB brotli, 60 files). It is already compressed
+  by Render's Cloudflare edge and cached `immutable` for a year, so only a
+  first visit or a Streamlit upgrade downloads it;
+- the websocket handshake and session start, about 0.5 s after the bundle;
+- the first React render after the first delta;
+- Streamlit's own bundled fonts. The Google fonts load with `display=swap`
+  and do not block paint.
+
+Signed-in launches have no Google redirect: Streamlit reads its signed
+30-day `_streamlit_user` cookie in the websocket handshake. Only an expired
+or absent cookie shows the sign-in screen.
+
+**Render (recommended, not changed):** the web service has no health check
+path, neither in `render.yaml` nor on the live service. Render therefore
+routes to a new instance as soon as its port opens, before it is warm.
+Setting the health check path to `/healthz` makes Render wait for the first
+build attempt before switching traffic. Deploys of this service are
+zero-downtime: it has no persistent disk, so Render keeps the old instance
+serving until the new one is live.
+
+**Rejected:**
+- warming in the lifespan before the port opens: uvicorn binds first, so it
+  cannot gate traffic; only a health check can;
+- caching per-user values in the generation: it holds cross-user reads only;
+- serving the previous generation for longer, or after a failed build: that
+  would show data older than its version as current.
+
+## 2026-12-19: Revert of PR 187 and its cause; re-land with the stylesheet kept in `st.markdown`
+
+**Symptom.** After PR 187 deployed, app.eevaresearch.com drew with no
+styles: raw text, no sidebar styling, no cards. The server was healthy (the
+renders in the logs were cache hits at 160-215 ms, no errors). PR 188
+reverted it. The full suite had passed.
+
+**Cause, confirmed in headless Chromium and in Streamlit 1.68's shipped
+code.** PR 187 moved the `<style>` block in `src/ui/ui.py` `load_css` from
+`st.markdown(..., unsafe_allow_html=True)` to `st.html`. Streamlit sends
+style-only `st.html` to the event container, and its frontend sanitizes it
+with DOMPurify 3.4.17 (`USE_PROFILES: html`, `FORCE_BODY`). DOMPurify's
+default `SAFE_FOR_XML` check removes any element whose text content and
+inner HTML both match `/<[/\w!]/`. Comments in `assets/styles.css` contain
+literal tags (`<style>`, `<html>`, `<a>`, `<div>`, `<button>`, `<p>`), so
+the whole `<style>` element was dropped: no stylesheet in the page at all.
+A tiny `st.html` style block applies, and so did the real stylesheet once
+its comments were stripped. `st.markdown` uses a different sanitizer that
+keeps the block.
+
+**Why the tests missed it.** AppTest sees only the Python side (the
+element protos), never the browser DOM. The browser checks run for PR 187
+looked at class names and the page font, and the font is Inter either way
+because `.streamlit/config.toml` sets it as the theme font. So PR 187's
+speed numbers were measured on an unstyled page; the numbers in the entry
+above are re-measured on a styled one.
+
+**Decision.** Keep the stylesheet in `st.markdown`. Re-land the rest of
+PR 187 unchanged: the warm-up thread, `serve.py` and `/healthz`, "/"
+rendering Today in place, the background sign-in record, the unread seed
+from held signals, the theme read on the shared connection and the Federal
+Register refresh. A unit test pins `load_css` to `st.markdown`.
+
+**Browser smoke test** (`tests/test_browser_style_smoke.py`): starts
+`serve.py` on a temporary SQLite store with stub sign-in, opens Today ("/"
+and "/dashboard"), Feed, Coverage and a Company page in Chromium, and fails
+unless our rules are in `document.styleSheets`, the `--bg` token is set,
+the sidebar is 248 px and the page title is weight 600. A negative control
+removes our `<style>` and checks that the same check fails. It skips when
+Playwright or a browser is missing (as in CI). It failed on every page
+against PR 187 and passes here. Run: `python -m pytest
+tests/test_browser_style_smoke.py`, with `EEVA_BROWSER_EXECUTABLE` set if
+Playwright's own browser is not installed.
+
+**Rejected:**
+- `st.html` with comments stripped or escaped from the stylesheet. It
+  applied in an experiment, but it depends on DOMPurify's rules staying as
+  they are, and the Markdown parse it saves was never measured on a styled
+  page. Not worth the risk now;
+- relying on AppTest for styling: it cannot see what the browser keeps.
+
+**Render.** Unchanged from the entry above: setting the health check path to
+`/healthz` is recommended, not done. The service's settings were updated at
+01:05 UTC during PR 187's deploy (a `service_updated` event); which setting
+changed is not known from here.
+
 ## 2026-12-23: Advantest IR news enabled on its written consent; title, date and link only
 
 **Consent.** advantest.com's terms (/ja/legal/) require the company's prior
