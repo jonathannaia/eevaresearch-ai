@@ -279,3 +279,28 @@ def test_the_ten_second_timeout_is_deliberately_unchanged_in_this_phase():
     """Phase 2B does not touch the timeout: whether it should be shorter
     is an evidence question the new fetch logging is meant to answer."""
     assert client._TIMEOUT_SECONDS == 10
+
+
+# --- launch speed pass: the warm-up refreshes before expiry ------------------
+
+def test_a_shorter_max_age_refreshes_early_and_the_render_then_hits(fake_clock, monkeypatch):
+    """The warm-up thread (src/ui/today_warmup.py) asks for an entry
+    younger than the TTL, so the refetch happens on that thread, and the
+    render that follows, using the default TTL, hits."""
+    counter = _install_ok(monkeypatch)
+    client.fetch_candidate_documents(per_page=20)
+    fake_clock.advance_seconds(client.FEDERAL_REGISTER_CACHE_TTL_SECONDS - 20)
+
+    client.fetch_candidate_documents(per_page=20, max_age_seconds=client.FEDERAL_REGISTER_CACHE_TTL_SECONDS - 30)
+    assert counter.calls == 2
+    fake_clock.advance_seconds(25)
+    client.fetch_candidate_documents(per_page=20)
+    assert counter.calls == 2
+
+
+def test_max_age_can_never_extend_the_ttl(fake_clock, monkeypatch):
+    counter = _install_ok(monkeypatch)
+    client.fetch_candidate_documents(per_page=20)
+    fake_clock.advance_seconds(client.FEDERAL_REGISTER_CACHE_TTL_SECONDS + 1)
+    client.fetch_candidate_documents(per_page=20, max_age_seconds=10 * client.FEDERAL_REGISTER_CACHE_TTL_SECONDS)
+    assert counter.calls == 2

@@ -34,11 +34,10 @@ import streamlit as st
 
 from src.config.settings import get_settings
 from src.data_access import backend_factory
-from src.data_access.container import get_repositories
-from src.logic.unread import seed_initial_last_seen
 from src.logic import account_access
-from src.ui import access_screens
+from src.ui import access_screens, today_warmup
 from src.ui.beta_gate import BetaGateReason, evaluate_beta_gate
+from src.ui.session_bookkeeping import record_sign_in_in_background
 from src.ui.pages import (
     about,
     admin_users,
@@ -65,7 +64,7 @@ from src.ui.pages import (
     verified_updates,
 )
 from src.ui.chrome import hide_streamlit_chrome
-from src.ui.ui import HIDDEN_FROM_NAV, LAST_SEEN_KEY, PRIMARY_NAV, READ_IDS_KEY, SYSTEM_NAV, with_chrome
+from src.ui.ui import HIDDEN_FROM_NAV, PRIMARY_NAV, READ_IDS_KEY, SYSTEM_NAV, with_chrome
 
 # Streamlit favicon fix: a dedicated, square (128x128, transparent-
 # background) favicon asset — assets/eeva-logo.png is a real EevaResearch
@@ -173,7 +172,7 @@ def _build_pages() -> dict[str, st.Page]:
     # bookmark redirects instead of 404ing.
     pages = {
         "root": st.Page(
-            with_chrome(root.render, "root", show_sidebar=False),
+            with_chrome(root.render, "dashboard"),
             title="Root", url_path="", default=True, visibility="hidden",
         ),
         "home": st.Page(
@@ -304,6 +303,14 @@ def _build_pages() -> dict[str, st.Page]:
 # data read or sees any page, nav, or dashboard content. Every visitor
 # must authenticate; there is no flag that reopens this.
 _beta_settings = get_settings()
+
+# Launch speed pass (design/DECISIONS.md 2026-12-19): Today's shared reads
+# are kept warm by a background thread (src/ui/today_warmup.py). serve.py
+# starts it at boot; this is the fallback for `streamlit run app.py`, a
+# no-op after the first run of the process. It reads only shared data,
+# never anything about this visitor, so it may run before the gate.
+today_warmup.start_from_page_run(_beta_settings)
+
 _beta_is_logged_in = getattr(st.user, "is_logged_in", False)
 
 if not _beta_is_logged_in:
@@ -445,15 +452,19 @@ if _beta_settings.access_enforcement_enabled:
 # outcome — but must not be completely silent either: exactly one
 # sanitized, non-sensitive line identifying only the event type, never
 # the email, exception text, backend, or any connection detail.
+#
+# Launch speed pass (design/DECISIONS.md 2026-12-19): the write runs on a
+# background thread, so the first page of a session no longer waits for
+# a connection and a write (about 150 ms) that nothing on the page reads.
+# Same once-per-session guard, same values (taken here, on the script
+# thread), same sanitized failure line.
 if not st.session_state.get("_user_account_recorded", False):
-    try:
-        backend_factory.get_user_account_repository(_beta_settings).record_sign_in(
-            email=_beta_email,
-            display_name=st.user.get("name"),
-            now=datetime.now(timezone.utc).isoformat(),
-        )
-    except Exception:  # noqa: BLE001 — bookkeeping only, must never block a legitimate user
-        print("[app] User-account session recording failed.")
+    record_sign_in_in_background(
+        _beta_settings,
+        email=_beta_email,
+        display_name=st.user.get("name"),
+        now=datetime.now(timezone.utc).isoformat(),
+    )
     st.session_state["_user_account_recorded"] = True
 
 # Every request reaches the research app, from the very first one: "/" is
@@ -469,11 +480,11 @@ if not st.session_state.get("_user_account_recorded", False):
 pages = _build_pages()
 st.session_state["_pages"] = pages
 
-if LAST_SEEN_KEY not in st.session_state:
-    # One-time per-session seed so the unread/last-seen pattern (brief §10)
-    # has something to demonstrate on the very first view, not just after a
-    # real Signals visit. Only Signals itself advances this afterward.
-    st.session_state[LAST_SEEN_KEY] = seed_initial_last_seen(get_repositories().signal_repository.get_all_signals())
+# The unread/last-seen seed (brief §10) is no longer read here for every
+# new session (a full signal read, about 200 ms, before any page drew):
+# the two pages that show unread state seed it from the signals they
+# already hold (src/ui/session_bookkeeping.py, ensure_last_seen_seeded). Launch speed
+# pass, design/DECISIONS.md 2026-12-19.
 st.session_state.setdefault(READ_IDS_KEY, set())
 
 selected = st.navigation(list(pages.values()), position="hidden")
