@@ -1090,11 +1090,7 @@ def test_watchlist_story_renders_in_watchlist_view_with_its_badge(tmp_path):
 
     assert not at.exception
     markdown_text = " ".join(m.value for m in at.markdown)
-    # The Watchlist tier's badge reads "Early" (class er-tag-watchlist).
-    # This used to assert the bare word "Watchlist", which only ever
-    # matched a CSS comment in the injected style block; that block is an
-    # st.html element since the launch-speed pass (DECISIONS 2026-12-19).
-    assert '<span class="er-status-tag er-tag-watchlist">Early</span>' in markdown_text
+    assert "Watchlist" in markdown_text
     assert "NVIDIA Announces Financial Results" in markdown_text
 
 

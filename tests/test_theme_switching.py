@@ -216,7 +216,7 @@ st.session_state["after"] = theme.current_preference()
 # --- rendered shell: sidebar control, token CSS, bridge -------------------------------
 
 def _style_block(at: AppTest) -> str:
-    return next(h.proto.body for h in at.get("html") if h.proto.body.startswith("<style>"))
+    return next(m.value for m in at.markdown if m.value.startswith("<style>"))
 
 
 def test_sidebar_theme_control_switches_the_rendered_theme(monkeypatch):

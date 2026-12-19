@@ -176,7 +176,7 @@ def _fetch_candidate_documents_uncached(per_page: int = 20) -> FederalRegisterFe
     return FederalRegisterFetchResult(documents=documents, failure_code=None)
 
 
-def fetch_candidate_documents(per_page: int = 20, *, max_age_seconds: float | None = None) -> FederalRegisterFetchResult:
+def fetch_candidate_documents(per_page: int = 20) -> FederalRegisterFetchResult:
     """Cached entry point — the one every caller uses.
 
     Performs at most one real outbound request per
@@ -191,24 +191,16 @@ def fetch_candidate_documents(per_page: int = 20, *, max_age_seconds: float | No
     Exception safety is inherited from the uncached fetch, which never
     raises: a failure result is cached like any other, deliberately, so a
     network problem cannot turn every render back into a blocking
-    10-second attempt. The next attempt happens after the TTL.
-
-    `max_age_seconds` (shorter than the TTL) is for the dashboard's
-    warm-up thread only (launch speed pass, design/DECISIONS.md
-    2026-12-19): it refreshes the entry shortly BEFORE it expires, so a
-    render never waits on the outbound request. Renders use the default."""
+    10-second attempt. The next attempt happens after the TTL."""
     global _cache_entry, _cached_per_page
 
     now = time.monotonic()
-    fresh_for = FEDERAL_REGISTER_CACHE_TTL_SECONDS
-    if max_age_seconds is not None:
-        fresh_for = min(fresh_for, max_age_seconds)
     with _CACHE_LOCK:
         entry = _cache_entry
         if (
             entry is not None
             and _cached_per_page == per_page
-            and (now - entry[0]) < fresh_for
+            and (now - entry[0]) < FEDERAL_REGISTER_CACHE_TTL_SECONDS
         ):
             return entry[1]
 

@@ -19,14 +19,4 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 python3 "${script_dir}/render_generate_secrets.py"
 
-# Launch speed pass (design/DECISIONS.md 2026-12-19): serve.py wraps app.py
-# in st.App so Today's warm-up starts at boot, before the first visitor.
-# EDGE_STREAMLIT_ENTRYPOINT=app.py restores the previous start exactly
-# (the warm-up then starts on the first page run instead); any other
-# value is ignored.
-entrypoint="serve.py"
-if [ "${EDGE_STREAMLIT_ENTRYPOINT:-}" = "app.py" ]; then
-  entrypoint="app.py"
-fi
-
-exec streamlit run "${entrypoint}" --server.address 0.0.0.0 --server.port "${PORT:-8501}"
+exec streamlit run app.py --server.address 0.0.0.0 --server.port "${PORT:-8501}"

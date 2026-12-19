@@ -1,4 +1,4 @@
-"""The root shows Dashboard (Today), and Dashboard keeps its own URL.
+"""The root reaches Dashboard, and Dashboard keeps its own URL.
 
 Two routing bugs are pinned here, the second caused by the fix for the
 first.
@@ -233,55 +233,48 @@ def test_dashboard_module_performs_no_redirect_of_its_own():
     assert not hasattr(dashboard, "_REDIRECT_TARGET")
 
 
-# --- 5. the root draws Today in place, with no redirect, and shows no legacy hero -----
-#
-# Until the launch-speed pass (design/DECISIONS.md, 2026-12-19) the root
-# called st.switch_page("dashboard"), so every launch ran the script twice
-# and the browser rebuilt the page in between. These replace the four
-# tests that pinned that redirect.
+# --- 5. the root is one hop, renders nothing, and shows no legacy hero ----------------
 
-def test_root_renders_today_in_place():
-    import streamlit as st
-
-    with patch.object(dashboard, "render") as today, \
-         patch.object(st, "switch_page") as switch_page:
+def test_root_redirects_to_dashboard():
+    target = object()
+    with patch.object(root, "get_page", return_value=target) as get_page, \
+         patch.object(root.st, "switch_page") as switch_page:
         root.render()
-    today.assert_called_once_with()
+    get_page.assert_called_once_with("dashboard")
+    switch_page.assert_called_once_with(target)
+
+
+def test_root_produces_exactly_one_switch_page_call():
+    with patch.object(root, "get_page", return_value=object()), \
+         patch.object(root.st, "switch_page") as switch_page:
+        root.render()
+    assert switch_page.call_count == 1
+
+
+def test_root_falls_through_quietly_if_dashboard_is_unregistered():
+    """An empty page beats an exception: every other route keeps working."""
+    with patch.object(root, "get_page", return_value=None), \
+         patch.object(root.st, "switch_page") as switch_page:
+        root.render()  # must not raise
     switch_page.assert_not_called()
 
 
-def test_root_module_performs_no_redirect():
-    code = _code_of(PAGES_DIR / "root.py")
-    assert "switch_page" not in code
-    assert "get_page" not in code
+def test_root_renders_nothing_on_the_way_through():
+    """Anything drawn here would flash before the redirect lands."""
+    emitted: list[object] = []
 
+    def _capture(*args, **kwargs):
+        emitted.append(args)
 
-def test_app_wraps_the_root_in_todays_chrome():
-    """Nav key "dashboard" marks Today active in the rail, and the sidebar
-    shows, exactly as on /dashboard."""
-    assert 'with_chrome(root.render, "dashboard")' in _source("app.py")
-    assert 'with_chrome(root.render, "root"' not in _source("app.py")
-
-
-def test_launching_at_the_root_draws_today_in_one_run(monkeypatch):
-    """The first script run at "/" draws Today itself (its breadcrumb and
-    title), and nothing asks Streamlit for a second run on another page."""
-    import streamlit as st
-
-    calls: list[tuple] = []
-    real_switch = st.switch_page
-
-    def _recording_switch(*args, **kwargs):
-        calls.append(args)
-        return real_switch(*args, **kwargs)
-
-    monkeypatch.setattr(st, "switch_page", _recording_switch)
-    at = _run_app(monkeypatch)
-    assert not at.exception
-    assert calls == []
-    rendered = _text(at)
-    assert '<span class="er-crumb-current">Today</span>' in rendered
-    assert '<div class="er-page-title">What matters today</div>' in rendered
+    with patch.object(root, "get_page", return_value=object()), \
+         patch.object(root.st, "switch_page"), \
+         patch.object(root.st, "markdown", _capture), \
+         patch.object(root.st, "write", _capture), \
+         patch.object(root.st, "columns", _capture), \
+         patch.object(root.st, "divider", _capture), \
+         patch.object(root.st, "page_link", _capture):
+        root.render()
+    assert emitted == []
 
 
 def test_the_root_url_path_is_empty_which_only_a_default_page_may_be(monkeypatch):

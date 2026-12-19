@@ -81,33 +81,6 @@ def _preferences_repository():
     return backend_factory.get_user_preferences_repository(get_settings())
 
 
-def _read_saved_preferences(email: str):
-    """One row. On Postgres it is read on the dashboard's shared read
-    connection (src/ui/data_version.py) instead of a new connection per
-    session (about 145 ms on Render, before any page drew: launch speed
-    pass, design/DECISIONS.md 2026-12-19); if that is unavailable or
-    fails, through the factory exactly as before. Raises if both fail."""
-    from src.config.settings import get_settings
-    from src.data_access import backend_factory
-    from src.ui import data_version
-
-    def _through_factory():
-        repository = _preferences_repository()
-        try:
-            return repository.get_preferences(email)
-        finally:
-            repository.close()
-
-    settings = get_settings()
-    if not data_version.supported(settings):
-        return _through_factory()
-    return data_version.read_shared(
-        settings,
-        lambda conn: backend_factory.PostgresUserPreferencesRepository(conn=conn).get_preferences(email),
-        _through_factory,
-    )
-
-
 def _account_preference(email: str) -> ThemePreference | None:
     """The account's saved choice, read at most once per browser session
     (cached in session state) — never a database round trip per rerun."""
@@ -115,7 +88,11 @@ def _account_preference(email: str) -> ThemePreference | None:
         return st.session_state.get(_ACCOUNT_PREF_KEY)
     preference = None
     try:
-        saved = _read_saved_preferences(email)
+        repository = _preferences_repository()
+        try:
+            saved = repository.get_preferences(email)
+        finally:
+            repository.close()
         preference = saved.theme_preference if saved is not None else None
     except Exception:  # noqa: BLE001 — a preference must never block a page
         print("[theme] Account theme preference read failed.")

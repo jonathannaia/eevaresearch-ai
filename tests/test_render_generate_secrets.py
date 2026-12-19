@@ -210,11 +210,7 @@ def test_render_start_script_references_the_generator_and_correct_streamlit_comm
     actually executing it (no subprocess call in this test suite)."""
     script_text = (gen.PROJECT_ROOT / "scripts" / "render_start.sh").read_text(encoding="utf-8")
     assert "render_generate_secrets.py" in script_text
-    # serve.py wraps app.py in st.App (launch speed pass, DECISIONS
-    # 2026-12-19); EDGE_STREAMLIT_ENTRYPOINT=app.py restores the old start.
-    assert 'entrypoint="serve.py"' in script_text
-    assert 'exec streamlit run "${entrypoint}"' in script_text
-    assert 'entrypoint="app.py"' in script_text
+    assert "streamlit run app.py" in script_text
     assert "--server.address 0.0.0.0" in script_text
     assert "--server.port" in script_text
     assert "PORT" in script_text
