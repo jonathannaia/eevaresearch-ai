@@ -289,6 +289,9 @@ def _render_priority_signals(ctx, signals=None) -> None:
     would return (see _signals_from_source_reads)."""
     if signals is None:
         signals = ctx.signal_repository.get_all_signals()
+    from src.ui.session_bookkeeping import ensure_last_seen_seeded
+
+    ensure_last_seen_seeded(signals)
     if not signals:
         return
 
@@ -372,7 +375,13 @@ def _source_reads_versioned(identity: tuple, version: str, _settings) -> "dict[s
 def _dashboard_source_reads(settings) -> "dict[str, SourceRead]":
     """_load_source_reads(), cached on Postgres under the radar tables'
     data version (src/ui/data_version.py). With any other backend, or
-    when the version read fails, it reads exactly as before."""
+    when the version read fails, it reads exactly as before. The warm
+    generation (src/ui/today_warmup.py) comes first when there is one."""
+    from src.ui import today_warmup
+
+    warm = today_warmup.served(settings, "source_reads")
+    if warm is not today_warmup.MISSING:
+        return warm
     version = data_version.version_of(settings, "radar")
     if not isinstance(version, str):
         return _load_source_reads(settings)

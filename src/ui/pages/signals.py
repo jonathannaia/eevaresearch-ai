@@ -28,6 +28,7 @@ from src.models.models import Direction
 from src.ui.components.badges import demo_badge, direction_dot_html
 from src.ui.components.cards import signal_card
 from src.ui.components.empty_state import empty_state
+from src.ui.session_bookkeeping import ensure_last_seen_seeded
 from src.ui.ui import LAST_SEEN_KEY, READ_IDS_KEY, get_page
 
 
@@ -106,6 +107,9 @@ def render(signal_repository: SignalRepository | None = None) -> None:
     else:
         signals = signals_repo.get_all_signals()
 
+    # Seeded here, from the list this page already read, instead of in
+    # app.py for every new session (src/ui/session_bookkeeping.py).
+    ensure_last_seen_seeded(signals)
     prev_last_seen = st.session_state.get(LAST_SEEN_KEY)
     read_ids = st.session_state.setdefault(READ_IDS_KEY, set())
 
