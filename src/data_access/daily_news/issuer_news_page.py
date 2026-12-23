@@ -125,6 +125,12 @@ class NewsPageConfig:
       link at all (Kioxia's results-date announcements). True drops such
       an item as unpublishable instead of failing the page; set only
       with the reason recorded in `reason`.
+    - release_link_path_patterns: when set, an item is kept only if its
+      link is the release's own page: on an approved host, no query
+      string, and a path that fully matches one of these regexes (an
+      issuer whose list also links section pages such as an IR calendar
+      or library). Anything else is dropped, never published. Empty =
+      no such rule (every other source).
     - crawl_delay_seconds: minimum gap between two requests to the host
       (robots.txt's Crawl-delay is honoured too; the larger wins).
     - min_interval_seconds: minimum gap between two fetches of the list.
@@ -150,6 +156,7 @@ class NewsPageConfig:
     document_link_prefixes: tuple[str, ...] = ()
     shared_link_paths: tuple[str, ...] = ()
     skip_linkless_items: bool = False
+    release_link_path_patterns: tuple[str, ...] = ()
     crawl_delay_seconds: float = 0.0
     min_interval_seconds: int = DEFAULT_MIN_INTERVAL_SECONDS
 
@@ -192,6 +199,13 @@ def news_page_config_violations(config: NewsPageConfig, domains: tuple[str, ...]
             violations.append(f"news_page.document_link_prefixes must not contain a wildcard: {prefix!r}")
         elif parts.netloc.lower() in own:
             violations.append(f"news_page.document_link_prefixes host is already a source domain: {prefix!r}")
+    for pattern in config.release_link_path_patterns:
+        if not pattern.startswith("/"):
+            violations.append(f"news_page.release_link_path_patterns must start with '/': {pattern!r}")
+        try:
+            re.compile(pattern)
+        except re.error:
+            violations.append(f"news_page pattern does not compile: {pattern!r}")
     for path in config.shared_link_paths + config.japanese_only_link_prefixes:
         if not path.startswith("/"):
             violations.append(f"news_page link paths must start with '/': {path!r}")
@@ -315,6 +329,21 @@ def link_is_approved(link: str, domains: tuple[str, ...], config: NewsPageConfig
     return any(link.startswith(prefix) for prefix in config.document_link_prefixes)
 
 
+NOT_RELEASE_PAGE_REASON = "Link is not the release's own page"
+
+
+def release_link_rejection(link: str, config: NewsPageConfig) -> str | None:
+    """None if the link may be published under the config's release-link
+    rule (or the config has none); otherwise the reason it may not. Used
+    by the parser and again by the pipeline before a story is built."""
+    if not config.release_link_path_patterns:
+        return None
+    parts = urlsplit(link or "")
+    if parts.query or not any(re.fullmatch(p, parts.path or "") for p in config.release_link_path_patterns):
+        return NOT_RELEASE_PAGE_REASON
+    return None
+
+
 def parse_news_page(
     markup: str, page_url: str, config: NewsPageConfig, domains: tuple[str, ...],
     item_filter: SourceItemFilter | None = None,
@@ -386,6 +415,10 @@ def parse_news_page(
 
         if not link_is_approved(link, domains, config):
             return PageParseResult((), (), f"item {position} links to an unapproved host ({urlsplit(link).netloc or 'none'})")
+        release_rejection = release_link_rejection(link, config)
+        if release_rejection is not None:
+            dropped.append((title, release_rejection))
+            continue
         items.append(PageItem(title=title, link=link, published_on=published_on, category=category))
     return PageParseResult(tuple(items), tuple(dropped), None)
 

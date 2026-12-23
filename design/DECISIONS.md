@@ -7552,3 +7552,54 @@ page lists tracked companies, and no Taiwan company is tracked yet.
 **Rejected:** a screenshot of the feed (not readable, not linkable, not
 accessible); any logo strip, testimonial, user count or performance claim
 (none is true today; the test checks for such wording).
+
+## 2026-12-23: Advantest IR news enabled on its written consent; title, date and link only
+
+**Consent.** advantest.com's terms (/ja/legal/) require the company's prior
+written consent to republish or post the site's information, so
+`advantest-investors-news-page` shipped disabled (2026-12-16) with
+`enable_blocked_reason` set. Written consent was received from the
+Department Manager, IR Department, Advantest Corporation, by email,
+2026-12-19.
+Its terms, summarised: no objection to displaying the original titles,
+publication dates and other relevant information of Advantest's IR news
+releases, provided that each item links directly to the corresponding page
+on Advantest's official website. Use of the Advantest logo needs a separate
+application. We have not applied, so the logo is not used anywhere. The
+registry entry's `content_policy_reason` records the same. KOKUSAI ELECTRIC
+stays blocked: its consent has not been received.
+
+**What is shown.** The source stays `headline_link_date_only`. A story holds
+the release's original title, the listed date and the link; nothing from
+the release body is stored or shown (no excerpt, no summary, not even the
+fallback sentence, no translation, no image). The site's category is used
+only to keep "Investors" items; it is not stored. The source is English, so
+no title is translated. No image host is approved, and the UI draws no
+image from any source: checked in Chromium on Today, Feed and the Advantest
+Company page, where the page makes no request to advantest.com at all.
+
+**Links.** The condition is a direct link to the item's own page, so the
+entry gets a release-link rule (`NewsPageConfig.release_link_path_patterns`,
+checked by `issuer_news_page.release_link_rejection` in the list-page
+parser, again in the pipeline before a story is built, and in the
+backtest). A link is published only if it is on www.advantest.com, has no
+query string, and is a release page (`/en/news/<year>/<page>.html`) or a
+release's PDF (`/en/news/<year>/<id>-att/<file>.pdf`). Anything else is
+dropped: the news list itself, the IR calendar, the IR library. As before,
+a link to any other host (a mirror, an IR vendor's PDF host, http)
+stops the whole page and publishes nothing. On the live list (2026-12-23)
+the rule drops 6 items:
+- 4 results-date notices that link the IR calendar;
+- a fireside-chat script and the integrated report, which link IR library
+  pages.
+
+The 3 convertible-bond releases of 2026-04-01 under
+`/document/en/investors/` are also dropped: the site serves those PDFs only
+with a Referer from its own pages, and our links open with `noreferrer`, so
+a reader would get a 403. The other 45 items link a release's own page or
+PDF, and each sampled link opens (HTTP 200).
+
+**Rejected:** publishing a section page as an item's link (it is not the
+corresponding page the consent names); sending a Referer so the
+`/document/` PDFs open (it would depend on a server check meant to keep
+those files to the site's own pages).

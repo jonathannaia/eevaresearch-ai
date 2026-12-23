@@ -489,9 +489,10 @@ def test_japanese_only_link_prefix_and_zero_width_characters():
 
 # --- registry ---------------------------------------------------------------------
 
-def test_fourteen_sources_twelve_enabled_two_awaiting_consent():
-    # Enabled 2026-12-16 after the reviewed live backtest; Advantest and
-    # KOKUSAI wait for written consent (tests/test_japan_sources_enabled.py).
+def test_fourteen_sources_thirteen_enabled_one_awaiting_consent():
+    # Enabled 2026-12-16 after the reviewed live backtest; Advantest on its
+    # written consent (2026-12-23); KOKUSAI waits for written consent
+    # (tests/test_japan_sources_enabled.py).
     assert len(JAPAN_NEWS_PAGE_SOURCE_REGISTRY) == 14
     polled = {f.source_id for f in feed_registry.PILOT_FEEDS}
     for entry in JAPAN_NEWS_PAGE_SOURCE_REGISTRY:
@@ -503,7 +504,7 @@ def test_fourteen_sources_twelve_enabled_two_awaiting_consent():
         else:
             assert entry.enabled is True and entry.health_state is SourceHealthState.VERIFIED
             assert entry.source_id in polled
-    assert sum(1 for e in JAPAN_NEWS_PAGE_SOURCE_REGISTRY if e.enabled) == 12
+    assert sum(1 for e in JAPAN_NEWS_PAGE_SOURCE_REGISTRY if e.enabled) == 13
 
 
 def test_twelve_list_pages_and_two_feeds():

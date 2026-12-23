@@ -714,6 +714,14 @@ def run_discovery(
             if not canonical_url.validate_canonical_url(entry.link, source.canonical_domains, source.feed_url, shared_paths):
                 suppressed_items.append((source.company_name, entry.title, "No valid canonical source URL"))
                 continue
+            # A source whose list also links section pages (Advantest's IR
+            # calendar and library) publishes only links to a release's
+            # own page; checked here too, whatever the fetcher returned.
+            if source.news_page is not None:
+                release_rejection = issuer_news_page.release_link_rejection(entry.link, source.news_page)
+                if release_rejection is not None:
+                    suppressed_items.append((source.company_name, entry.title, release_rejection))
+                    continue
 
             # Per-source scope (source_policies.SourceItemFilter): an item
             # outside it (a video, a slide deck, product news in a mixed
