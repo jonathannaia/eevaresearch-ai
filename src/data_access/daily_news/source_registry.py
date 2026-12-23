@@ -1329,8 +1329,9 @@ JAPAN_IR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
 # among the 27 tracked Japanese companies that publish no usable English
 # IR feed. Shipped disabled; enabled 2026-12-16 after the reviewed live
 # 90-day backtest: 12 sources (10 list pages, ispace and Ibiden). Advantest
-# and KOKUSAI stay disabled: their terms need prior written consent,
-# which has been requested (enable_blocked_reason).
+# and KOKUSAI stayed disabled: their terms need prior written consent,
+# which was requested (enable_blocked_reason). Advantest's arrived on
+# 2026-12-19 and it was enabled on 2026-12-23; KOKUSAI stays disabled.
 #
 # - 12 official IR list pages, read by the one generic issuer news-page
 #   reader (issuer_news_page.py) with a per-issuer NewsPageConfig.
@@ -1396,8 +1397,10 @@ def _japan_news_page(
     )
 
 
-# Advantest's and KOKUSAI's terms require the company's prior written
-# consent to republish; it has been requested (2026-12-16).
+# KOKUSAI's terms require the company's prior written consent to
+# republish; it was requested on 2026-12-16 and has not been received.
+# Advantest's consent was received on 2026-12-19 (its entry records the
+# conditions).
 _AWAITING_WRITTEN_CONSENT = (
     "The site's terms require the company's prior written consent to republish its information. Consent was "
     "requested on 2026-12-16; stays disabled until written consent is received."
@@ -1485,11 +1488,35 @@ JAPAN_NEWS_PAGE_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
             item_selector="li.m-list-news__item", link_selector="a.m-list-news__wrapper",
             title_selector="p.m-text__item", date_selector="time.m-list-news__date", date_attribute="datetime",
             date_formats=_ISO_DATE, category_selector="b.m-list-news__category", include_categories=("Investors",),
-            reason="Combined news list (Investors, Products, Events, …); the site's own 'Investors' category only.",
+            # The consent covers items that link directly to their own
+            # page: the release's HTML page or its PDF under /en/news/ on
+            # www.advantest.com. Dropped, never published with that link:
+            # items that link a section page (the IR calendar, the IR
+            # library), and /document/en/investors/ PDFs, which the site
+            # serves only with a Referer from its own pages (403 from a
+            # reader's click; checked 2026-12-23).
+            release_link_path_patterns=(
+                r"/en/news/\d{4}/[A-Za-z0-9_-]+\.html",
+                r"/en/news/\d{4}/[A-Za-z0-9]+-att/[A-Za-z0-9_.-]+\.pdf",
+            ),
+            reason=(
+                "Combined news list (Investors, Products, Events, …); the site's own 'Investors' category "
+                "only, and only items that link the release's own page or PDF."
+            ),
         ),
-        terms="advantest.com /ja/legal/: republishing or posting the site's information requires the company's prior written consent.",
-        notes="Japan coverage step 1 (2026-12-16) — static HTML; robots.txt has no Disallow.",
-        enable_blocked_reason=_AWAITING_WRITTEN_CONSENT,
+        terms=(
+            "advantest.com /ja/legal/: republishing or posting the site's information requires the company's "
+            "prior written consent. Written consent received from the Department Manager, IR Department, Advantest "
+            "Corporation, by email, 2026-12-19: no objection to displaying the original titles, "
+            "publication dates and other relevant information of Advantest's IR news releases, provided that "
+            "each item links directly to the corresponding page on Advantest's official website. Use of the "
+            "Advantest logo needs a separate application; none was made, so the logo is never shown. Shown: "
+            "original title, publication date and the direct link only (no excerpt, summary, translation or image)."
+        ),
+        notes=(
+            "Japan coverage step 1 (2026-12-16) — static HTML; robots.txt has no Disallow. Disabled awaiting "
+            "written consent until it was received (2026-12-19); enabled 2026-12-23 (design/DECISIONS.md)."
+        ),
     ),
     _japan_news_page(
         "disco-ir-news-page", "Disco Corporation",

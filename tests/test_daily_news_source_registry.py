@@ -516,7 +516,7 @@ def test_adapted_original_twelve_pilot_feeds_are_unchanged_and_first_in_order():
     field-for-field equal to adapting PILOT_SOURCE_REGISTRY directly,
     and are the first 12 entries of the real, live PILOT_FEEDS."""
     adapted_original_twelve = tuple(to_daily_news_feed_source(e) for e in PILOT_SOURCE_REGISTRY)
-    assert len(feed_registry.PILOT_FEEDS) == 49
+    assert len(feed_registry.PILOT_FEEDS) == 50
     assert feed_registry.PILOT_FEEDS[:12] == adapted_original_twelve
     assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[:12]) == _EXPECTED_ORIGINAL_TWELVE_COMPANY_ORDER
 
@@ -531,8 +531,9 @@ def test_final_runtime_feed_list_has_exactly_twenty_entries():
     # (28 + 4 = 32). The Japan IR feeds batch (2026-12-15) added seven
     # and retired two (murata-newsroom-rss, yaskawa-newsroom-rss), which
     # are no longer polled (32 + 7 - 2 = 37). The Japan news-page batch
-    # (enabled 2026-12-16) added 12 (37 + 12 = 49).
-    assert len(feed_registry.PILOT_FEEDS) == 49
+    # (enabled 2026-12-16) added 12 (37 + 12 = 49). Advantest, enabled
+    # on its written consent (2026-12-23), adds one (49 + 1 = 50).
+    assert len(feed_registry.PILOT_FEEDS) == 50
 
 
 def test_final_runtime_feed_list_appends_expansion_batch_1_after_the_original_twelve():
@@ -595,7 +596,7 @@ _EXPECTED_JAPAN_IR_COMPANY_ORDER = (
 )
 _EXPECTED_JAPAN_NEWS_PAGE_COMPANY_ORDER = (
     "Kioxia Holdings Corporation", "Furukawa Electric Co., Ltd.", "FANUC CORPORATION", "Tokyo Electron Limited",
-    "Disco Corporation", "SCREEN Holdings Co., Ltd.", "Nidec Corporation", "HAMAMATSU PHOTONICS K.K.",
+    "Advantest Corporation", "Disco Corporation", "SCREEN Holdings Co., Ltd.", "Nidec Corporation", "HAMAMATSU PHOTONICS K.K.",
     "TOKYO OHKA KOGYO CO., LTD.", "THK CO., LTD.", "ispace, inc.", "Ibiden Co., Ltd.",
 )
 
@@ -606,7 +607,8 @@ def test_final_runtime_feed_list_appends_japan_ir_batch_last():
 
 
 def test_final_runtime_feed_list_ends_with_the_enabled_japan_news_page_batch():
-    # Enabled 2026-12-16; Advantest and KOKUSAI wait for written consent.
+    # Enabled 2026-12-16; Advantest on its written consent (2026-12-23);
+    # KOKUSAI waits for written consent.
     assert feed_registry.PILOT_FEEDS[37:] == _adapted_polled(JAPAN_NEWS_PAGE_SOURCE_REGISTRY)
     assert tuple(f.company_name for f in feed_registry.PILOT_FEEDS[37:]) == _EXPECTED_JAPAN_NEWS_PAGE_COMPANY_ORDER
 

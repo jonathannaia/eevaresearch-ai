@@ -40,7 +40,10 @@ _ENABLED = (
     "hamamatsu-ir-news-page", "tokyo-ohka-ir-news-page", "thk-ir-news-page",
     "ispace-press-release-rss", "ibiden-ir-rss",
 )
-_AWAITING_CONSENT = ("advantest-investors-news-page", "kokusai-electric-ir-news-page")
+# Enabled on the company's written consent (2026-12-19), not in the
+# 2026-12-16 backtest batch; tests/test_advantest_ir_consent.py covers it.
+_ENABLED_ON_CONSENT = ("advantest-investors-news-page",)
+_AWAITING_CONSENT = ("kokusai-electric-ir-news-page",)
 _JAPAN_FEEDS = tuple(feed for feed in PILOT_FEEDS if feed.source_id in _ENABLED)
 
 
@@ -126,18 +129,19 @@ def _worker_settings(tmp_path) -> Settings:
 # --- Which sources are polled ---
 
 
-def test_exactly_the_twelve_reviewed_sources_are_polled():
+def test_exactly_the_twelve_reviewed_sources_and_advantest_are_polled():
     japan = {entry.source_id: entry for entry in JAPAN_NEWS_PAGE_SOURCE_REGISTRY}
-    assert {sid for sid, entry in japan.items() if entry.enabled} == set(_ENABLED)
+    assert {sid for sid, entry in japan.items() if entry.enabled} == set(_ENABLED + _ENABLED_ON_CONSENT)
     assert {feed.source_id for feed in _JAPAN_FEEDS} == set(_ENABLED)
-    for source_id in _ENABLED:
+    assert set(_ENABLED_ON_CONSENT) <= {feed.source_id for feed in PILOT_FEEDS}
+    for source_id in _ENABLED + _ENABLED_ON_CONSENT:
         assert japan[source_id].health_state is SourceHealthState.VERIFIED
         assert validate_source_entry(japan[source_id]) == ()
-    assert len(PILOT_FEEDS) == 49
+    assert len(PILOT_FEEDS) == 50
 
 
 @pytest.mark.parametrize("source_id", _AWAITING_CONSENT)
-def test_advantest_and_kokusai_stay_disabled_awaiting_written_consent(source_id):
+def test_kokusai_stays_disabled_awaiting_written_consent(source_id):
     entry = next(e for e in RUNTIME_SOURCE_REGISTRY if e.source_id == source_id)
     assert not entry.enabled and entry.health_state is SourceHealthState.PENDING_REVIEW
     assert "prior written consent" in entry.enable_blocked_reason

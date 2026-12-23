@@ -467,8 +467,9 @@ def test_pilot_feeds_now_has_exactly_twenty_sources():
     # yaskawa-newsroom-rss, replaced by IR feeds for the same companies),
     # so 32 + 7 - 2 = 37, with 5 genuinely new companies. The Japan
     # news-page batch (enabled 2026-12-16) added 12 more, each a new
-    # company (37 + 12 = 49).
-    assert len(PILOT_FEEDS) == 49
+    # company (37 + 12 = 49). Advantest, enabled on its written consent
+    # (2026-12-23), added one more new company (49 + 1 = 50).
+    assert len(PILOT_FEEDS) == 50
     assert {s.company_name for s in PILOT_FEEDS} == {
         "NVIDIA", "Intel Corp.", "Advanced Micro Devices", "Bloom Energy Corp",
         "Marvell Technology, Inc.", "MaxLinear, Inc.", "Rockwell Automation", "SK Hynix",
@@ -481,7 +482,7 @@ def test_pilot_feeds_now_has_exactly_twenty_sources():
         "Equinix, Inc.", "L3Harris Technologies, Inc.", "Firefly Aerospace Inc.",
         "YASKAWA Electric Corporation",
         "Kioxia Holdings Corporation", "Furukawa Electric Co., Ltd.", "FANUC CORPORATION", "Tokyo Electron Limited",
-        "Disco Corporation", "SCREEN Holdings Co., Ltd.", "Nidec Corporation", "HAMAMATSU PHOTONICS K.K.",
+        "Advantest Corporation", "Disco Corporation", "SCREEN Holdings Co., Ltd.", "Nidec Corporation", "HAMAMATSU PHOTONICS K.K.",
         "TOKYO OHKA KOGYO CO., LTD.", "THK CO., LTD.", "ispace, inc.", "Ibiden Co., Ltd.",
         "SoftBank Group Corp.", "Shin-Etsu Chemical Co., Ltd.", "Mitsubishi Electric Corporation",
         "TOWA Corporation", "Nabtesco Corporation",

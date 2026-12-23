@@ -16,6 +16,7 @@ pipeline calls:
   feed                           rss_atom_client.fetch_entries
   "(PDF: …)" strip               daily_news_pipeline.strip_attachment_size_suffix
   URL gate                       canonical_url.validate_canonical_url
+  release-link rule              issuer_news_page.release_link_rejection
   item filter                    the entry's own SourceItemFilter
   7-day title dedupe             dedup.is_duplicate_title, windowed as
                                  the pipeline does for issuer-bound
@@ -131,6 +132,11 @@ def evaluate_entries(
         if not canonical_url.validate_canonical_url(raw.link, source.canonical_domains, source.feed_url, shared_paths):
             outcomes.append(ItemOutcome(raw.published_at, title, raw.link, None, ("No valid canonical source URL",)))
             continue
+        if source.news_page is not None:
+            release_rejection = issuer_news_page.release_link_rejection(raw.link, source.news_page)
+            if release_rejection is not None:
+                outcomes.append(ItemOutcome(raw.published_at, title, raw.link, None, (release_rejection,)))
+                continue
         if source.item_filter is not None:
             rejection = source.item_filter.rejection(raw.link, title)
             if rejection is not None:
