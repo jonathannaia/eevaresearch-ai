@@ -66,7 +66,10 @@ def test_sidebar_status_renders():
     at.run()
     assert not at.exception
     all_html = " ".join(m.value for m in at.markdown)
-    assert "EevaResearch" in all_html
+    # The brand is the sidebar's home page_link. A substring check on
+    # all_html also matched a CSS comment in the injected <style> block,
+    # so it proved nothing about the brand.
+    assert "EevaResearch" in {pl.label for pl in at.sidebar.get("page_link")}
     assert "Demo environment" not in all_html
     # Every visible WORKSPACE + SYSTEM nav item renders as a real
     # st.page_link (navigation-cleanup pass, design/DECISIONS.md) — a

@@ -50,6 +50,13 @@ def _load(kind: str, group: str, settings: Settings, versioned, read):
     def _once():
         try:
             if _in_script_run():
+                # The warm generation first (src/ui/today_warmup.py): a
+                # complete set of Today's reads built in the background.
+                from src.ui import today_warmup
+
+                warm = today_warmup.served(settings, kind)
+                if warm is not today_warmup.MISSING:
+                    return warm
                 version = data_version.version_of(settings, group)
                 if isinstance(version, str):
                     return versioned(identity, version, settings)
