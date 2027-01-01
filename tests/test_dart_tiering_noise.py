@@ -30,6 +30,7 @@ from src.data_access.daily_news.filing_signal_tiers import (
 from src.data_access.dart import dart_rules
 from src.models.daily_news_models import NewsMaterialityTier
 from src.models.models import FilingEvent
+from tests.filing_tier_helpers import event_tier
 
 H = NewsMaterialityTier.HIGH_SIGNAL
 E = NewsMaterialityTier.WATCHLIST
@@ -63,7 +64,7 @@ def _story(filing: FilingEvent, excerpt: str | None = None):
 
 def _tier(report_nm: str, excerpt: str | None = None):
     story = _story(_dart(TAIHAN, report_nm, "20261001000001", "2026-10-01"), excerpt)
-    return story.materiality_tier if story is not None else None
+    return event_tier(story) if story is not None else None
 
 
 # --- 1. quarterly / semi-annual reports: Early; annual stays High -------
@@ -238,7 +239,7 @@ def test_ls_corps_copy_of_ls_electrics_contract_is_not_published_twice():
         },
     )
     assert [s.id for s in stories] == [story_id_for(own)]
-    assert stories[0].materiality_tier is H
+    assert event_tier(stories[0]) is H
 
 
 def test_skcs_copy_of_iscs_acquisition_is_matched_on_the_figure():
@@ -347,7 +348,7 @@ def test_kosdaq_contracts_are_parsed_and_stay_high(issuer, report_nm, text, amou
     filing = _dart(issuer, report_nm, "20261204900141", "2026-12-04")
     assert map_dart_filing_to_candidate(filing, include_amendments=True) is not None
     story = _story(filing, text)
-    assert story.materiality_tier is H
+    assert event_tier(story) is H
     assert counterparty in story.headline
     assert f"{ratio}% of recent revenue" in story.headline
     assert "supply contract" in story.headline

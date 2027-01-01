@@ -57,7 +57,7 @@ from src.models.daily_news_models import (
     NewsStory,
 )
 from src.models.issuer import Issuer
-from src.ui.components.primitives import cjk_html, esc
+from src.ui.components.primitives import cjk_html, esc, field_note_html as _field_note_lines
 from src.ui.components.tier_labels import tier_display_label
 
 KIND_FILING = "filing"
@@ -450,7 +450,7 @@ def field_note_html(entry: FeedEntry) -> str:
         return ""
     return (
         f'<div class="er-row-field-note"><div class="er-row-quote-label">{esc(evidence_labels.FIELD_TABLE_LABEL)}</div>'
-        f'<div class="er-row-field-note-text">{esc(entry.field_note)}</div></div>'
+        f'<div class="er-row-field-note-text">{_field_note_lines(entry.field_note)}</div></div>'
     )
 
 
@@ -573,7 +573,7 @@ def timeline_html(entries: list[FeedEntry], *, issuer_id: str | None = None) -> 
         if entry.kind == KIND_FILING and entry.field_note:
             quote += (
                 f'<div class="er-tl-field-note"><div class="er-tl-label">{esc(evidence_labels.FIELD_TABLE_LABEL)}</div>'
-                f"{esc(entry.field_note)}</div>"
+                f"{_field_note_lines(entry.field_note)}</div>"
             )
         items.append(
             f'<div class="er-tl-item er-tl-item-{css}"><span class="er-tl-dot"></span>'

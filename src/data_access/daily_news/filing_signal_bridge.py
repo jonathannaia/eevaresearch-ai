@@ -54,11 +54,14 @@ from src.data_access.daily_news.filing_signal_tiers import (
     tier_for_subsidiary_filing,
     tier_with_figures_invariant,
 )
-from src.data_access.daily_news import dart_event_fields, dart_structured_fields, edinet_event_fields, filing_event_headline
+from src.data_access.daily_news import (
+    dart_event_fields, dart_field_table, dart_structured_fields, edinet_event_fields, filing_event_headline,
+)
 from src.models.daily_news_models import NewsMaterialityTier
 from src.data_access.dart import retry_policy
 from src.data_access.edgar import edgar_rules
 from src.logic.filing_display import (
+    edinet_event_section,
     EDINET_SOURCE_NAME,
     clause_cut_summary,
     extractive_summary,
@@ -369,6 +372,19 @@ def _dart_facts(filing: FilingEvent, excerpt: str | None):
     return dart_structured_fields.parse_structured_fields(excerpt)
 
 
+#: filing_amendment reasons: why a DART correction notice has its tier.
+AMENDMENT_REASON_CHANGE_READ = "amount_or_counterparty_changed"
+AMENDMENT_REASON_NOTHING_READ = "no_amount_or_counterparty_change"
+
+
+def dart_amendment_reason(facts) -> str:
+    """The reason tag for tier_for_dart_amendment's answer (2027-01-01),
+    so a card and its revision rows say why a correction is Background."""
+    if facts is not None and facts.template == dart_structured_fields.CONTRACT_AMENDMENT:
+        return AMENDMENT_REASON_CHANGE_READ
+    return AMENDMENT_REASON_NOTHING_READ
+
+
 def tier_for_dart_amendment(facts) -> NewsMaterialityTier:
     """A DART correction notice ([기재정정]) is Background, unless its
     정정사항 table changes a contract's amount or names a counterparty
@@ -512,6 +528,28 @@ def _remaining_after(excerpt: str, sentence: str | None) -> str:
     return normalized[position + len(sentence):].strip()
 
 
+#: The statutory heading an 8-K item opens with — "Item 1.01. Entry
+#: into a Material Definitive Agreement." — identical on every filing
+#: of that item. No period inside: every heading in Form 8-K's list is
+#: one phrase, its parts separated by semicolons.
+_EDGAR_ITEM_HEADING_RE = re.compile(r"^Item\s+\d{1,2}\.\d{2}\.?\s+[A-Z][^.]{2,250}\.\s+")
+
+
+def _without_item_heading(excerpt: str) -> str:
+    """The excerpt without its leading 8-K item heading (2027-01-01).
+
+    Under a fallback headline ("Navitas — Material definitive agreement
+    (Form 8-K Item 1.01)") the heading was the card's whole text: it
+    restates the headline, and it is no evidence of the event, so a
+    High story showing only it had nothing to check. What follows it is
+    the filing's own statement of the event."""
+    normalized = " ".join((excerpt or "").split())
+    match = _EDGAR_ITEM_HEADING_RE.match(normalized)
+    if match is None or not normalized[match.end():].strip():
+        return normalized
+    return normalized[match.end():]
+
+
 #: A translated cover page, once the issuer's own name and the form
 #: version marker are discounted, is two or three words of document
 #: type. Real content clears this easily — "Decision to Acquire Shares
@@ -548,6 +586,10 @@ def _is_translated_document_masthead(text: str, issuer_names: tuple[str, ...]) -
             1 for w in _SUMMARY_WORD.findall(bare) if w.lower() not in issuer_words
         )
     return informative < _MIN_INFORMATIVE_SUMMARY_WORDS
+
+
+#: 臨時報告書 — an extraordinary report, also in 訂正臨時報告書.
+_EDINET_EXTRAORDINARY_REPORT = "臨時報告書"
 
 
 def _card_excerpt(
@@ -597,18 +639,28 @@ def _card_excerpt(
     if not text or not is_readable_extracted_text(text):
         return None
 
-    if filing.source_name == EDINET_SOURCE_NAME:
+    if filing.source_name == EDINET_SOURCE_NAME and _EDINET_EXTRAORDINARY_REPORT in (filing.report_nm or ""):
+        # The event, not the clause it is filed under (2027-01-01).
+        text = edinet_event_section(text, excerpt)
+        if not text:
+            return None
+    elif filing.source_name == EDINET_SOURCE_NAME:
         text = strip_edinet_summary_artifacts(text)
     elif not is_english:
         text = strip_dart_cover_page_header(text)
     elif headline_sentence:
         text = _remaining_after(text, headline_sentence)
+    else:
+        text = _without_item_heading(text)
 
     # EDINET: a translated 提出理由 is often one sentence longer than the
     # summary window, so its card text is cut at a clause boundary and
     # marked "…" (clause_cut_summary, 2026-12-18). DART and EDGAR are
     # unchanged.
-    summary = clause_cut_summary(text) if filing.source_name == EDINET_SOURCE_NAME else extractive_summary(text)
+    summary = (
+        clause_cut_summary(text, long_window=_EDINET_EXTRAORDINARY_REPORT in (filing.report_nm or ""))
+        if filing.source_name == EDINET_SOURCE_NAME else extractive_summary(text)
+    )
     if not summary:
         return None
     issuers = issuer_display_names(filing)
@@ -622,15 +674,28 @@ def _card_excerpt(
     return summary
 
 
-def card_field_note(facts) -> str | None:
-    """The exact filed figure, whenever the headline carried a rounded
-    one: EditorialStory.field_note, shown on the card as its own line
-    labelled "From the filing's field table", never inside the quote.
+def field_table_evidence(filing: FilingEvent, facts, excerpt: str | None) -> str | None:
+    """The checked field-table excerpt for a DART card
+    (dart_field_table, 2027-01-02): the rows behind the headline, each
+    re-read where the filing prints it. None for any other source, or
+    when the table cannot be read back whole."""
+    if filing.source_name != _DART_SOURCE or facts is None:
+        return None
+    return dart_field_table.field_table_excerpt(facts, excerpt)
 
+
+def card_field_note(facts, field_table: str | None = None) -> str | None:
+    """EditorialStory.field_note, shown on the card under "From the
+    filing's field table", never inside the quote.
+
+    The checked field-table excerpt when there is one; otherwise the
+    exact filed figure, whenever the headline carried a rounded one.
     Emitted independently of any translation: these disclosures
     frequently have no translated excerpt at all, and the bargain behind
     rounding the headline is that the filed number is always on the
-    card."""
+    card (every field-table excerpt carries the headline's figures)."""
+    if field_table:
+        return field_table
     return dart_structured_fields.exact_figure_note(facts) if facts is not None else None
 
 
@@ -709,6 +774,36 @@ def document_tier_cap_reason(filing: FilingEvent, *, excerpt: str | None, card_t
     return None
 
 
+#: filing_tier_cap reason for a DART or EDGAR story held below High
+#: because its card shows no excerpt from the filing (2027-01-01).
+TIER_CAP_NO_FILING_EXCERPT = "no_filing_excerpt"
+#: The highest tier such a story may have.
+NO_EVIDENCE_TIER = NewsMaterialityTier.WATCHLIST
+_EVIDENCE_CAPPED_SOURCES = frozenset({_DART_SOURCE, _ENGLISH_NATIVE_SOURCE})
+
+
+def evidence_tier_cap_reason(
+    filing: FilingEvent, tier: NewsMaterialityTier, *, card_text: str | None, field_table: str | None = None,
+) -> str | None:
+    """TIER_CAP_NO_FILING_EXCERPT when a DART or EDGAR story would be
+    High with no evidence from the filing on its card, else None.
+
+    High means material AND evidence-backed: the reader must be able to
+    check the event against the filing itself. Two things count: an
+    excerpt from the filing (its own words, or their labelled
+    translation), or a checked excerpt of its own field table
+    (dart_field_table: the rows behind the headline, values as filed,
+    2027-01-02). A card with neither — a 10-K/10-Q fallback, a DART
+    table that cannot be read back — has nothing to check, so it is
+    Watchlist at most (2027-01-01). EDINET has its own, stricter cap
+    (document_tier_cap_reason: Background)."""
+    if filing.source_name not in _EVIDENCE_CAPPED_SOURCES or tier != NewsMaterialityTier.HIGH_SIGNAL:
+        return None
+    if (card_text or "").strip() or (field_table or "").strip():
+        return None
+    return TIER_CAP_NO_FILING_EXCERPT
+
+
 def build_filing_signal_story(
     filing: FilingEvent,
     *,
@@ -754,6 +849,7 @@ def build_filing_signal_story(
     # down, and the subsidiary's own filing, when the subsidiary is
     # tracked, is the primary source.
     subsidiary_copy = filing.source_name == _DART_SOURCE and is_dart_subsidiary_filing(filing.report_nm)
+    amendment_reason = None
     dart_amendment = filing.source_name == _DART_SOURCE and _DART_AMENDMENT_MARKER in (filing.report_nm or "")
     edinet_facts = (
         edinet_event_fields.parse_edinet_facts(category, candidate.title_native or filing.report_nm, excerpt)
@@ -766,6 +862,7 @@ def build_filing_signal_story(
         tier = edinet_facts.tier
     elif dart_amendment:
         tier = tier_for_dart_amendment(facts)
+        amendment_reason = dart_amendment_reason(facts)
     elif subsidiary_copy:
         tier = tier_for_subsidiary_filing(category)
     else:
@@ -796,6 +893,23 @@ def build_filing_signal_story(
         filing, candidate, category, excerpt, item_anchor,
         edinet_facts if edinet_facts is not None else facts, change,
     )
+    if headline_result is not None and filing_event_headline.is_bare_form_headline(
+        headline_result.headline, form_type=filing.pblntf_ty, report_title=filing.report_nm,
+    ):
+        # Point-of-return check (2027-01-01): a form name alone ("8-K",
+        # "FORM 10-Q") is never a headline, whichever path produced it.
+        # EDGAR gets its company-named fallback; any other source is not
+        # published without a real headline.
+        headline_result = (
+            filing_event_headline.HeadlineResult(
+                filing_event_headline.fallback_headline(
+                    candidate.company_name, category, filing.pblntf_ty, item_anchor,
+                ),
+                filing_event_headline.PROVENANCE_FALLBACK,
+                rejected_because="bare form name",
+            )
+            if filing.source_name == _ENGLISH_NATIVE_SOURCE and candidate.company_name else None
+        )
     if headline_result is None:
         # A DART card's title is never the filing's Korean title: with
         # no structured headline and no reviewed document-type label
@@ -819,9 +933,14 @@ def build_filing_signal_story(
         headline=headline_result.headline,
         headline_sentence=headline_result.source_sentence,
     )
+    field_table = field_table_evidence(filing, facts, excerpt)
     document_cap = document_tier_cap_reason(filing, excerpt=excerpt, card_text=card_text)
     if document_cap is not None:
         tier = DOCUMENT_NOT_READ_TIER
+    else:
+        document_cap = evidence_tier_cap_reason(filing, tier, card_text=card_text, field_table=field_table)
+        if document_cap is not None:
+            tier = NO_EVIDENCE_TIER
 
     reasons = [f"filing_event:{category}"]
     label = SUBSIDIARY_CARD_LABEL if subsidiary_copy else card_label_for(category)
@@ -832,9 +951,13 @@ def build_filing_signal_story(
 
     if governance_reason is not None:
         reasons.append(f"filing_governance:{governance_reason}")
+    if amendment_reason is not None:
+        reasons.append(f"filing_amendment:{amendment_reason}")
     reasons.append(f"filing_headline:{headline_result.provenance}")
     if document_cap is not None:
         reasons.append(f"filing_tier_cap:{document_cap}")
+    if field_table is not None:
+        reasons.append(dart_field_table.FIELD_TABLE_EVIDENCE_REASON)
     return EditorialStory(
         id=story_id_for(filing),
         headline=headline_result.headline,
@@ -844,7 +967,7 @@ def build_filing_signal_story(
         retrieved_at=retrieved_at,
         excerpt=card_text,
         excerpt_origin=excerpt_origin_for(filing) if card_text else None,
-        field_note=card_field_note(facts),
+        field_note=card_field_note(facts, field_table),
         matched_companies=(company,),
         # The themes the tracked company carries, from the issuer
         # registry — NOT inferred from the filing's text. A filing is

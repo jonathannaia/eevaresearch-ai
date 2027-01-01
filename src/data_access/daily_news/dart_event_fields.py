@@ -505,6 +505,74 @@ def _filed_won(token: str | None) -> FiledFigure | None:
     return FiledFigure(match.group(1), WON_UNIT) if match and _won(match.group(1)) is not None else None
 
 
+# KOSDAQ's grouped-cell 정정사항 layout (2027-01-01). Where a KOSPI
+# notice prints one row per changed field — label, before, after — a
+# KOSDAQ notice can print one ROW PER SECTION whose three cells each
+# hold a list: the 정정항목 cell is the section heading with its fields
+# as "- " bullets, the 정정전 cell is every field's before-value in that
+# order, the 정정후 cell every after-value. Flattened to text:
+#
+#   AP Satellite 2026-12-17  2.계약내역 - 확정 계약금액 - 계약금액 총액(원)
+#                            - 매출액 대비(%) 9,430,000,000 9,430,000,000
+#                            20.8 10,002,000,000 10,002,000,000 22
+#   Gaonchips    2026-12-10  3. 계약상대방 - 최근 매출액(원) - 주요사업
+#                            글로벌 AI반도체 기업 - - 주식회사 퓨리오사에이아이
+#                            5,742,369,775 비메모리용 및 기타 …
+#
+# Read only where the split into cells is unambiguous: the amount
+# section when every one of its 2×N cells is a single number or "-";
+# the counterparty section only with exactly the two bullets above,
+# the before-business cell "-", and the after-name directly before an
+# after-revenue cell that is a number or "-". Anything else is not read.
+_GROUPED_AMOUNT_HEADING_RE = re.compile(r"(?:^|\s)\d{1,2}\.\s*계약내역((?:\s+-\s+[^\d\s-][^-]*?)+)\s+(?=[\d-])")
+_GROUPED_AMOUNT_TOTAL_LABELS: tuple[str, ...] = ("계약금액총액(원)", "계약금액(원)")
+_GROUPED_AMOUNT_LABELS: frozenset[str] = frozenset({
+    "확정계약금액", "확정계약금액(원)", "조건부계약금액", "조건부계약금액(원)",
+    "계약금액총액(원)", "계약금액(원)", "매출액대비(%)",
+})
+_CELL_RE = re.compile("^(?:" + _NUMBER + "|-)$")
+_GROUPED_COUNTERPARTY_RE = re.compile(
+    r"계약상대방?\s+-\s+최근\s*매출액\(원\)\s+-\s+주요사업\s+"
+    r"(?P<before>.+?)\s+(?:" + _NUMBER + r"|-)\s+-\s+"
+    r"(?P<after>.+?)\s+(?:" + _NUMBER + r"|-)(?:\s|$)"
+)
+
+
+def _grouped_amount_cells(region: str) -> tuple[str | None, str | None] | None:
+    """(before, after) total-amount cells from a grouped 계약내역
+    section, exactly as filed; before is None when filed as "-"."""
+    heading = _GROUPED_AMOUNT_HEADING_RE.search(region)
+    if heading is None:
+        return None
+    labels = ["".join(label.split()) for label in heading.group(1).split(" - ") if label.strip()]
+    if not labels or any(label not in _GROUPED_AMOUNT_LABELS for label in labels):
+        return None
+    cells = region[heading.end():].split()[: 2 * len(labels)]
+    if len(cells) < 2 * len(labels) or not all(_CELL_RE.match(cell) for cell in cells):
+        return None
+    for total in _GROUPED_AMOUNT_TOTAL_LABELS:
+        if total in labels:
+            at = labels.index(total)
+            before, after = cells[at], cells[len(labels) + at]
+            if _won_token(after) is None:
+                return None
+            return (before if _won_token(before) is not None else None), after
+    return None
+
+
+def _grouped_counterparty(region: str) -> str | None:
+    """The after-name of a grouped 계약상대방 section, or None."""
+    match = _GROUPED_COUNTERPARTY_RE.search(region)
+    if match is None:
+        return None
+    before, after = match.group("before").strip(), match.group("after").strip()
+    # A further bullet ("- 회사와의 관계") would put a label in the
+    # before-cell and shift every cell after it: not this shape.
+    if _looks_like_field_label(before) or after.startswith("-"):
+        return None
+    return after
+
+
 def _amended_cells(region: str) -> tuple[str | None, str | None] | None:
     """(before, after) cells from the 정정사항 table, exactly as filed;
     before is None when it was filed as "-". None when no amount was
@@ -540,15 +608,17 @@ def parse_contract_amendment(excerpt: str | None) -> StructuredFilingFacts | Non
     restated = _RESTATED_FORM_RE.search(region)
     if restated is not None:
         region = region[: restated.start()]
-    cells = _amended_cells(region)
+    cells = _amended_cells(region) or _grouped_amount_cells(region)
     before_cell, now_cell = cells if cells else (None, None)
     before, now = _won_token(before_cell), _won_token(now_cell)
     if before is not None and before == now:
         now = None
     counterparty = None
     revealed = _AMENDED_COUNTERPARTY_RE.search(region)
-    if revealed is not None:
-        name = revealed.group(1).strip()
+    name = revealed.group(1).strip() if revealed is not None else None
+    if name is None or _looks_like_field_label(name):
+        name = _grouped_counterparty(region)
+    if name is not None:
         if (
             name not in ("-", "")
             and not counterparty_is_withheld(name)

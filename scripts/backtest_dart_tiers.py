@@ -51,8 +51,16 @@ are bypassed: only their retry helpers are used), no candidate, no
 story, no translation. Output is stdout only.
 
 DIFFERENCES FROM LIVE:
-  - No translated excerpt. It changes the card's summary text only;
-    the tier and headline do not read it.
+  - No translated excerpt. The headline does not read it, but since
+    2027-01-01 the tier does: a High story whose card carries no
+    evidence from the filing is Watchlist (filing_tier_cap:
+    no_filing_excerpt). A DART card's evidence is its translation OR a
+    checked excerpt of its own field table (dart_field_table,
+    2027-01-02), and the second needs no translation, so it is built
+    here exactly as live. A filing whose table cannot be read back is
+    capped here and live alike, unless live also has a translation whose
+    card text passes its checks; the report lists those in their own
+    section ("Capped from High").
   - Dividend comparison sees only dividends inside this window. A
     newly resolved issuer has no dividend history in the store either,
     so the first live ticks behave the same way. This can only lower a
@@ -91,6 +99,7 @@ from src.data_access.daily_news import dart_structured_fields as D
 from src.data_access.daily_news.dart_filing_candidate_adapter import map_dart_filing_to_candidate
 from src.data_access.daily_news.filing_signal_tiers import tier_for_filing_category
 from src.data_access.daily_news.filing_signal_bridge import (
+    TIER_CAP_NO_FILING_EXCERPT,
     build_filing_signal_story,
     results_sibling_decisions,
     story_id_for,
@@ -185,6 +194,8 @@ class FilingOutcome:
     document: str
     #: The 600-character excerpt the live candidate would hold, or None.
     excerpt: str | None = None
+    #: High by the event rules, Watchlist for want of a card excerpt.
+    evidence_capped: bool = False
 
 
 def select_companies(
@@ -370,8 +381,12 @@ def run_backtest(
                 facts=D.parse_structured_fields(excerpt),
                 document=document_state.get(filing.rcept_no, "not needed"),
                 excerpt=excerpt,
+                evidence_capped=story is not None and _EVIDENCE_CAP_REASON in story.materiality_reasons,
             ))
     return outcomes, notes
+
+
+_EVIDENCE_CAP_REASON = f"filing_tier_cap:{TIER_CAP_NO_FILING_EXCERPT}"
 
 
 def _contract_note(facts: D.StructuredFilingFacts | None) -> str:
@@ -394,7 +409,7 @@ def _listed_as_early(o: FilingOutcome) -> bool:
     headline, an in-group acquisition, a contract under the floor, a
     non-cash derivatives loss, an amended contract), so a re-run shows
     where each went."""
-    if o.tier != NewsMaterialityTier.WATCHLIST or not o.category:
+    if o.tier != NewsMaterialityTier.WATCHLIST or not o.category or o.evidence_capped:
         return False
     return o.category == "results_forecast" or tier_for_filing_category(o.category) == NewsMaterialityTier.HIGH_SIGNAL
 
@@ -466,6 +481,19 @@ def format_report(
     if not high:
         lines.append("  (none)")
     for o in sorted(high, key=lambda o: (o.filing.rcept_dt, o.company.name, o.filing.rcept_no)):
+        lines.append(_filing_line(o))
+        if show_excerpts:
+            lines.extend(_excerpt_lines(o))
+    lines.append("")
+
+    capped = [o for o in outcomes if o.evidence_capped]
+    lines.append(
+        "Capped from High: no filing excerpt and no checked field-table excerpt on the card"
+        f" (this run translates nothing) ({len(capped)})"
+    )
+    if not capped:
+        lines.append("  (none)")
+    for o in sorted(capped, key=lambda o: (o.filing.rcept_dt, o.company.name, o.filing.rcept_no)):
         lines.append(_filing_line(o))
         if show_excerpts:
             lines.extend(_excerpt_lines(o))

@@ -31,6 +31,7 @@ from src.data_access.daily_news.filing_signal_tiers import (
 from src.data_access.edinet.edinet_rules import DEFAULT_CODE_CATEGORY_MAP
 from src.models.daily_news_models import NewsMaterialityTier
 from src.models.models import FilingEvent
+from tests.filing_tier_helpers import event_tier
 
 NOW = "2026-11-24T00:00:00+00:00"
 ITEM_502_EXCERPT = "Item 5.02 Departure of Directors or Certain Officers; Election of Directors."
@@ -65,7 +66,7 @@ def test_the_nvidia_governance_8k_becomes_a_high_signal():
         excerpt=NVIDIA_502_EXCERPT,
     )
     assert story is not None
-    assert story.materiality_tier is NewsMaterialityTier.HIGH_SIGNAL
+    assert event_tier(story) is NewsMaterialityTier.HIGH_SIGNAL
     assert story.materiality_reasons[0] == "filing_event:governance_or_management_change"
     assert "filing_governance:ceo_or_cfo_change" in story.materiality_reasons
     assert story.matched_companies == ("NVIDIA",), "resolved against the tracked registry, not the filing's own name"
@@ -178,7 +179,7 @@ def test_the_recovered_items_carry_the_filing_all_the_way_to_high_signal():
         _edgar(), matched_rules=("material_event_8k_pending_items:8-K",), retrieved_at=NOW,
         excerpt=NVIDIA_502_EXCERPT,
     )
-    assert story is not None and story.materiality_tier is NewsMaterialityTier.HIGH_SIGNAL
+    assert story is not None and event_tier(story) is NewsMaterialityTier.HIGH_SIGNAL
 
 
 def test_the_recheck_is_bounded_so_it_does_not_retry_forever():

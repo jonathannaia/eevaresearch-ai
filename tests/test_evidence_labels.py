@@ -113,18 +113,25 @@ def _dart_story(excerpt_translated):
     )
 
 
+_FACILITY_ROWS = (
+    "투자금액(원) · Investment amount (KRW): 98,500,000,000\n"
+    "자기자본대비(%) · Share of equity (%): 5.32"
+)
+
+
 def test_a_dart_story_stores_the_translation_and_the_note_apart():
     story = _dart_story(_TRANSLATION)
     assert story.excerpt == _TRANSLATION
     assert "as filed" not in story.excerpt
     assert story.excerpt_origin == EXCERPT_ORIGIN_MACHINE_TRANSLATION
-    assert story.field_note == "Investment as filed: ₩98,500,000,000."
+    # The field note is the filing's own field-table rows (dart_field_table).
+    assert story.field_note == _FACILITY_ROWS
 
 
 def test_a_dart_story_with_no_translation_keeps_only_the_note():
     story = _dart_story(None)
     assert story.excerpt is None and story.excerpt_origin is None
-    assert story.field_note == "Investment as filed: ₩98,500,000,000."
+    assert story.field_note == _FACILITY_ROWS
 
 
 def test_an_edgar_story_is_verbatim_and_has_no_note():

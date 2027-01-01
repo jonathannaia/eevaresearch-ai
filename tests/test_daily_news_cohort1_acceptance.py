@@ -607,6 +607,10 @@ def test_both_lanes_retain_separate_source_records_for_the_same_event(tmp_path, 
     both publishers and links preserved — is covered in
     tests/test_daily_news_cross_lane_grouping.py, not here.
 
+    The editorial source is SpaceNews since The Robot Report was blocked
+    (2027-01-01: it returns 403 to our fetcher); any enabled editorial
+    feed shows the same thing.
+
     Every assertion below is unchanged from when this test was written
     as a characterization of ungrouped output; only its name and this
     docstring were reconciled, because the facts it pins are permanent
@@ -619,16 +623,16 @@ def test_both_lanes_retain_separate_source_records_for_the_same_event(tmp_path, 
             ),),
             failure_code=None,
         ),
-        _ROBOT_REPORT.canonical_url: FeedFetchResult(
+        _SPACENEWS.canonical_url: FeedFetchResult(
             entries=(_entry(
-                _SHARED_HEADLINE, "https://www.therobotreport.com/yaskawa-revises-full-year-forecast/", _SHARED_SUMMARY,
+                _SHARED_HEADLINE, "https://spacenews.com/yaskawa-revises-full-year-forecast/", _SHARED_SUMMARY,
             ),),
             failure_code=None,
         ),
     }, monkeypatch)
 
     issuer_report = daily_news_pipeline.run_discovery(tmp_path, feed_sources=(_YASKAWA,))
-    editorial_report = editorial_pipeline.run_editorial_discovery(tmp_path, source_entries=(_ROBOT_REPORT,))
+    editorial_report = editorial_pipeline.run_editorial_discovery(tmp_path, source_entries=(_SPACENEWS,))
 
     assert issuer_report.stories_published == 1
     assert editorial_report.stories_published == 1
@@ -648,16 +652,16 @@ def test_the_editorial_lane_does_dedup_the_same_event_within_its_own_store(tmp_p
     fix belongs at the presentation layer rather than in either lane's
     own dedup."""
     _mock_fetch({
-        _ROBOT_REPORT.canonical_url: FeedFetchResult(
+        _SPACENEWS.canonical_url: FeedFetchResult(
             entries=(_entry(
-                _SHARED_HEADLINE, "https://www.therobotreport.com/yaskawa-revises-full-year-forecast/", _SHARED_SUMMARY,
+                _SHARED_HEADLINE, "https://spacenews.com/yaskawa-revises-full-year-forecast/", _SHARED_SUMMARY,
             ),),
             failure_code=None,
         ),
     }, monkeypatch)
 
-    first = editorial_pipeline.run_editorial_discovery(tmp_path, source_entries=(_ROBOT_REPORT,))
-    second = editorial_pipeline.run_editorial_discovery(tmp_path, source_entries=(_ROBOT_REPORT,))
+    first = editorial_pipeline.run_editorial_discovery(tmp_path, source_entries=(_SPACENEWS,))
+    second = editorial_pipeline.run_editorial_discovery(tmp_path, source_entries=(_SPACENEWS,))
 
     assert first.stories_published == 1
     assert second.stories_published == 0

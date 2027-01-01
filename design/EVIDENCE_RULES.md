@@ -293,7 +293,13 @@ Severity:
   closed: only an EDGAR row is ever verbatim, whatever is stored
   (`logic/evidence_labels.py:filing_excerpt_origin`). The 41 live rows are
   repaired by `scripts/repair_translated_filing_quotes.py` (dry run first).
-  Pinned by `tests/test_evidence_labels.py`. Left open: G-M3 (DeepL output is
+  Pinned by `tests/test_evidence_labels.py`. Since 2027-01-02 a DART field note is, where the
+  table reads back, a checked excerpt of the filing's own field table
+  (`dart_field_table`): each row is the Korean label and the value exactly
+  as filed, with a reviewed English label, and every row is re-read in that
+  filing's text before it is shown (no row, no excerpt). It is evidence for
+  a High story (`filing_evidence:field_table`); the translation is not
+  needed for that. Pinned by `tests/test_dart_field_table.py`. Left open: G-M3 (DeepL output is
   still not checked) and G-H2 (the note's converted figure).
 
 **G-C2. Published thesis evidence ("Observed:") is unverified hand-written paraphrase, translation and derived figures.**

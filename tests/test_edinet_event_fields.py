@@ -361,5 +361,9 @@ def test_a_sentence_end_wins_over_a_cut():
 def test_nidec_and_renesas_are_high_with_their_cut_card_text(doc_id):
     story = _story(doc_id)
     assert story.materiality_tier == HIGH
-    assert story.excerpt.endswith(D.CUT_MARK)
+    # Since 2027-01-01 the card quotes 【報告内容】 (the event), not the
+    # 提出理由 clause; Renesas's section fits the window whole.
+    assert story.excerpt.startswith("(1) ")
+    assert "Reason for Submission" not in story.excerpt and "Article 19" not in story.excerpt
+    assert story.excerpt.endswith(D.CUT_MARK) or story.excerpt.endswith(".")
     assert not any(r.startswith("filing_tier_cap:") for r in story.materiality_reasons)

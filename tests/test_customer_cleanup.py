@@ -340,7 +340,8 @@ def test_a_non_admin_sees_only_the_customer_status_on_the_company_page(tmp_path,
     panel = _source_status_panel(issuer.issuer_id, admin=False, tmp_path=tmp_path)
 
     assert status in panel
-    assert "Last successful scan:" in panel
+    # "Being added" is the whole answer: no last-scan line (2027-01-01).
+    assert ("Last successful scan:" in panel) is (status == "Live")
     for internal in _INTERNAL:
         assert internal not in panel, internal
 
@@ -349,11 +350,12 @@ def test_a_non_admin_sees_the_scan_time_or_unavailable(tmp_path):
     nvidia = _source_status_panel(_NVIDIA.issuer_id, admin=False, tmp_path=tmp_path)
     assert "m ago)" in nvidia  # a real time, with its age
 
-    # A company with no measured row: "Being added", time unavailable.
+    # A company with no measured row: "Being added", and no last-scan
+    # line (2027-01-01; it read "Last successful scan: unavailable").
     no_row = next(i for i in SEED_ISSUERS if i.issuer_id.startswith("edgar:") and i.issuer_id not in {_TSM.issuer_id, _NVIDIA.issuer_id})
     panel = _source_status_panel(no_row.issuer_id, admin=False, tmp_path=tmp_path)
     assert "Being added" in panel
-    assert "Last successful scan: unavailable" in panel
+    assert "Last successful scan" not in panel
 
 
 def test_an_admin_still_sees_the_internal_state_on_the_company_page(tmp_path):

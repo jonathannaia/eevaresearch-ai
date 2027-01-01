@@ -299,3 +299,19 @@ def test_the_admin_check_is_the_real_one_and_fails_closed_for_a_signed_out_viewe
     from src.ui import ui
 
     assert ui.is_admin() is False
+
+
+def test_a_source_with_no_successful_scan_yet_shows_no_last_scan_line():
+    """2027-01-01: its companies are all "Being added", which is the whole
+    answer; "last successful scan: no successful scan yet" said it twice.
+    The other sources keep their line."""
+    rows = tuple(
+        _row(r.issuer_id, r.lane, "Unmapped", success=None) if r.lane == "edinet" else r
+        for r in _production_like_rows()
+    )
+    at, _ = _run(_CUSTOMER_HARNESS, rows)
+    assert not at.exception
+    lines = [m.value for m in at.markdown if "last successful scan" in m.value]
+    assert [line.split("**")[1] for line in lines] == ["SEC EDGAR", "OpenDART"]
+    assert "no successful scan yet" not in _text(at)
+    assert {r["Status"] for r in _customer_table(at) if r["Filing source"] == "EDINET"} == {BEING_ADDED}

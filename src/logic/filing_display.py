@@ -690,7 +690,7 @@ def _last_clause_cut(text: str, limit: int) -> int | None:
     return cut
 
 
-def clause_cut_summary(text: str) -> str:
+def clause_cut_summary(text: str, *, long_window: bool = False) -> str:
     """extractive_summary, and when that finds no sentence end, the text
     cut at its last clause boundary, marked with "…" (2026-12-18; EDINET
     card text only: the caller decides).
@@ -714,7 +714,11 @@ def clause_cut_summary(text: str) -> str:
     normalized = " ".join((text or "").split())
     if not normalized:
         return ""
-    cut = _last_clause_cut(normalized, _SUMMARY_MAX_CHARS) or _last_clause_cut(
+    # long_window (2027-01-01): an extraordinary report's 【報告内容】 is
+    # usually one sentence with its amounts past the first 320
+    # characters (Nidec S100ZOE2: ¥23,914m at ~420), so its cut may use
+    # the longer window a whole sentence already may.
+    cut = (None if long_window else _last_clause_cut(normalized, _SUMMARY_MAX_CHARS)) or _last_clause_cut(
         normalized, _SUMMARY_MAX_SEARCH_CHARS)
     if cut is None:
         space = normalized.rfind(" ", 0, _SUMMARY_MAX_CHARS + 1)
@@ -723,6 +727,42 @@ def clause_cut_summary(text: str) -> str:
         cut = space
     head = normalized[:cut].rstrip(_CLAUSE_TRAILING_PUNCT)
     return f"{head}{CUT_MARK}" if head else ""
+
+
+#: The 臨時報告書's second section, 【報告内容】, as DeepL renders its
+#: heading. Every extraordinary report in the 2026-12 production corpus
+#: (23 of 23) uses one of these five wordings.
+_EDINET_REPORT_CONTENTS_HEADING_RE = re.compile(
+    r"(?:^|\s)2\s*[.．]?\s*\[\s*(?:Report\s+(?:Contents?|Details)"
+    r"|(?:Details|Contents?|Description)\s+of\s+(?:the\s+)?Report)\s*\]\s*",
+    re.IGNORECASE,
+)
+#: A leading "<Item 12: Events Having a Significant Impact…>" (〈第12号
+#: …〉): the clause's own label, which is the tier reason, not the event.
+_EDINET_ITEM_SUBHEADING_RE = re.compile(r"^[<〈][^<>〈〉]{1,200}[>〉]\s*")
+#: The same section in the filing's own Japanese.
+EDINET_REPORT_CONTENTS_MARKER = "報告内容"
+
+
+def edinet_event_section(translated: str | None, original: str | None) -> str | None:
+    """The translated 【報告内容】 section of an extraordinary report,
+    from just after its heading, or None (2027-01-01).
+
+    A 臨時報告書 opens with 1【提出理由】, which only cites the ordinance
+    clause the report is filed under ("…pursuant to Article 19,
+    Paragraph 2, Item 12 of the Cabinet Office Ordinance…"). The event
+    itself — its date, what happened, the amounts — is in 2【報告内容】.
+    The clause is already the story's tier reason; the card quotes the
+    section that states the event. Read only when the filing's own
+    Japanese has 報告内容, so the heading found is that section's; None
+    otherwise, and the caller shows no excerpt rather than the clause."""
+    if not translated or EDINET_REPORT_CONTENTS_MARKER not in (original or ""):
+        return None
+    match = _EDINET_REPORT_CONTENTS_HEADING_RE.search(translated)
+    if match is None:
+        return None
+    section = _EDINET_ITEM_SUBHEADING_RE.sub("", translated[match.end():].strip(), count=1).strip()
+    return section or None
 
 
 def prefer_metadata_only_summary(evidence_location: EvidenceLocation | None) -> bool:

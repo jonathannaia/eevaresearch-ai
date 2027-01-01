@@ -29,7 +29,7 @@ repositories already reuse it without being "Radar."
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from datetime import date
 from pathlib import Path
 from typing import Protocol
@@ -40,6 +40,7 @@ from src.config.settings import Settings
 from src.data_access import backend_factory
 from src.data_access.backend_factory import BackendConfigurationError
 from src.data_access.daily_news import daily_news_store, editorial_story_store
+from src.data_access.daily_news.source_registry import blocked_source_ids
 from src.data_access.daily_news.story_window import published_on_or_after_superset
 from src.data_access.postgres_state_db import connection as postgres_state_db_connection
 from src.data_access.postgres_state_db import daily_news_repository as postgres_daily_news
@@ -355,6 +356,29 @@ def get_daily_news_scan_status_repository(settings: Settings) -> DailyNewsScanSt
 # only." ---
 
 
+def without_blocked_sources(stories: dict[str, EditorialStory]) -> dict[str, EditorialStory]:
+    """`stories` without any from a source the registry marks blocked
+    (source_registry.blocked_source_ids, 2027-01-01). A blocked source
+    shows nothing: not its last items before the block, which would
+    otherwise sit on Today, the Feed and company pages as if current.
+    The rows stay stored; clearing the block shows them again."""
+    blocked = blocked_source_ids()
+    if not blocked:
+        return stories
+    hidden = {story_id for story_id, story in stories.items() if story.source_feed_id in blocked}
+    if not hidden:
+        return stories
+    # A story linked as a duplicate of a hidden one is no duplicate of
+    # anything shown: it becomes its own card, or the event would vanish
+    # with its blocked survivor (production 2027-01-01: 4 such rows).
+    return {
+        story_id: (
+            replace(story, duplicate_of_story_id=None) if story.duplicate_of_story_id in hidden else story
+        )
+        for story_id, story in stories.items() if story_id not in hidden
+    }
+
+
 class EditorialStoryRepositoryProtocol(Protocol):
     def load_stories(self) -> dict[str, EditorialStory]: ...
     def load_stories_published_since(self, since: date) -> dict[str, EditorialStory]: ...
@@ -366,7 +390,7 @@ class JsonEditorialStoryRepository:
     cache_dir: Path
 
     def load_stories(self) -> dict[str, EditorialStory]:
-        return editorial_story_store.load_stories(self.cache_dir)
+        return without_blocked_sources(editorial_story_store.load_stories(self.cache_dir))
 
     def load_stories_published_since(self, since: date) -> dict[str, EditorialStory]:
         return {
@@ -383,10 +407,10 @@ class PostgresEditorialStoryRepository:
     conn: psycopg.Connection
 
     def load_stories(self) -> dict[str, EditorialStory]:
-        return postgres_editorial_story.load_stories(self.conn)
+        return without_blocked_sources(postgres_editorial_story.load_stories(self.conn))
 
     def load_stories_published_since(self, since: date) -> dict[str, EditorialStory]:
-        return postgres_editorial_story.load_stories_published_since(self.conn, since)
+        return without_blocked_sources(postgres_editorial_story.load_stories_published_since(self.conn, since))
 
     def upsert_new_stories(self, new_stories: list[EditorialStory]) -> dict[str, EditorialStory]:
         return postgres_editorial_story.upsert_new_stories(self.conn, new_stories)

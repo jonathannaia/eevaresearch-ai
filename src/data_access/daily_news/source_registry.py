@@ -1745,6 +1745,16 @@ _WIRE_SERVICE_LICENSING_CLASSIFICATION = (
 # Technology feed exists on koreaherald.com/rss, confirmed live).
 # Yonhap was attempted and excluded: unreachable from this session's own
 # tooling both times it was tried — not silently added.
+#: The Robot Report (2027-01-01): www.therobotreport.com answers our
+#: fetcher with HTTP 403. The publisher is refusing the request, so it is
+#: not worked around (no other user agent, proxy or mirror). While a
+#: source carries an enable_blocked_reason its stored stories are not
+#: shown either (blocked_source_ids): a blocked source shows nothing
+#: rather than what it published before it was blocked.
+_BLOCKED_BY_PUBLISHER_403 = (
+    "Publisher returns HTTP 403 to our fetcher (2027-01-01); blocked, not worked around."
+)
+
 EDITORIAL_SOURCE_REGISTRY_V1: tuple[DailyNewsSourceEntry, ...] = (
     DailyNewsSourceEntry(
         source_id="cnbc-top-news-rss", category=SourceCategory.INDEPENDENT_NEWS, format=SourceFormat.RSS_ATOM,
@@ -2387,14 +2397,19 @@ EDITORIAL_SOURCE_REGISTRY_BATCH_4: tuple[DailyNewsSourceEntry, ...] = (
         source_id="robot-report-rss", category=SourceCategory.INDEPENDENT_NEWS, format=SourceFormat.RSS_ATOM,
         canonical_url="https://www.therobotreport.com/feed/",
         domains=("www.therobotreport.com",),
-        jurisdiction="United States", enabled=True, health_state=SourceHealthState.VERIFIED,
+        jurisdiction="United States", enabled=False, health_state=SourceHealthState.FAILING,
         attribution_label="The Robot Report", licensing_classification=_EDITORIAL_LICENSING_CLASSIFICATION,
         priority=1, issuer_agnostic=True, allowlisted=True, last_verified_at="2026-09-15",
+        enable_blocked_reason=_BLOCKED_BY_PUBLISHER_403,
         notes=(
             "Daily News Cohort 1 batch (2026-09-15) — live-verified independent robotics trade-"
             "press RSS feed, HTTP 200, RSS 2.0, channel title 'The Robot Report', dated items "
             "(newest 2026-09-15), all on-domain (www.therobotreport.com/...). First dedicated "
-            "robotics trade-press source in this registry — closes a real, previously-zero gap."
+            "robotics trade-press source in this registry — closes a real, previously-zero gap. "
+            "REGRESSED 2027-01-01: the publisher returns HTTP 403 to our fetcher. Blocked, not "
+            "worked around (no other user agent, mirror or cache); its stored stories are hidden "
+            "at read (daily_news_backend.without_blocked_sources). Re-verify only if the publisher "
+            "serves the feed to our fetcher again."
         ),
     ),
 )
@@ -2623,3 +2638,19 @@ GATED_JP_KR_SOURCE_REGISTRY: tuple[DailyNewsSourceEntry, ...] = (
         ),
     ),
 )
+
+
+def blocked_source_ids() -> frozenset[str]:
+    """source_id of every registry entry that carries an
+    enable_blocked_reason (2027-01-01). Stories from these are dropped
+    at read time (daily_news_backend), so a blocked source shows nothing,
+    not its stale items. Pure; read from the registries, never stored."""
+    registries = (
+        PILOT_SOURCE_REGISTRY, JAPAN_IR_SOURCE_REGISTRY, JAPAN_NEWS_PAGE_SOURCE_REGISTRY,
+        RUNTIME_SOURCE_REGISTRY, EDITORIAL_SOURCE_REGISTRY, GATED_MARKET_NEWS_SOURCE_REGISTRY,
+        GATED_JP_KR_SOURCE_REGISTRY,
+    )
+    return frozenset(
+        entry.source_id for registry in registries for entry in registry
+        if entry.enable_blocked_reason.strip()
+    )

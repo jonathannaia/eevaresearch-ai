@@ -89,6 +89,15 @@ def cjk_html(text: object, original_language: str | None = None) -> str:
     return "".join(out)
 
 
+def field_note_html(note: object) -> str:
+    """A filing's field note as HTML: one line per row of the field-table
+    excerpt (dart_field_table.render_rows joins them with newlines), each
+    escaped, with its Korean labels tagged lang="ko" by cjk_html."""
+    if note is None:
+        return ""
+    return "<br>".join(cjk_html(line, "ko") for line in str(note).split("\n"))
+
+
 def chip_html(label: str, variant: str = "neutral", *, dot: bool = False, mono: bool = False) -> str:
     dot_html = '<span class="er-chip-dot"></span>' if dot else ""
     mono_cls = " er-tag-mono" if mono else ""
