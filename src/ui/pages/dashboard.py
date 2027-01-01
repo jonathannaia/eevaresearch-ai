@@ -70,6 +70,7 @@ from src.ui.components.policy_developments import render_policy_developments
 from src.ui.components.recent_theme_activity import MAX_ROWS as THEME_ACTIVITY_MAX_ROWS
 from src.ui.components.recent_theme_activity import load_theme_activity_rows, render_recent_theme_activity
 from src.ui.components.recently_updated import render_recently_updated
+from src.ui.components.radar_status import RADAR_SIGNALS_UNAVAILABLE, SOURCE_READ_FAILED, unavailable_note_html
 from src.ui.components.regional_brief import render_regional_brief
 from src.ui.components.section import section_header
 from src.ui.components.skeletons import loading_slot
@@ -288,7 +289,12 @@ def _render_priority_signals(ctx, signals=None) -> None:
     `signals`, when given, is what ctx.signal_repository.get_all_signals()
     would return (see _signals_from_source_reads)."""
     if signals is None:
-        signals = ctx.signal_repository.get_all_signals()
+        try:
+            signals = ctx.signal_repository.get_all_signals()
+        except Exception:  # noqa: BLE001 — fail closed: unavailable, never "no signals" or the error
+            section_header("Radar Signals", "Highest-conviction real signals by direction, strength, and evidence.")
+            st.markdown(unavailable_note_html(RADAR_SIGNALS_UNAVAILABLE), unsafe_allow_html=True)
+            return
     from src.ui.session_bookkeeping import ensure_last_seen_seeded
 
     ensure_last_seen_seeded(signals)
@@ -516,13 +522,23 @@ def _load_source_reads(settings, repositories=None) -> "dict[str, SourceRead]":
 
 def _regional_inputs(reads: "dict[str, SourceRead]") -> dict:
     """(filings, excluded ids) per source — what Regional Brief and
-    Theme Activity consume."""
-    return {source: (read.filings, read.not_material_ids) for source, read in reads.items()}
+    Theme Activity consume. A source whose filings or candidates (the
+    exclusion set's input) could not be read is SOURCE_READ_FAILED, so
+    those sections show it as unavailable, never as empty."""
+    return {
+        source: (read.filings, read.not_material_ids)
+        if read.filings_read and read.candidates_read else SOURCE_READ_FAILED
+        for source, read in reads.items()
+    }
 
 
 def _candidate_inputs(reads: "dict[str, SourceRead]") -> dict:
-    """Candidate objects per source — what Recently Updated consumes."""
-    return {source: read.candidates for source, read in reads.items()}
+    """Candidate objects per source — what Recently Updated consumes;
+    SOURCE_READ_FAILED for a source whose candidates could not be read."""
+    return {
+        source: read.candidates if read.candidates_read else SOURCE_READ_FAILED
+        for source, read in reads.items()
+    }
 
 
 @dataclass(frozen=True)

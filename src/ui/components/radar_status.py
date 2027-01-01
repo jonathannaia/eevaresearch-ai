@@ -19,6 +19,42 @@ from src.logic import filing_display
 from src.models.models import CandidateSignal, CandidateStatus, ExtractionState, FilingEvent, TranslationState
 
 
+# Fail closed (2027-01-01, design/DECISIONS.md): what a Radar surface
+# shows when its read failed, instead of its list or counts. Fixed
+# sentences only: never the error, a backend name or an env var. An
+# empty read that worked keeps each surface's own empty state.
+FILINGS_UNAVAILABLE = "Filings are temporarily unavailable."
+RADAR_SIGNALS_UNAVAILABLE = "Radar Signals are temporarily unavailable."
+REGION_FILINGS_UNAVAILABLE = "Filings for this region are temporarily unavailable."
+THEME_ACTIVITY_UNAVAILABLE = "Theme activity is temporarily unavailable."
+RECENT_FILINGS_UNAVAILABLE = "Filings are temporarily unavailable, so this list shows company releases and news only."
+
+
+class _SourceReadFailed:
+    """Stands in a preloaded per-source mapping for a source whose read
+    failed, so a section can tell it from one that read and was empty."""
+
+    _instance = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+    def __repr__(self) -> str:
+        return "SOURCE_READ_FAILED"
+
+
+SOURCE_READ_FAILED = _SourceReadFailed()
+
+
+def unavailable_note_html(text: str) -> str:
+    """The muted one-line note a section shows in place of its list."""
+    from src.ui.components.primitives import esc
+
+    return f'<div class="er-muted er-unavailable" style="margin-top:0.3rem;">{esc(text)}</div>'
+
+
 @dataclass(frozen=True)
 class RadarItem:
     filing: FilingEvent

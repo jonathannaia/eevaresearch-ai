@@ -167,6 +167,35 @@ def build_customer_coverage(issuers, rows) -> CustomerCoverage | None:
     return CustomerCoverage(markets=tuple(markets), sources=tuple(sources))
 
 
+@dataclass(frozen=True)
+class CompanySourceStatus:
+    """One company's customer status on its own filing source: the same
+    two statuses and last-scan rule the Coverage page's customer view
+    uses, for the Company page's "Source status" panel."""
+
+    source: str
+    status: str
+    scan: SourceScan
+
+
+def company_source_status(issuer: Issuer, rows) -> CompanySourceStatus | None:
+    """None when the issuer has no filing source this view covers.
+    `rows` is every measured row (already read; not None). No row for
+    the company means "Being added" with the scan time unavailable, as
+    on the Coverage page. Nothing from the row but the two statuses and
+    its last-success time leaves this function."""
+    mapping = _BY_REGISTRY_SOURCE.get(source_name_for_seed_issuer(issuer))
+    if mapping is None:
+        return None
+    lane, label, _market = mapping
+    row = next((r for r in rows if r.issuer_id == issuer.issuer_id and r.lane == lane), None)
+    return CompanySourceStatus(
+        source=label,
+        status=company_status(row),
+        scan=_source_scan(label, [row] if row is not None else []),
+    )
+
+
 def customer_issuers(issuers: tuple[Issuer, ...]) -> tuple[Issuer, ...]:
     """The issuers the customer view lists — exposed for tests."""
     return tuple(

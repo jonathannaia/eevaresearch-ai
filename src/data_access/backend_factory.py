@@ -9,7 +9,7 @@ without touching any page or component code").
 **Phase 2A** wired only `get_signal_repository()` into the running app
 (via `container.py`). **Phase 2B** additionally wires the standalone,
 already-network-free application-facing paths: Radar Inbox's display
-read path (`radar_inbox._build_items`/`_edinet_scope_line`), human
+read path (`radar_inbox._build_items`), human
 review decisions (`review_actions.record_review_decision`), and
 identifier-cache reads used for readiness/company resolution
 (`edgar_service.get_edgar_companies`, `dart/radar_service.

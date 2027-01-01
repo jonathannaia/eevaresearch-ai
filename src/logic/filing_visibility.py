@@ -39,6 +39,17 @@ def not_material_rcept_nos_from_candidates(candidates: "Iterable[CandidateSignal
     return frozenset(c.filing.rcept_no for c in candidates if is_not_material(c))
 
 
+def not_material_rcept_nos_or_none(settings: Settings, source: str) -> frozenset[str] | None:
+    """not_material_rcept_nos(), but None when the candidate store could
+    not be read: a caller that must fail closed (show "unavailable")
+    can tell a failed read from a store with no NOT_MATERIAL rows."""
+    try:
+        candidates = backend_factory.get_candidate_repository(settings, source).load_candidates()
+    except Exception:  # noqa: BLE001 — the caller decides what a failed read shows
+        return None
+    return not_material_rcept_nos_from_candidates(candidates.values())
+
+
 def not_material_rcept_nos(settings: Settings, source: str) -> frozenset[str]:
     """Receipt/accession/document ids of every candidate for `source`
     whose persisted status is NOT_MATERIAL — the exclusion set a default

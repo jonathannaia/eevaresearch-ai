@@ -109,6 +109,7 @@ from src.models.published_date import published_instant
 from src.ui.components.editorial_coverage import get_visible_editorial_stories
 from src.ui import render_timing, story_reads
 from src.ui.components.primitives import cjk_html
+from src.ui.components.radar_status import RECENT_FILINGS_UNAVAILABLE, SOURCE_READ_FAILED, unavailable_note_html
 from src.ui.ui import get_page
 
 PREVIEW_COUNT = 5
@@ -310,16 +311,26 @@ def _load_filing_rows(
 
 def _filing_row_sources(
     settings: Settings, now: datetime, preloaded_by_source: dict | None = None,
+    failed_sources: list | None = None,
 ) -> list[_RowSource]:
     """_load_filing_rows' loading and eligibility rules, unchanged, but
     stopping short of the display-only fields (Phase 2E — see
     _RowSource). Every gate, every skip and the emitted order are
     identical; _load_filing_rows above is now this plus materialization,
-    so the two paths cannot diverge."""
+    so the two paths cannot diverge.
+
+    A source whose read failed (a preloaded SOURCE_READ_FAILED, or a
+    failed read here) contributes no rows and is appended to
+    `failed_sources` when one is given, so the caller can say the list
+    is missing filings rather than present it as complete."""
     sources: list[_RowSource] = []
     for source in REGION_SOURCE.values():
         if preloaded_by_source is not None:
             source_candidates = preloaded_by_source.get(source)
+            if source_candidates is SOURCE_READ_FAILED:
+                if failed_sources is not None:
+                    failed_sources.append(source)
+                continue
             if source_candidates is None:
                 continue
         else:
@@ -328,6 +339,8 @@ def _filing_row_sources(
                     backend_factory.get_candidate_repository(settings, source).load_candidates().values()
                 )
             except Exception:  # noqa: BLE001 — fail closed; one source's error must never take down the feed
+                if failed_sources is not None:
+                    failed_sources.append(source)
                 continue
         for candidate in source_candidates:
             if candidate.status in _ARCHIVED_OR_REJECTED_CANDIDATE_STATUSES:
@@ -803,6 +816,7 @@ def _select_row_sources(
     settings: Settings, now: datetime | None = None, preloaded_by_source: dict | None = None,
     preloaded_daily_news_stories: dict | None = None,
     preloaded_editorial_stories: tuple | None = None,
+    failed_filing_sources: list | None = None,
 ) -> list[_RowSource]:
     """The same selection _select_recently_updated_rows has always
     performed — same gates, same dedup, same sort, same tie-break, same
@@ -822,7 +836,7 @@ def _select_row_sources(
     # The steps are no-ops outside a page render, so the standalone
     # callers of this function are unaffected.
     with render_timing.step("recently_updated.filing_sources"):
-        filing_sources = _filing_row_sources(settings, now, preloaded_by_source)
+        filing_sources = _filing_row_sources(settings, now, preloaded_by_source, failed_filing_sources)
     with render_timing.step("recently_updated.news_sources"):
         news_sources = _news_row_sources(settings, now, preloaded_daily_news_stories)
     with render_timing.step("recently_updated.editorial_sources"):
@@ -902,16 +916,23 @@ def render_recently_updated(
     # plus materialization), so `shown` is identical to the first
     # PREVIEW_COUNT rows that call would have returned — it is simply
     # not formatting the ones nobody sees.
+    failed_filing_sources: list = []
     selected = _select_row_sources(
         settings, preloaded_by_source=preloaded_by_source,
         preloaded_daily_news_stories=preloaded_daily_news_stories,
         preloaded_editorial_stories=preloaded_editorial_stories,
+        failed_filing_sources=failed_filing_sources,
     )[:PREVIEW_COUNT]
     with render_timing.step("recently_updated.materialize"):
         shown = [_materialize_row(source) for source in selected]
 
     with st.container(border=True, key="card-recently-updated-feed"):
-        if not shown:
+        # Fail closed: when filings could not be read, say so above the
+        # rows (which are then company releases and news only), and never
+        # show "No recent updates" as if nothing had been found.
+        if failed_filing_sources:
+            st.markdown(unavailable_note_html(RECENT_FILINGS_UNAVAILABLE), unsafe_allow_html=True)
+        if not shown and not failed_filing_sources:
             st.markdown(
                 '<div class="er-muted" style="margin-top:0.3rem;">No recent updates available.</div>',
                 unsafe_allow_html=True,

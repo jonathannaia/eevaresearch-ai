@@ -33,6 +33,7 @@ import streamlit as st
 
 from src.config.issuer_registry import source_name_for_seed_issuer
 from src.config.settings import get_settings
+from src.logic import customer_coverage
 from src.logic.theme_taxonomy import theme_display_name
 from src.models.issuer import Issuer
 from src.ui import render_timing
@@ -50,7 +51,7 @@ from src.ui.components.feed_rows import (
 )
 from src.ui.components.primitives import cjk_html, esc, venue_badge_html
 from src.ui.components.skeletons import loading_slot
-from src.ui.ui import get_page
+from src.ui.ui import get_page, is_admin
 
 ISSUER_QUERY_PARAM = "issuer"
 
@@ -214,10 +215,28 @@ def _theses_html(theses, issuer: Issuer) -> str:
     return f'<div class="er-panel"><div class="er-panel-head"><span class="er-panel-title">Theses</span></div>{body}</div>'
 
 
+def _customer_source_status_body(issuer: Issuer, rows) -> str:
+    """What a non-admin sees (2027-01-01): the Coverage page's customer
+    wording from the same helpers (customer_coverage, coverage_health.
+    last_scan_text). "Live" or "Being added" plus the last successful
+    scan; never a coverage state, blocking reason or consent note."""
+    status = customer_coverage.company_source_status(issuer, rows)
+    if status is None:
+        return '<div class="er-panel-note">Measured scan status is not available here.</div>'
+    tone = "er-panel-value-good" if status.status == customer_coverage.LIVE else "er-panel-value-warn"
+    return (
+        f'<div class="er-panel-row"><span>{esc(status.source)}</span>'
+        f'<span class="er-panel-value {tone}">{esc(status.status)}</span></div>'
+        f'<div class="er-panel-note">Last successful scan: {esc(coverage_health.last_scan_text(status.scan))}</div>'
+    )
+
+
 def _source_status_html(settings, issuer: Issuer) -> str:
     rows = coverage_health.load_rows(settings)
     if rows is None:
         body = '<div class="er-panel-note">Measured scan status is not available here.</div>'
+    elif not is_admin(settings):
+        body = _customer_source_status_body(issuer, rows)
     else:
         statuses = coverage_health.instrument_status(rows, issuer.issuer_id, settings)
         if not statuses:

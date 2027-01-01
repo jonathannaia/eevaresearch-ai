@@ -452,8 +452,9 @@ def test_signals_page_hosted_failure_shows_static_state_no_leak_no_fallback():
 
     assert not at.exception
     all_text = " ".join(m.value for m in at.markdown)
-    assert "Hosted signals are temporarily unavailable." in all_text
-    assert "Try again shortly, or view the standard signal feed." in all_text
+    # One fixed sentence (fail closed, 2027-01-01): no second line
+    # pointing at a "standard feed" the reader cannot reach from here.
+    assert "Radar Signals are temporarily unavailable." in all_text
     for marker in _LEAK_MARKERS:
         assert marker not in all_text
     assert "connection failed" not in all_text
@@ -473,7 +474,7 @@ def test_signals_page_hosted_empty_result_distinct_from_hosted_unavailable():
     assert not at.exception
     all_text = " ".join(m.value for m in at.markdown)
     assert "No eligible Radar Signals yet" in all_text
-    assert "Hosted signals are temporarily unavailable." not in all_text
+    assert "Radar Signals are temporarily unavailable." not in all_text
 
 
 # ============================================================
@@ -546,4 +547,4 @@ def test_signals_page_hosted_filter_empty_distinct_from_hosted_unavailable_and_e
     all_text = " ".join(m.value for m in at.markdown)
     assert "No signals match the current filters." in all_text
     assert "No eligible Radar Signals yet" not in all_text
-    assert "Hosted signals are temporarily unavailable." not in all_text
+    assert "Radar Signals are temporarily unavailable." not in all_text

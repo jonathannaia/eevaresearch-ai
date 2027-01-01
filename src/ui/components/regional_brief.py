@@ -35,12 +35,13 @@ import streamlit as st
 from src.config.settings import Settings
 from src.data_access import backend_factory
 from src.logic import filing_display
-from src.logic.filing_visibility import not_material_rcept_nos
+from src.logic.filing_visibility import not_material_rcept_nos_or_none
 
 from src.logic.formatting import fmt_date
 from src.logic.market_map import REGION_SOURCE
 from src.logic.source_link import public_source_url
 from src.models.models import FilingEvent
+from src.ui.components.radar_status import REGION_FILINGS_UNAVAILABLE, SOURCE_READ_FAILED, unavailable_note_html
 
 # (filings for a source, that source's NOT_MATERIAL receipt ids)
 SourceReads = tuple[list[FilingEvent], frozenset[str]]
@@ -64,10 +65,12 @@ def _parse_rcept_date(raw: str) -> date | None:
 
 def _load_recent_filings(
     source: str, settings: Settings, preloaded: "SourceReads | None" = None,
-) -> list[FilingEvent]:
+) -> list[FilingEvent] | None:
     """Read-only, fail-closed exactly like radar_inbox.py's own repository
-    reads — a misconfigured/unreachable backend degrades to an empty list
-    for this region only, never a raw exception surfaced to the page.
+    reads — a misconfigured/unreachable backend, or a preloaded
+    SOURCE_READ_FAILED, returns None for this region only (shown as
+    unavailable, never as "no disclosures"), never a raw exception
+    surfaced to the page.
     NOT_MATERIAL candidates' filings are subtracted before the top-N cut.
 
     Phase 2B: `preloaded` lets the Dashboard supply the (filings,
@@ -76,14 +79,18 @@ def _load_recent_filings(
     every other caller — this function loads exactly as it always has.
     The filtering, ordering and top-N cut below are identical either
     way."""
+    if preloaded is SOURCE_READ_FAILED:
+        return None
     if preloaded is not None:
         filings, suppressed = preloaded
     else:
         try:
             filings = backend_factory.get_filing_event_repository(settings, source).load_filing_events()
         except Exception:  # noqa: BLE001 — fail closed; never leak a raw connection/config error into the UI
-            return []
-        suppressed = not_material_rcept_nos(settings, source)
+            return None
+        suppressed = not_material_rcept_nos_or_none(settings, source)
+        if suppressed is None:
+            return None
     dated = [(f, _parse_rcept_date(f.rcept_dt)) for f in filings if f.rcept_no not in suppressed]
     dated = [(f, d) for f, d in dated if d is not None]
     dated.sort(key=lambda pair: pair[1], reverse=True)
@@ -134,7 +141,9 @@ def _render_region_tab(
     source = REGION_SOURCE[region]
     preloaded = (preloaded_by_source or {}).get(source)
     filings = _load_recent_filings(source, settings, preloaded)
-    if not filings:
+    if filings is None:
+        st.markdown(unavailable_note_html(REGION_FILINGS_UNAVAILABLE), unsafe_allow_html=True)
+    elif not filings:
         st.markdown(
             '<div class="er-muted" style="margin-top:0.3rem;">No recent tracked-issuer disclosures available.</div>',
             unsafe_allow_html=True,
