@@ -7774,3 +7774,59 @@ PDF, and each sampled link opens (HTTP 200).
 corresponding page the consent names); sending a Referer so the
 `/document/` PDFs open (it would depend on a server check meant to keep
 those files to the site's own pages).
+
+## 2027-01-01: Radar fails closed; Company "Source status" in customer wording
+
+**Radar: a failed read is "unavailable", never "nothing found".** Before
+this, every Radar read swallowed a failure into an empty result, so a
+database outage looked exactly like a quiet day ("No filings captured
+yet"). Each surface now tells the two apart and shows one fixed sentence,
+from `src/ui/components/radar_status.py`, in place of its list:
+
+- Filings page: "Filings are temporarily unavailable." The page's name
+  for readers is "Filings" ("Radar Inbox" is retired in the UI), so that
+  is the sentence, not "Radar is ...". No list, no filters, no counts, no
+  freshness line.
+- Radar Signals page: "Radar Signals are temporarily unavailable." Every
+  read is guarded now, not only an injected repository.
+- Today: Regional Brief marks just the failed region; Theme activity
+  shows itself as unavailable with no "14d · N items" count, because
+  a rollup missing a source would show short counts as complete; Recently
+  Updated keeps company releases and news but says filings are missing
+  above them; the Radar Signals section shows the sentence.
+- Sidebar: no Radar item carries a count badge (only Feed and Theses do).
+  The "Filings refreshed" line is already left out when the scan status
+  cannot be read, so it was left as it is.
+
+A read that worked and found nothing keeps each surface's own empty
+state. No error text, backend name or env var name is shown.
+
+**Any source failing fails the Filings list.** The list merges DART, EDGAR
+and EDINET, so a list with one source missing would look complete. One
+failed source makes the whole list unavailable. A readiness check that could not
+run (the EDGAR/DART identifier lookup on a broken database) counts as a
+failed read too: it used to send the page to "not configured", listing
+setup env var names for a fault that was not a configuration problem.
+A snapshot with a failed read is shown but not cached, so the next
+load reads again instead of serving "unavailable" for 60 s.
+
+**Rejected:** showing the sources that did read, with a per-source
+"unavailable" note. On Filings that is a long mixed list whose gap is
+easy to miss. On Today it stays per region, where each tab is one source.
+
+**Company page "Source status".** Non-admins saw internal coverage states
+("Unmapped · never" for TSM and ASML). They now get the Coverage page's
+customer wording from the same helpers: `customer_coverage.company_status`
+("Live" or "Being added", via the new `company_source_status`) and
+`coverage_health.last_scan_text` (now shared with the Coverage page's
+per-source line): a time, "no successful scan yet", or "unavailable"
+(no measured row). The third case is the Coverage page's own wording for
+a read that found no successful scan. It stays separate from
+"unavailable" so the page does not say the read failed when it did not.
+Admins (`is_admin()`, fail closed) keep the per-lane state and age.
+
+**Dropped the EDINET scope-line read.** Commit 448d014 removed the line
+from the page, but every snapshot build still counted EDINET's tracked
+companies, filing events and candidates for it, reading both stores a
+second time. The function, its snapshot field and its log step are gone;
+nothing visible changes.

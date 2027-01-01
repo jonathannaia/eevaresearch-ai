@@ -87,6 +87,19 @@ def is_healthy(state: str) -> bool:
     return state in _HEALTHY_STATES
 
 
+def last_scan_text(scan, now: datetime | None = None) -> str:
+    """The customer wording for a customer_coverage.SourceScan, shared by
+    the Coverage page and the Company page: a local time with its age,
+    "no successful scan yet", or "unavailable"."""
+    from src.logic.formatting import fmt_datetime_local
+
+    if not scan.available:
+        return "unavailable"
+    if scan.last_success_at is None:
+        return "no successful scan yet"
+    return f"{fmt_datetime_local(scan.last_success_at)} ({relative_age(scan.last_success_at, now)})"
+
+
 def relative_age(timestamp: str | None, now: datetime | None = None) -> str:
     if not timestamp:
         return "never"

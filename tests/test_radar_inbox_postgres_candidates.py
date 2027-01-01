@@ -1,6 +1,6 @@
 """Durable-State Phase 4M-1 — Dashboard Live-Candidate Read Bridge.
 
-Proves Radar Inbox's `_build_items`/`_edinet_scope_line` render
+Proves Radar Inbox's `_build_items` renders
 persisted CandidateSignal/FilingEvent records through the dashboard's
 own, already-existing (Phase 4B) `EDGE_DB_BACKEND=postgres`/
 `EDGE_STATE_DB_URL` settings — never any `EDGE_RADAR_WORKER_*` field —
@@ -32,7 +32,7 @@ from streamlit.testing.v1 import AppTest
 from src.config.settings import Settings
 from src.data_access import backend_factory
 from src.models.models import CandidateSignal, CandidateStatus, ExtractionState, FilingEvent, StateTransition
-from src.ui.pages.radar_inbox import _edinet_scope_line, _load_dashboard_snapshot
+from src.ui.pages.radar_inbox import _load_dashboard_snapshot
 
 from tests._postgres_test_support import pg_isolated_dsn  # noqa: F401
 
@@ -148,38 +148,6 @@ def test_postgres_dashboard_configuration_renders_persisted_candidate(pg_isolate
     assert "Filing excerpt." in all_text
 
 
-def test_edinet_scope_line_reflects_postgres_persisted_counts(pg_isolated_dsn):
-    settings = _ready_postgres_settings(pg_isolated_dsn, edinet_subscription_key="test-key")
-    filing = FilingEvent(
-        rcept_no="S100EDINET1", corp_code="E00001", corp_name="SoftBank Group", stock_code="9984",
-        report_nm="有価証券報告書", rcept_dt="2026-08-15", flr_nm="SoftBank Group",
-        source_url="https://disclosure2.edinet-fsa.go.jp/example", retrieved_at=_now_iso(),
-        source_name="EDINET", original_language="Japanese",
-    )
-    backend_factory.get_filing_event_repository(settings, "EDINET")  # ensure schema migrated
-    backend_factory.get_candidate_repository(settings, "EDINET").upsert_new_candidates(
-        [_needs_review_candidate("edinet-cand-pg-1", filing)]
-    )
-
-    # The line itself, read through Postgres. It is no longer shown on the
-    # public page: commit 448d014 ("Remove public Radar workflow controls
-    # and unsupported dashboard status copy") removed it, and 6a1193a
-    # retired the JSON test that read it off the page. This test asserted
-    # it on the page, so it failed; it now checks the function's Postgres
-    # counts directly, and that the page does not display the line.
-    line = _edinet_scope_line(settings.cache_dir, settings)
-    assert "FilingEvents: 1" in line
-    assert "CandidateSignals: 1" in line
-
-    with patch("src.ui.pages.radar_inbox.get_settings", return_value=settings):
-        at = AppTest.from_file(str(_HARNESS), default_timeout=10)
-        at.run()
-
-    assert not at.exception
-    all_text = " ".join(m.value for m in at.markdown)
-    assert "FilingEvents:" not in all_text
-
-
 # --- Incomplete/unavailable Postgres reads degrade safely ---
 
 def test_postgres_backend_with_no_state_db_url_degrades_safely_no_crash_no_leak():
@@ -197,7 +165,10 @@ def test_postgres_backend_with_no_state_db_url_degrades_safely_no_crash_no_leak(
 
     assert not at.exception
     all_text = " ".join(m.value for m in at.markdown)
-    assert "No filings captured yet" in all_text
+    # Fail closed (2027-01-01): a failed read is "unavailable", never the
+    # "nothing captured" empty state.
+    assert "Filings are temporarily unavailable." in all_text
+    assert "No filings captured yet" not in all_text
     for leaked in ("EDGE_", "BackendConfigurationError", "postgres://", "password", "Traceback"):
         assert leaked not in all_text
 
@@ -211,18 +182,21 @@ def test_postgres_backend_unreachable_target_degrades_safely_no_crash_no_leak():
 
     assert not at.exception
     all_text = " ".join(m.value for m in at.markdown)
-    assert "No filings captured yet" in all_text
+    assert "Filings are temporarily unavailable." in all_text
+    assert "No filings captured yet" not in all_text
     for leaked in ("127.0.0.1", "port=1", "REDACTED_TEST_ONLY", "OperationalError", "Traceback"):
         assert leaked not in all_text
 
 
-def test_postgres_backend_broken_with_no_source_ready_shows_not_configured_safely():
+def test_postgres_backend_broken_with_no_source_ready_shows_unavailable_safely():
     """When every source's own readiness also depends on the same broken
     Postgres backend (EDGAR/DART identifier lookups do; see
     _edgar_readiness_or_unavailable/_dart_readiness_or_unavailable), and
-    EDINET isn't separately configured either, the page correctly shows
-    its existing "not configured" state rather than an empty candidate
-    list — still safely, with no leak of the underlying cause."""
+    EDINET isn't separately configured either, the page used to show
+    its "not configured" state. A readiness check that could not run is
+    a failed read, not a missing configuration (fail closed, 2027-01-01),
+    so it now shows the unavailable sentence — with no env var names,
+    placeholder or leak of the underlying cause."""
     settings = _postgres_settings("placeholder", state_db_url=None, edinet_subscription_key=None)
     with patch("src.ui.pages.radar_inbox.get_settings", return_value=settings):
         at = AppTest.from_file(str(_HARNESS), default_timeout=10)
@@ -230,13 +204,10 @@ def test_postgres_backend_broken_with_no_source_ready_shows_not_configured_safel
 
     assert not at.exception
     all_text = " ".join(m.value for m in at.markdown)
-    assert "Latest Filings is not configured" in all_text
-    assert "status unavailable" in all_text  # honest, non-leaking placeholder
-    # Naming a *missing* env var as operator guidance is this page's own
-    # pre-existing, legitimate behavior (unrelated to this phase) — the
-    # actual sensitive material (DSN, exception type/message, traceback)
-    # must still never appear.
-    for leaked in ("BackendConfigurationError", "postgres://", "connect_timeout", "Traceback"):
+    assert "Filings are temporarily unavailable." in all_text
+    assert "Latest Filings is not configured" not in all_text
+    assert "status unavailable" not in all_text
+    for leaked in ("EDGE_", "BackendConfigurationError", "postgres://", "connect_timeout", "Traceback"):
         assert leaked not in all_text
 
 

@@ -28,6 +28,7 @@ from src.models.models import Direction
 from src.ui.components.badges import demo_badge, direction_dot_html
 from src.ui.components.cards import signal_card
 from src.ui.components.empty_state import empty_state
+from src.ui.components.radar_status import RADAR_SIGNALS_UNAVAILABLE
 from src.ui.session_bookkeeping import ensure_last_seen_seeded
 from src.ui.ui import LAST_SEEN_KEY, READ_IDS_KEY, get_page
 
@@ -84,28 +85,20 @@ def _render_example_signal_card() -> None:
 
 
 def render(signal_repository: SignalRepository | None = None) -> None:
-    ctx = get_repositories()
-    themes = {t.slug: t.name for t in ctx.theme_repository.get_all_themes()}
-    signals_repo = signal_repository if signal_repository is not None else ctx.signal_repository
-
-    # Durable-State Phase 4G-1: an explicitly injected collaborator is the
-    # only path that can fail here (the default JSON path has no
-    # documented failure mode in production use and stays unguarded,
-    # exactly as before). On failure, render a static, non-leaky
-    # hosted-unavailable state — never the raw exception, never a silent
-    # fallback to ctx.signal_repository.
-    if signal_repository is not None:
-        try:
-            signals = signals_repo.get_all_signals()
-        except Exception:
-            empty_state(
-                "Hosted signals are temporarily unavailable.",
-                "Try again shortly, or view the standard signal feed.",
-                key="signals-hosted-unavailable",
-            )
-            return
-    else:
+    # Fail closed (2027-01-01, design/DECISIONS.md): any read failure —
+    # an injected collaborator's or the default repositories' — shows one
+    # fixed, non-leaky unavailable state. Never the raw exception, never
+    # the "no eligible signals" empty state, never a silent fallback to
+    # ctx.signal_repository.
+    try:
+        ctx = get_repositories()
+        themes = {t.slug: t.name for t in ctx.theme_repository.get_all_themes()}
+        signals_repo = signal_repository if signal_repository is not None else ctx.signal_repository
         signals = signals_repo.get_all_signals()
+    except Exception:  # noqa: BLE001 — fail closed; never leak a raw connection/config error into the UI
+        st.markdown('<div class="er-page-title">Radar Signals</div>', unsafe_allow_html=True)
+        empty_state(RADAR_SIGNALS_UNAVAILABLE, None, key="signals-hosted-unavailable")
+        return
 
     # Seeded here, from the list this page already read, instead of in
     # app.py for every new session (src/ui/session_bookkeeping.py).

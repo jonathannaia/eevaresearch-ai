@@ -49,13 +49,13 @@ def _settings(**overrides) -> Settings:
 def test_two_calls_with_the_same_config_fingerprint_and_cache_dir_call_build_items_once(tmp_path, monkeypatch):
     settings = _settings(cache_dir=tmp_path)
     calls = []
-    real_build_items = radar_inbox._build_items
+    real_build_items = radar_inbox._build_items_checked
 
     def _counting_build_items(cache_dir, settings=None):
         calls.append(1)
         return real_build_items(cache_dir, settings)
 
-    monkeypatch.setattr(radar_inbox, "_build_items", _counting_build_items)
+    monkeypatch.setattr(radar_inbox, "_build_items_checked", _counting_build_items)
     fingerprint = radar_inbox._dashboard_config_fingerprint(settings)
 
     first = radar_inbox._load_dashboard_snapshot(settings.cache_dir, fingerprint, settings)
@@ -101,13 +101,13 @@ def test_two_calls_with_the_same_config_fingerprint_reuse_worker_status_and_read
 def test_clearing_the_cache_forces_a_fresh_read_on_the_next_call(tmp_path, monkeypatch):
     settings = _settings(cache_dir=tmp_path)
     calls = []
-    real_build_items = radar_inbox._build_items
+    real_build_items = radar_inbox._build_items_checked
 
     def _counting_build_items(cache_dir, settings=None):
         calls.append(1)
         return real_build_items(cache_dir, settings)
 
-    monkeypatch.setattr(radar_inbox, "_build_items", _counting_build_items)
+    monkeypatch.setattr(radar_inbox, "_build_items_checked", _counting_build_items)
     fingerprint = radar_inbox._dashboard_config_fingerprint(settings)
 
     radar_inbox._load_dashboard_snapshot(settings.cache_dir, fingerprint, settings)
@@ -124,13 +124,13 @@ def test_a_different_config_fingerprint_is_not_served_from_the_other_fingerprint
     masked by a stale cache entry keyed to the old backend."""
     settings = _settings(cache_dir=tmp_path)
     calls = []
-    real_build_items = radar_inbox._build_items
+    real_build_items = radar_inbox._build_items_checked
 
     def _counting_build_items(cache_dir, settings=None):
         calls.append((settings.db_backend if settings else "json"))
         return real_build_items(cache_dir, settings)
 
-    monkeypatch.setattr(radar_inbox, "_build_items", _counting_build_items)
+    monkeypatch.setattr(radar_inbox, "_build_items_checked", _counting_build_items)
 
     json_settings = settings
     sqlite_settings = Settings(**{**vars(settings), "db_backend": "sqlite", "state_db_path": tmp_path / "state.db"})
@@ -150,9 +150,9 @@ def test_a_different_config_fingerprint_is_not_served_from_the_other_fingerprint
 def test_full_page_rerender_within_ttl_does_not_recall_build_items(tmp_path, monkeypatch):
     settings = _settings(cache_dir=tmp_path)
     calls = []
-    real_build_items = radar_inbox._build_items
+    real_build_items = radar_inbox._build_items_checked
     monkeypatch.setattr(
-        radar_inbox, "_build_items",
+        radar_inbox, "_build_items_checked",
         lambda cache_dir, settings=None: calls.append(1) or real_build_items(cache_dir, settings),
     )
 
@@ -173,9 +173,9 @@ def test_full_page_rerender_after_cache_clear_recalls_build_items(tmp_path, monk
     must become visible without any manual action beyond a refresh."""
     settings = _settings(cache_dir=tmp_path)
     calls = []
-    real_build_items = radar_inbox._build_items
+    real_build_items = radar_inbox._build_items_checked
     monkeypatch.setattr(
-        radar_inbox, "_build_items",
+        radar_inbox, "_build_items_checked",
         lambda cache_dir, settings=None: calls.append(1) or real_build_items(cache_dir, settings),
     )
 
@@ -264,7 +264,11 @@ def test_timing_logs_never_contain_a_dsn_or_credential(tmp_path, snapshot_record
     settings = _settings(cache_dir=tmp_path, db_backend="postgres", state_db_url="postgres://user:pw@example.invalid/db")
     fingerprint = radar_inbox._dashboard_config_fingerprint(settings)
 
-    radar_inbox._load_dashboard_snapshot(settings.cache_dir, fingerprint, settings)
+    # This Postgres is unreachable, so the snapshot holds a failed read
+    # and is returned uncached (_read_dashboard_snapshot, the page's own
+    # entry point); the failure's log line is checked for leaks too.
+    snapshot = radar_inbox._read_dashboard_snapshot(settings.cache_dir, fingerprint, settings)
+    assert snapshot.reads_ok is False
     output = snapshot_records.text()
 
     assert "postgres://" not in output

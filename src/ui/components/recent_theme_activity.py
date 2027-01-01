@@ -59,7 +59,7 @@ from src.config.settings import Settings
 from src.data_access import backend_factory
 from src.data_access.daily_news import daily_news_backend
 from src.logic import filing_display
-from src.logic.filing_visibility import not_material_rcept_nos
+from src.logic.filing_visibility import not_material_rcept_nos_or_none
 from src.logic.formatting import fmt_date, fmt_datetime_local
 from src.logic.market_map import REGION_SOURCE
 from src.logic.recent_theme_activity import ThemeActivityItem, ThemeActivityRow, build_recent_theme_activity
@@ -69,6 +69,7 @@ from src.models.models import FilingEvent
 from src.models.published_date import published_instant
 from src.ui import story_reads
 from src.ui.components.primitives import theme_dot_html
+from src.ui.components.radar_status import SOURCE_READ_FAILED, THEME_ACTIVITY_UNAVAILABLE, unavailable_note_html
 from src.ui.ui import get_page
 
 WINDOW_DAYS = 14
@@ -128,6 +129,11 @@ def _filing_display_date(filing: FilingEvent) -> str:
     return ""
 
 
+class FilingReadFailed(Exception):
+    """A filing source could not be read: the rollup's counts would be
+    short, so the section shows itself as unavailable (fail closed)."""
+
+
 def _load_filing_items(settings: Settings, preloaded_by_source: dict | None = None) -> list[ThemeActivityItem]:
     """Phase 2B: `preloaded_by_source` maps a source name to the
     (filings, NOT_MATERIAL ids) pair the Dashboard already read for that
@@ -136,22 +142,30 @@ def _load_filing_items(settings: Settings, preloaded_by_source: dict | None = No
     same data arrives from the page's single shared read. Omitted, every
     load happens exactly as before, so any caller outside the Dashboard
     is unaffected. Selection, ordering and output are identical either
-    way: only where the two inputs come from changes."""
+    way: only where the two inputs come from changes.
+
+    Raises FilingReadFailed when any source's read failed (a preloaded
+    SOURCE_READ_FAILED, or a failed read here): a rollup missing a
+    source would show short counts as if they were complete."""
     items: list[ThemeActivityItem] = []
     for source in REGION_SOURCE.values():
         if preloaded_by_source is not None:
             preloaded = preloaded_by_source.get(source)
+            if preloaded is SOURCE_READ_FAILED:
+                raise FilingReadFailed(source)
             if preloaded is None:
                 continue
             filings, suppressed = preloaded
         else:
             try:
                 filings = backend_factory.get_filing_event_repository(settings, source).load_filing_events()
-            except Exception:  # noqa: BLE001 — fail closed; one source's error must never take down the rollup
-                continue
+            except Exception as exc:  # noqa: BLE001 — fail closed; the section shows unavailable
+                raise FilingReadFailed(source) from exc
             # Redesign v2 materiality policy: a NOT_MATERIAL candidate's filing
             # never counts toward, or becomes the latest item of, a theme here.
-            suppressed = not_material_rcept_nos(settings, source)
+            suppressed = not_material_rcept_nos_or_none(settings, source)
+            if suppressed is None:
+                raise FilingReadFailed(source)
         for filing in filings:
             if not filing.theme_slug or filing.rcept_no in suppressed:
                 continue
@@ -290,7 +304,7 @@ def _english_first_names(filing: FilingEvent) -> tuple[str, str]:
 def load_theme_activity_rows(
     ctx, settings: Settings, max_rows: int = MAX_ROWS, preloaded_by_source: dict | None = None,
     preloaded_daily_news_stories: dict | None = None,
-) -> list[ThemeActivityRow]:
+) -> list[ThemeActivityRow] | None:
     """The real 14-day rollup — exposed (redesign v2) so the Dashboard's
     "Theme items · 14d" tile can total every theme's count while the list
     below still shows only the top MAX_ROWS. Same inputs, same pure
@@ -305,25 +319,40 @@ def load_theme_activity_rows(
     with this rollup, so one render no longer pays for the same
     load_stories() twice. Raw, not canonical: Recently Updated's
     reconciled set is a different representation and must not be passed
-    here."""
+    here.
+
+    None when a filing source could not be read (fail closed): the
+    caller shows the section as unavailable, never short counts."""
     theme_names_by_slug = {t.slug: t.name for t in ctx.theme_repository.get_all_themes()}
-    items = (
-        _load_filing_items(settings, preloaded_by_source)
-        + _load_daily_news_items(settings, preloaded_daily_news_stories)
-    )
+    try:
+        filing_items = _load_filing_items(settings, preloaded_by_source)
+    except FilingReadFailed:
+        return None
+    items = filing_items + _load_daily_news_items(settings, preloaded_daily_news_stories)
     return build_recent_theme_activity(items, theme_names_by_slug, window_days=WINDOW_DAYS, max_rows=max_rows)
 
 
+# render_recent_theme_activity's "rows not given" default: None is a
+# real value there (load_theme_activity_rows' failed read).
+_ROWS_NOT_GIVEN = object()
+
+
 def render_recent_theme_activity(
-    ctx, settings: Settings, rows: list[ThemeActivityRow] | None = None,
+    ctx, settings: Settings, rows: "list[ThemeActivityRow] | None" = _ROWS_NOT_GIVEN,
     preloaded_by_source: dict | None = None,
     preloaded_daily_news_stories: dict | None = None,
 ) -> None:
-    if rows is None:
+    if rows is _ROWS_NOT_GIVEN:
         rows = load_theme_activity_rows(
             ctx, settings, preloaded_by_source=preloaded_by_source,
             preloaded_daily_news_stories=preloaded_daily_news_stories,
         )
+    if rows is None:
+        # Fail closed: a failed filing read shows the section as
+        # unavailable, with no rows and no item count.
+        st.markdown('<div class="er-section-label er-tight">Theme activity</div>', unsafe_allow_html=True)
+        st.markdown(unavailable_note_html(THEME_ACTIVITY_UNAVAILABLE), unsafe_allow_html=True)
+        return
     if not rows:
         return
 

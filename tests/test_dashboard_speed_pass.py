@@ -408,7 +408,7 @@ def test_the_chrome_fills_the_sidebar_data_only_after_the_page_body(monkeypatch)
     ("src/ui/pages/dashboard.py", "subtitle_slot = _render_header_frame()", "feed = build_signals_feed("),
     ("src/ui/pages/daily_news.py", "feed_slot = loading_slot(", "feed = build_signals_feed("),
     ("src/ui/pages/company.py", "timeline_slot = loading_slot(", "entries = _timeline_entries("),
-    ("src/ui/pages/radar_inbox.py", 'page_header("Filings", _PAGE_SUBTITLE)', "snapshot = _load_dashboard_snapshot("),
+    ("src/ui/pages/radar_inbox.py", 'page_header("Filings", _PAGE_SUBTITLE)', "snapshot = _read_dashboard_snapshot("),
 ])
 def test_each_page_draws_its_frame_before_its_read(module_path, frame_marker, read_marker):
     source = (REPO_ROOT / module_path).read_text(encoding="utf-8")

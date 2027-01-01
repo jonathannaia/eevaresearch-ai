@@ -49,7 +49,7 @@ from src.ui import render_timing
 from src.ui.components.empty_state import empty_state
 from src.ui.components.primitives import page_header
 from src.ui.components.radar_card import candidate_row
-from src.ui.components.radar_status import RadarItem
+from src.ui.components.radar_status import FILINGS_UNAVAILABLE, RadarItem
 from src.ui.components.skeletons import loading_slot
 
 _DART_SCOPE_LINE = "OpenDART / DART · Samsung Electronics + SK Hynix · Memory + AI Buildout"
@@ -92,45 +92,6 @@ def _clear_filters() -> None:
     for key in _FILTER_KEYS:
         st.session_state.pop(key, None)
     st.session_state["radar-page"] = 1
-
-
-def _edinet_scope_line(cache_dir, settings: Settings | None = None) -> str:
-    """Truthful configured-but-not-scanned wording (Gate 7.1) — replaces
-    the earlier, now-stale "no tracked companies yet" line from before
-    the five-company registry addition (Gate 7). Deliberately does not
-    claim EDINET is calibrated, actively monitored, current, autonomous,
-    or producing live signals — it isn't; zero live scans have run.
-
-    `settings` is additive and optional (Durable-State Phase 2B; extended
-    to Postgres in Phase 4M-1) — see backend_factory.py's module
-    docstring. Omitted, behavior is unchanged. `get_edinet_companies` is
-    untouched either way — EDINET's five tracked companies have their
-    identifiers hardcoded directly in tracked_companies.py, never
-    resolved from a runtime cache (see that module's own docstring), so
-    there is no identifier-cache read here to wire in the first place.
-
-    Durable-State Phase 4M-1: `"postgres"` is now recognized alongside
-    `"sqlite"` — a repository-construction or read failure is caught and
-    degrades to a count of zero for this line only, never a raw
-    exception or crash; the same fail-closed discipline as
-    `_build_items`."""
-    company_count = len(edinet_service.get_edinet_companies(cache_dir))
-    backend = (settings.db_backend or "json").strip().lower() if settings is not None else "json"
-    use_repository_backend = backend in ("sqlite", "postgres")
-    if use_repository_backend:
-        try:
-            filing_count = len(backend_factory.get_filing_event_repository(settings, "EDINET").load_filing_events())
-            candidate_count = len(backend_factory.get_candidate_repository(settings, "EDINET").load_candidates())
-        except Exception:  # noqa: BLE001 — fail closed; never leak a raw connection/config error into the UI
-            filing_count = 0
-            candidate_count = 0
-    else:
-        filing_count = len(edinet_scan_service.load_filing_events(cache_dir))
-        candidate_count = len(candidate_store.load_candidates(cache_dir, edinet_pipeline.CANDIDATE_STORE_FILENAME))
-    return (
-        f"EDINET (Japan) · {company_count} tracked companies configured; no live scan completed yet · "
-        f"FilingEvents: {filing_count} · CandidateSignals: {candidate_count} · last scan: none"
-    )
 
 
 def _render_missing_configuration(
@@ -267,6 +228,13 @@ def _is_low_value_suppressed(item: RadarItem) -> bool:
 
 
 def _load_source_items(source: str, cache_dir, settings: Settings | None, json_filings, json_candidates):
+    """(filings, candidates) for one source; a failed read is the empty
+    pair. See _read_source_items, which also says whether it failed."""
+    filings, candidates, _ok = _read_source_items(source, cache_dir, settings, json_filings, json_candidates)
+    return filings, candidates
+
+
+def _read_source_items(source: str, cache_dir, settings: Settings | None, json_filings, json_candidates):
     """Durable-State Phase 2B (sqlite) / 4M-1 (postgres) — the one place
     `_build_items` decides, per source, whether to read through a
     repository (sqlite/postgres) or the existing JSON path. `json_filings`/
@@ -275,25 +243,31 @@ def _load_source_items(source: str, cache_dir, settings: Settings | None, json_f
     needing to know DART/EDGAR/EDINET's differing JSON conventions.
 
     A repository-construction or read failure (misconfigured or
-    unreachable Postgres, most realistically) is caught here and
-    degrades to an empty result for *this source only* — mirroring
-    scripts/radar_worker.py's own per-provider isolation: one source's
-    read problem never prevents another source's items from rendering,
-    and never raises past this page's own render() call. Read-only
-    either way — this function never calls a repository's write
-    methods."""
+    unreachable Postgres, most realistically) is caught here and returns
+    an empty result with `ok=False`, never raising past this page's own
+    render() call and never carrying the error's text. The page then
+    shows the list as unavailable (fail closed, 2027-01-01): a failed
+    read is never shown as "no filings". Read-only either way — this
+    function never calls a repository's write methods."""
     backend = (settings.db_backend or "json").strip().lower() if settings is not None else "json"
-    if backend in ("sqlite", "postgres"):
-        try:
+    try:
+        if backend in ("sqlite", "postgres"):
             filings = backend_factory.get_filing_event_repository(settings, source).load_filing_events()
             candidates = backend_factory.get_candidate_repository(settings, source).load_candidates()
-        except Exception:  # noqa: BLE001 — fail closed per source; never leak a raw connection/config error
-            return (), {}
-        return filings, candidates
-    return json_filings(), json_candidates()
+        else:
+            filings, candidates = json_filings(), json_candidates()
+    except Exception:  # noqa: BLE001 — fail closed per source; never leak a raw connection/config error
+        return (), {}, False
+    return filings, candidates, True
 
 
 def _build_items(cache_dir, settings: Settings | None = None) -> list[RadarItem]:
+    """The items of every source that could be read (see
+    _build_items_checked, which also says whether every read worked)."""
+    return _build_items_checked(cache_dir, settings)[0]
+
+
+def _build_items_checked(cache_dir, settings: Settings | None = None) -> tuple[list[RadarItem], bool]:
     """`settings` is additive and optional (Durable-State Phase 2B;
     extended to Postgres in Phase 4M-1) — see backend_factory.py's
     module docstring. Omitted, every read goes through
@@ -309,7 +283,7 @@ def _build_items(cache_dir, settings: Settings | None = None) -> list[RadarItem]
     unchanged by this phase)."""
     items: list[RadarItem] = []
 
-    dart_filings, dart_candidates = _load_source_items(
+    dart_filings, dart_candidates, dart_ok = _read_source_items(
         "OpenDART / DART", cache_dir, settings,
         lambda: dart_scan_service.load_filing_events(cache_dir),
         lambda: candidate_store.load_candidates(cache_dir),
@@ -317,7 +291,7 @@ def _build_items(cache_dir, settings: Settings | None = None) -> list[RadarItem]
     dart_by_rcept_no = {c.filing.rcept_no: c for c in dart_candidates.values()}
     items += [RadarItem(filing=f, candidate=dart_by_rcept_no.get(f.rcept_no)) for f in dart_filings]
 
-    edgar_filings, edgar_candidates = _load_source_items(
+    edgar_filings, edgar_candidates, edgar_ok = _read_source_items(
         "SEC EDGAR", cache_dir, settings,
         lambda: edgar_scan_service.load_filing_events(cache_dir),
         lambda: candidate_store.load_candidates(cache_dir, edgar_pipeline.CANDIDATE_STORE_FILENAME),
@@ -325,7 +299,7 @@ def _build_items(cache_dir, settings: Settings | None = None) -> list[RadarItem]
     edgar_by_accession_no = {c.filing.rcept_no: c for c in edgar_candidates.values()}
     items += [RadarItem(filing=f, candidate=edgar_by_accession_no.get(f.rcept_no)) for f in edgar_filings]
 
-    edinet_filings, edinet_candidates = _load_source_items(
+    edinet_filings, edinet_candidates, edinet_ok = _read_source_items(
         "EDINET", cache_dir, settings,
         lambda: edinet_scan_service.load_filing_events(cache_dir),
         lambda: candidate_store.load_candidates(cache_dir, edinet_pipeline.CANDIDATE_STORE_FILENAME),
@@ -335,7 +309,7 @@ def _build_items(cache_dir, settings: Settings | None = None) -> list[RadarItem]
 
     items = [i for i in items if not _is_low_value_suppressed(i)]
 
-    return sorted(items, key=_radar_sort_key)
+    return sorted(items, key=_radar_sort_key), dart_ok and edgar_ok and edinet_ok
 
 
 def _worker_scan_status_snapshot(settings: Settings):
@@ -360,7 +334,7 @@ def _worker_scan_status_snapshot(settings: Settings):
     This function never scans, never writes, never resolves an
     identifier, and never runs on a page load unless a page load happens
     to occur — matching the existing pattern already used by every other
-    read in this module (_build_items, _edinet_scope_line).
+    read in this module (_build_items).
 
     Returns ("not_configured", None) when this dashboard's own backend
     isn't sqlite/postgres (the default, "json", today) — the expected
@@ -378,6 +352,16 @@ def _worker_scan_status_snapshot(settings: Settings):
     except Exception:  # noqa: BLE001 — never leak a raw connection/config error into the UI
         return "unreachable", None
     return "ok", statuses
+
+
+# The placeholder a readiness check returns when it could not run. A
+# readiness that carries it is a failed read, not a missing
+# configuration (see _readiness_failed).
+_READINESS_UNAVAILABLE = "status unavailable"
+
+
+def _readiness_failed(readiness) -> bool:
+    return _READINESS_UNAVAILABLE in tuple(getattr(readiness, "unresolved_companies", ()) or ())
 
 
 def _edgar_readiness_or_unavailable(settings: Settings) -> edgar_service.EdgarReadiness:
@@ -401,7 +385,7 @@ def _edgar_readiness_or_unavailable(settings: Settings) -> edgar_service.EdgarRe
         return edgar_service.edgar_readiness(settings)
     except Exception:  # noqa: BLE001 — fail closed; never leak a raw connection/config error into the UI
         return edgar_service.EdgarReadiness(
-            user_agent_configured=bool(settings.edgar_user_agent), unresolved_companies=("status unavailable",),
+            user_agent_configured=bool(settings.edgar_user_agent), unresolved_companies=(_READINESS_UNAVAILABLE,),
         )
 
 
@@ -418,7 +402,7 @@ def _dart_readiness_or_unavailable(settings: Settings) -> radar_service.RadarRea
         return radar_service.RadarReadiness(
             dart_key_configured=bool(settings.dart_api_key),
             translation_key_configured=bool(settings.translation_api_key),
-            unresolved_companies=("status unavailable",),
+            unresolved_companies=(_READINESS_UNAVAILABLE,),
         )
 
 
@@ -434,10 +418,21 @@ class _DashboardSnapshot:
     dart_readiness: radar_service.RadarReadiness
     edgar_readiness: edgar_service.EdgarReadiness
     edinet_readiness: edinet_service.EdinetReadiness
-    edinet_scope_line: str
     worker_status_state: str
     worker_status_statuses: dict | None
     items: list[RadarItem]
+    # False when any source's filings/candidates or any readiness check
+    # could not be read: the page then shows the list as unavailable.
+    reads_ok: bool = True
+
+
+class _IncompleteSnapshot(Exception):
+    """Carries a snapshot with a failed read out of the cached function,
+    so it is shown but never cached (the next load reads again)."""
+
+    def __init__(self, snapshot: "_DashboardSnapshot") -> None:
+        super().__init__("incomplete radar snapshot")
+        self.snapshot = snapshot
 
 
 # Via render_timing.get_logger so the records actually reach the
@@ -534,32 +529,37 @@ def _load_dashboard_snapshot(cache_dir, config_fingerprint: tuple[str, bool], _s
     _LOGGER.info('event="radar_snapshot" step="edinet_readiness" elapsed_ms=%.1f', (time.monotonic() - _step_started_at) * 1000)
 
     _step_started_at = time.monotonic()
-    # Matches render()'s own pre-existing condition exactly (line below,
-    # in render() itself) — only computed when EDINET is ready, so an
-    # unconfigured/not-ready EDINET costs nothing extra here either.
-    edinet_scope_line = _edinet_scope_line(cache_dir, _settings) if edinet_readiness.ready else ""
-    _LOGGER.info('event="radar_snapshot" step="edinet_scope_line" elapsed_ms=%.1f', (time.monotonic() - _step_started_at) * 1000)
-
-    _step_started_at = time.monotonic()
     worker_status_state, worker_status_statuses = _worker_scan_status_snapshot(_settings)
     _LOGGER.info('event="radar_snapshot" step="worker_status" elapsed_ms=%.1f', (time.monotonic() - _step_started_at) * 1000)
 
     _step_started_at = time.monotonic()
-    items = _build_items(cache_dir, _settings)
+    items, items_ok = _build_items_checked(cache_dir, _settings)
     _LOGGER.info('event="radar_snapshot" step="build_items" elapsed_ms=%.1f items=%d', (time.monotonic() - _step_started_at) * 1000, len(items))
 
     total_ms = (time.monotonic() - _snapshot_started_at) * 1000
     _LOGGER.info('event="radar_snapshot" phase="total" elapsed_ms=%.1f config="%s"', total_ms, _fingerprint_label(config_fingerprint))
 
-    return _DashboardSnapshot(
+    snapshot = _DashboardSnapshot(
         dart_readiness=dart_readiness,
         edgar_readiness=edgar_readiness,
         edinet_readiness=edinet_readiness,
-        edinet_scope_line=edinet_scope_line,
         worker_status_state=worker_status_state,
         worker_status_statuses=worker_status_statuses,
         items=items,
+        reads_ok=items_ok and not _readiness_failed(dart_readiness) and not _readiness_failed(edgar_readiness),
     )
+    if not snapshot.reads_ok:
+        _LOGGER.info('event="radar_snapshot" phase="incomplete" config="%s"', _fingerprint_label(config_fingerprint))
+        raise _IncompleteSnapshot(snapshot)
+    return snapshot
+
+
+def _read_dashboard_snapshot(cache_dir, config_fingerprint: tuple[str, bool], settings: Settings) -> _DashboardSnapshot:
+    """The cached snapshot, or an uncached one holding a failed read."""
+    try:
+        return _load_dashboard_snapshot(cache_dir, config_fingerprint, settings)
+    except _IncompleteSnapshot as incomplete:
+        return incomplete.snapshot
 
 
 def render() -> None:
@@ -575,8 +575,14 @@ def render() -> None:
     page_header("Filings", _PAGE_SUBTITLE)
     list_slot = loading_slot(lines=6)
     with render_timing.data_load(cache_status="hit"):
-        snapshot = _load_dashboard_snapshot(settings.cache_dir, config_fingerprint, settings)
+        snapshot = _read_dashboard_snapshot(settings.cache_dir, config_fingerprint, settings)
     list_slot.empty()
+    # Fail closed (2027-01-01): a failed read is never shown as an empty
+    # list, a "not configured" page or a count. One fixed sentence, no
+    # list, no filters, no freshness line, no error text.
+    if not snapshot.reads_ok:
+        empty_state(FILINGS_UNAVAILABLE, None, key="radar-unavailable")
+        return
     dart_readiness = snapshot.dart_readiness
     edgar_readiness = snapshot.edgar_readiness
     edinet_readiness = snapshot.edinet_readiness

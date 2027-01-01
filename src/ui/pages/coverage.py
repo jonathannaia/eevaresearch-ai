@@ -49,7 +49,6 @@ from src.models.issuer import Issuer
 # source, URL or document id.
 _ISSUER_NAMES = {issuer.issuer_id: issuer.legal_name for issuer in _SEED_FOR_NAMES}
 from src.logic import customer_coverage
-from src.logic.formatting import fmt_datetime_local
 from src.ui import render_timing
 from src.ui.components import coverage_health
 from src.ui.components.cards import metric_tile
@@ -370,16 +369,7 @@ def _customer_rows(settings):
 
 
 def _source_line(scan: customer_coverage.SourceScan) -> str:
-    if not scan.available:
-        when = "unavailable"
-    elif scan.last_success_at is None:
-        when = "no successful scan yet"
-    else:
-        when = (
-            f"{fmt_datetime_local(scan.last_success_at)} "
-            f"({coverage_health.relative_age(scan.last_success_at)})"
-        )
-    return f"**{scan.source}** — last successful scan: {when}"
+    return f"**{scan.source}** — last successful scan: {coverage_health.last_scan_text(scan)}"
 
 
 def _render_customer_view(settings) -> None:
