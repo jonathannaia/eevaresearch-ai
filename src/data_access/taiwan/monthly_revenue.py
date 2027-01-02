@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import Mapping
 
 from src.data_access.taiwan.amounts import FiledAmount, monthly_revenue_amount
+from src.data_access.taiwan.codes import parse_stock_code
 from src.data_access.taiwan.dates import YearMonth, parse_roc_compact_date, parse_roc_year_month
 
 FIELD_TABLE_DATE = "出表日期"
@@ -39,7 +40,6 @@ FIELD_CUMULATIVE_PERCENT = "累計營業收入-前期比較增減(%)"
 FIELD_NOTE = "備註"
 
 _PERCENT = re.compile(r"-?\d+(?:\.\d+)?")
-_CODE = re.compile(r"[0-9A-Z]{4,6}")
 
 
 @dataclass(frozen=True)
@@ -93,9 +93,9 @@ def _amount(row: Mapping[str, object], key: str) -> FiledAmount | None:
 
 
 def parse_monthly_revenue_row(row: Mapping[str, object]) -> MonthlyRevenueRow | None:
-    code = _text(row, FIELD_CODE)
+    code = parse_stock_code(_text(row, FIELD_CODE))
     period = parse_roc_year_month(_text(row, FIELD_PERIOD))
-    if code is None or _CODE.fullmatch(code) is None or period is None:
+    if code is None or period is None:
         return None
     note = _text(row, FIELD_NOTE)
     return MonthlyRevenueRow(
