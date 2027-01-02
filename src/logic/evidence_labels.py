@@ -42,8 +42,10 @@ SOURCE_MACHINE_TRANSLATION_LABEL = (
     f"Machine translation ({MACHINE_TRANSLATION_PROVIDER}) · not the source's own words"
 )
 
-#: Above text Eeva composed from a filing's structured field table (the
-#: exact filed figure behind a rounded DART headline). Never inside a quote.
+#: Above a DART filing's field note: the checked excerpt of its own field
+#: table (dart_field_table: Korean label, reviewed English label, value
+#: as filed, one row per line), or, where the table does not read back,
+#: the exact filed figure behind a rounded headline. Never inside a quote.
 FIELD_TABLE_LABEL = "From the filing's field table"
 
 #: Inside a field note, before a won figure Eeva computed from a figure

@@ -40,6 +40,7 @@ from src.logic.filing_display import native_category_title
 from src.models.daily_news_models import NewsMaterialityTier
 from src.models.models import FilingEvent
 from tests import dart_real_excerpts as X
+from tests.filing_tier_helpers import event_tier
 
 H = NewsMaterialityTier.HIGH_SIGNAL
 E = NewsMaterialityTier.WATCHLIST
@@ -193,7 +194,7 @@ def test_stored_high_stories_rebuild_from_their_own_documents(stock_code, report
     Early."""
     story = _story(stock_code, report_nm, excerpt)
     assert story.headline == headline
-    assert story.materiality_tier is tier
+    assert event_tier(story) is tier
 
 
 # ============================================================
@@ -239,7 +240,7 @@ def test_an_outside_target_keeps_the_document_types_tier():
         "Doosan Robotics Inc. — ₩40.0bn acquisition of shares in 두산신기술투자조합2호 (as filed) "
         "(11.47% of equity; stake after 19.8%)"
     )
-    assert story.materiality_tier is H
+    assert event_tier(story) is H
 
 
 def test_a_parents_copy_names_the_subsidiary_that_is_buying():
@@ -282,7 +283,7 @@ def test_samsungs_capex_plan_headline_and_tier():
     )
     # Tiered like a facility investment: the document type's tier with
     # the amount read. The plan prints no share of equity; none is computed.
-    assert story.materiality_tier is H
+    assert event_tier(story) is H
 
 
 def test_a_plan_without_an_amount_is_early():
@@ -372,7 +373,7 @@ def _siblings(consolidated_excerpt, standalone_excerpt, *, consolidated_pending=
 def test_both_with_figures_publishes_the_consolidated_only():
     consolidated, standalone, projection = _siblings(X.LG_INNOTEK_RESULTS, STANDALONE_TEXT)
     assert [s.id for s in projection.stories] == [story_id_for(consolidated)]
-    assert projection.stories[0].materiality_tier is H
+    assert event_tier(projection.stories[0]) is H
     assert projection.withheld == {story_id_for(standalone): RESULTS_SIBLING_STANDALONE}
 
 
@@ -402,6 +403,9 @@ def test_a_standalone_alone_on_its_day_publishes():
     (HANWHA_SYSTEMS, X.HANWHA_SYSTEMS_PAIRED_CELLS,
      "HANWHA SYSTEMS Co., Ltd. — contract amended to ₩670.0bn (from ₩650.5bn)"),
     (DOOSAN_ENERBILITY, X.DOOSAN_AMOUNT_DISCLOSED, "DOOSAN ENERBILITY CO., LTD. — contract value disclosed: ₩1.2tn"),
+    # KOSDAQ grouped cells (labels first, then the before cells, then the
+    # after cells): read since 2027-01-01; Background before.
+    (SATREC, X.SATREC_GROUPED_CELLS, "Satrec Initiative Co., Ltd. — contract amended to ₩11.9bn (from ₩11.5bn)"),
 ])
 def test_an_amended_amount_is_early_with_what_changed(stock_code, excerpt, headline):
     story = _story(stock_code, AMENDED_CONTRACT, excerpt)
@@ -413,7 +417,6 @@ def test_an_amended_amount_is_early_with_what_changed(stock_code, excerpt, headl
     (HANWHA_AERO, X.HANWHA_AEROSPACE_DEADLINE_EXTENDED),   # disclosure deadline only
     (KAI, X.KAI_END_DATE_ONLY),                            # end date only
     (LS_CORP, X.LS_CONTRACT_NAME_REVEALED),                # contract name, not a counterparty
-    (SATREC, X.SATREC_GROUPED_CELLS),                      # a cell layout this does not read
 ])
 def test_any_other_amendment_is_background(stock_code, excerpt):
     assert V.parse_contract_amendment(excerpt) is None
@@ -479,8 +482,12 @@ def test_fadus_real_forecast_form_is_read():
 
 def test_a_grouped_cell_correction_never_publishes_a_field_label_as_counterparty():
     # Gaonchips' real notice groups its cells by column, so the text after
-    # "계약상대방 -" is the next label ("최근 매출액(원)"), not a name.
-    assert V.parse_contract_amendment(X.GAONCHIPS_COUNTERPARTY_GROUPED) is None
+    # "계약상대방 -" is the next label ("최근 매출액(원)"), not a name. Since
+    # 2027-01-01 the grouped reader takes the name from the after-cells
+    # instead; a label is still never published.
+    facts = V.parse_contract_amendment(X.GAONCHIPS_COUNTERPARTY_GROUPED)
+    assert facts.counterparty == "주식회사 퓨리오사에이아이"
     story = _story(GAONCHIPS, AMENDED_CONTRACT, X.GAONCHIPS_COUNTERPARTY_GROUPED)
-    assert "매출액" not in story.headline
-    assert story.materiality_tier is B
+    assert "매출액" not in story.headline and "주요사업" not in story.headline
+    assert story.headline == "GAONCHIPS CO., LTD. — counterparty disclosed: 주식회사 퓨리오사에이아이 (as filed)"
+    assert story.materiality_tier is E

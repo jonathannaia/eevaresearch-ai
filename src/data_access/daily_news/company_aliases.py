@@ -231,6 +231,27 @@ _ALIAS_NOT_PRECEDED_BY: dict[str, tuple[str, ...]] = {
 }
 
 
+# Group names (2027-01-01). A bare group name in a headline or lede is
+# the group, not one listed company: "Hanwha Wins First U.S. Navy
+# Shipbuilding Contract" is Hanwha Ocean's and Hanwha Philly Shipyard's,
+# "Hanwha unveils space-powered defense vision at K-DEX" is several
+# affiliates'. So no company's alias — mechanical, brand or Korean — is
+# ever exactly one of these words: Hanwha Aerospace, Hanwha Systems,
+# Hanwha Ocean and Hanwha Solutions are tagged only on their full names
+# ("Hanwha Aerospace", "HANWHA SYSTEMS", or a reviewed unambiguous
+# alias). This is what would otherwise let a future registry entry such
+# as "Hanwha Corporation" (000880) strip to a bare "Hanwha" and claim
+# every group story. Compared case-insensitively. "Samsung" stays the
+# one reviewed exception, a brand alias with its own group guard above
+# (_ALIAS_NOT_FOLLOWED_BY).
+GROUP_NAMES: frozenset[str] = frozenset({"hanwha", "한화"})
+
+
+def is_group_name(alias: str) -> bool:
+    """True when `alias` is only a group name (GROUP_NAMES)."""
+    return " ".join((alias or "").split()).casefold() in GROUP_NAMES
+
+
 def alias_not_preceded_by(alias: str) -> tuple[str, ...]:
     """The words after which `alias` does not name its company; () for
     every alias without one."""
@@ -313,7 +334,7 @@ def _aliases_for(name: str) -> tuple[str, ...]:
         # from the name only in case ("SKC Ltd" / "SKC LTD") adds nothing.
         return (name,) if fuller.lower() == name.lower() else (name, fuller)
     stripped = _strip_legal_suffix(name)
-    if stripped is None or stripped == name:
+    if stripped is None or stripped == name or is_group_name(stripped):
         return (name,)
     return (name, stripped)
 
@@ -326,8 +347,9 @@ def build_company_alias_entries() -> tuple[CompanyAliasEntry, ...]:
     native_by_name = {c.name: c.native_name for c in get_tracked_companies()}
     return tuple(
         CompanyAliasEntry(
-            company_name=name, aliases=_aliases_for(name), brand_aliases=_BRAND_ALIAS_OVERLAY.get(name, ()),
-            native_aliases=_native_aliases_for(name, native_by_name),
+            company_name=name, aliases=_aliases_for(name),
+            brand_aliases=tuple(a for a in _BRAND_ALIAS_OVERLAY.get(name, ()) if not is_group_name(a)),
+            native_aliases=tuple(a for a in _native_aliases_for(name, native_by_name) if not is_group_name(a)),
         )
         for name in daily_news_company_names()
     )

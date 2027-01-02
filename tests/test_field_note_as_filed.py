@@ -126,7 +126,12 @@ def test_the_note_repair_rewrites_a_converted_note_and_nothing_else():
     (item,) = note_repair.plan([row], {key: filing}, {key: candidate}, {}, now=_NOW)
     assert isinstance(item, note_repair.NoteChange)
     assert item.old_note == "Revenue as filed: ₩195,253,200,000,000."
-    assert item.new_note.startswith("Revenue as filed: 1,952,532 (₩100 million units).")
+    # The rebuilt note is the filing's own results-table rows, the figure
+    # in the unit it was filed in (dart_field_table, 2027-01-02).
+    assert item.new_note.startswith(
+        "매출액 당해실적 · Revenue, this period: 1,952,532 (단위 : 억원, ₩100 million units)\n"
+        "Eeva's calculation: ₩195,253,200,000,000"
+    )
 
 
 def test_the_note_repair_leaves_a_current_note_and_skips_missing_filings():

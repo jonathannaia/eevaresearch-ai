@@ -74,6 +74,8 @@ _EVENT_SENTENCE_SEARCH_CHARS = 420
 
 _PROVENANCE_EXCERPT = "excerpt"
 _PROVENANCE_FALLBACK = "fallback"
+#: Public name of the fallback provenance, for callers outside this module.
+PROVENANCE_FALLBACK = _PROVENANCE_FALLBACK
 _PROVENANCE_NATIVE = "native_title"
 #: Built from a Korean disclosure's own field table — see
 #: dart_structured_fields.py.
@@ -421,6 +423,29 @@ def normalized_item_anchor(item_anchor: str | None) -> str | None:
     while text.lower().startswith("item "):
         text = text[5:].strip()
     return f"Item {text}" if text else None
+
+
+#: A form name and nothing else: "8-K", "FORM 8-K", "10-Q", "20-F/A",
+#: "6-K". Stories stored before the event-headline rule (cc25f5d,
+#: 2026-11-25) carried exactly this as their headline.
+_BARE_FORM_RE = re.compile(r"(?:form\s+)?\d{1,2}-[a-z]{1,3}(?:/a)?", re.IGNORECASE)
+
+
+def is_bare_form_headline(headline: str | None, *, form_type: str | None = None, report_title: str | None = None) -> bool:
+    """True when a headline is only the filing's form or document name,
+    which says nothing about what happened. Never a valid headline: the
+    caller uses the fallback instead (2027-01-01)."""
+    text = " ".join((headline or "").split()).strip(" .:—-")
+    if not text:
+        return True
+    if _BARE_FORM_RE.fullmatch(text):
+        return True
+    folded = text.casefold().removeprefix("form ").strip()
+    for name in (form_type, report_title):
+        other = " ".join((name or "").split()).casefold().removeprefix("form ").strip()
+        if other and folded == other:
+            return True
+    return False
 
 
 def fallback_headline(

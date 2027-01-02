@@ -93,6 +93,16 @@ class CustomerCoverage:
     sources: tuple[SourceScan, ...]
 
 
+def shows_last_scan_line(scan: SourceScan) -> bool:
+    """Whether a "last successful scan" line is shown for `scan`
+    (2027-01-01). Not when nothing has been scanned successfully yet:
+    every company on that source is then "Being added", and "Being added
+    · Last successful scan: no successful scan yet" says the same thing
+    twice. Shown with a time for a Live source, and shown as
+    "unavailable" when the time cannot be read (fail closed)."""
+    return not (scan.available and scan.last_success_at is None)
+
+
 def company_status(row) -> str:
     """"Live" or "Being added" for one measured row (None: no row)."""
     if row is None:

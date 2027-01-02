@@ -218,6 +218,10 @@ def test_tiers_per_filing():
     got = {r: o.tier for r, o in _by_rcept(outcomes).items()}
     H, E = NewsMaterialityTier.HIGH_SIGNAL, NewsMaterialityTier.WATCHLIST
     B = NewsMaterialityTier.BACKGROUND
+    # Both High filings carry a checked excerpt of their own field table,
+    # so neither is capped although this run translates nothing
+    # (2027-01-02).
+    assert {r for r, o in _by_rcept(outcomes).items() if o.evidence_capped} == set()
     assert got == {
         "20261103000001": H,     # supply contract
         "20261104000002": None,  # routine insider report
@@ -334,6 +338,11 @@ def test_report_sections():
     assert "     1  supply_or_sales_contract" in lines
     assert "     1  earnings" not in lines  # the quarterly report is Early now
     assert "     1  financing" in lines
+    assert "High filings (2)" in lines
+    assert (
+        "Capped from High: no filing excerpt and no checked field-table excerpt on the card"
+        " (this run translates nothing) (0)"
+    ) in lines
 
 
 def test_high_lines_carry_the_contract_amount_and_revenue_share():
@@ -399,7 +408,9 @@ def test_main_writes_nothing(monkeypatch, tmp_path, capsys):
         client_factory=lambda key: FakeDart(), sleep=lambda _s: None,
     )
     assert code == 0
-    assert "High filings (2)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "High filings (2)" in out
+    assert "(this run translates nothing) (0)" in out
     assert list(tmp_path.iterdir()) == []
 
 
@@ -493,5 +504,6 @@ def test_a_parents_copy_of_a_tracked_subsidiarys_contract_is_counted_once():
     assert by["20261001000101"].tier is None
     assert by["20261001000101"].unpublished_reason == filing_signal_bridge.SUBSIDIARY_COPY_DUPLICATE
     assert by["20261001000102"].tier is NewsMaterialityTier.HIGH_SIGNAL
+    assert not by["20261001000102"].evidence_capped  # its field table is the evidence
     report = bt.format_report(outcomes, notes, _companies(LS_CORP, LS_ELECTRIC), client.requests)
     assert f"        1  {filing_signal_bridge.SUBSIDIARY_COPY_DUPLICATE}" in report.splitlines()

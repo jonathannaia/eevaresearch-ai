@@ -43,6 +43,7 @@ from src.logic.source_link import public_source_url
 # Themes index page (src/ui/pages/theme_index.py) — this module used to
 # carry its own private copy of the same five labels.
 from src.logic.theme_taxonomy import theme_display_name
+from src.ui.components.primitives import field_note_html
 from src.ui.components.tier_labels import tier_display_label
 from src.models.daily_news_models import EXCERPT_ORIGIN_MACHINE_TRANSLATION, EditorialStory, NewsMaterialityTier
 
@@ -147,7 +148,7 @@ def _field_note_html(story: EditorialStory) -> str:
         return ""
     return (
         f'<div class="er-row-field-note"><div class="er-inset-label">{_esc(evidence_labels.FIELD_TABLE_LABEL)}</div>'
-        f'<div class="er-row-field-note-text">{_esc(story.field_note)}</div></div>'
+        f'<div class="er-row-field-note-text">{field_note_html(story.field_note)}</div></div>'
     )
 
 

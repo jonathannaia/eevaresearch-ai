@@ -218,17 +218,20 @@ def _theses_html(theses, issuer: Issuer) -> str:
 def _customer_source_status_body(issuer: Issuer, rows) -> str:
     """What a non-admin sees (2027-01-01): the Coverage page's customer
     wording from the same helpers (customer_coverage, coverage_health.
-    last_scan_text). "Live" or "Being added" plus the last successful
-    scan; never a coverage state, blocking reason or consent note."""
+    last_scan_text). "Live" plus the last successful scan, or "Being
+    added" alone; never a coverage state, blocking reason or consent note."""
     status = customer_coverage.company_source_status(issuer, rows)
     if status is None:
         return '<div class="er-panel-note">Measured scan status is not available here.</div>'
     tone = "er-panel-value-good" if status.status == customer_coverage.LIVE else "er-panel-value-warn"
-    return (
+    row = (
         f'<div class="er-panel-row"><span>{esc(status.source)}</span>'
         f'<span class="er-panel-value {tone}">{esc(status.status)}</span></div>'
-        f'<div class="er-panel-note">Last successful scan: {esc(coverage_health.last_scan_text(status.scan))}</div>'
     )
+    if status.status == customer_coverage.BEING_ADDED:
+        # "Being added" is the whole answer: no last-scan line (2027-01-01).
+        return row
+    return row + f'<div class="er-panel-note">Last successful scan: {esc(coverage_health.last_scan_text(status.scan))}</div>'
 
 
 def _source_status_html(settings, issuer: Issuer) -> str:

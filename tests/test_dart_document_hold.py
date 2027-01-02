@@ -26,6 +26,7 @@ from src.models.models import (
     FilingEvent,
     StateTransition,
 )
+from tests.filing_tier_helpers import event_tier
 
 NOW = "2026-12-15T09:52:00+00:00"
 DETECTED = "2026-12-15T08:50:52.254683+00:00"
@@ -217,7 +218,7 @@ def test_once_the_document_is_read_the_full_headline_is_published():
     (story,) = projection.stories
     assert "₩98.5bn" in story.headline
     assert story.headline != "Facility Investment — 신규시설투자등"
-    assert story.materiality_tier is NewsMaterialityTier.HIGH_SIGNAL
+    assert event_tier(story) is NewsMaterialityTier.HIGH_SIGNAL
 
 
 def test_a_fallback_publication_is_reported():
@@ -283,10 +284,13 @@ def test_the_repair_rebuilds_a_story_whose_document_is_now_read():
     assert item.before["headline"] == "Facility Investment — 신규시설투자등"
     assert "₩98.5bn" in item.after.headline
     # The document is Korean with no translation yet, so there is no
-    # quote; the exact filed figure is the field-table note, kept out of
-    # the quote (design/EVIDENCE_RULES.md, G-C1).
+    # quote; the filing's own field-table rows are the field note, kept
+    # out of the quote (design/EVIDENCE_RULES.md, G-C1; dart_field_table).
     assert item.after.excerpt is None
-    assert item.after.field_note == "Investment as filed: ₩98,500,000,000."
+    assert item.after.field_note == (
+        "투자금액(원) · Investment amount (KRW): 98,500,000,000\n"
+        "자기자본대비(%) · Share of equity (%): 5.32"
+    )
     assert item.after.id == item.story_id
 
 
@@ -388,7 +392,7 @@ def test_a_stored_bare_title_rebuilds_to_a_real_headline_from_its_document():
         results, "연결재무제표기준영업(잠정)실적(공정공시)" + PAD, "High Signal", ["filing_event:earnings"],
     )])
     assert item.before["headline"].endswith(PAD)
-    assert item.after.materiality_tier.value == "High Signal"
+    assert event_tier(item.after) is NewsMaterialityTier.HIGH_SIGNAL
     assert item.after.headline.startswith("SK Hynix — ₩79.3tn provisional revenue")
 
 

@@ -7830,3 +7830,130 @@ from the page, but every snapshot build still counted EDINET's tracked
 companies, filing events and candidates for it, reading both stores a
 second time. The function, its snapshot field and its log step are gone;
 nothing visible changes.
+
+## 2027-01-01: Filing-classification leftovers: evidence for High, grouped corrections, bare forms, event sections, group names, blocked sources
+
+Eight rules, each measured on a read-only production snapshot of
+2027-01-01 (161 stored filing stories). `scripts/repair_filing_classification_leftovers.py`
+brings the stored stories in line (dry run first; 70 change).
+
+**No evidence, no High (DART, EDGAR).** A High filing story must carry
+evidence from the filing itself on its card: either a non-empty excerpt
+from the filing (EDGAR's own words, or DART's labelled translation), or
+a checked excerpt of the filing's own field table (below). With neither
+it is Watchlist, with reason `filing_tier_cap:no_filing_excerpt`
+(`filing_signal_bridge.evidence_tier_cap_reason`). EDINET keeps its own,
+stricter cap from PR 176 (Background). Watchlist, not Background: the
+event and its figures are real and the headline is checked; what is
+missing is the evidence that lets a reader check it. The repair judges a
+stored story on its stored excerpt, not a rebuilt one, because that is
+what the reader sees.
+
+**A DART card quotes its own field table (2027-01-02).** The first
+version of the rule above took only the card excerpt, and a DART card's
+excerpt is the machine translation cut to sentences, which a field table
+seldom has: 23 of the snapshot's 26 DART High stories would have gone to
+Watchlist with the evidence sitting in the filing. Rejected: quoting the
+translation of the table (a translation is not the filing's values) and
+keeping DART exempt (no check at all). Now `dart_field_table` shows the
+rows behind the headline (amount, share of revenue or equity,
+counterparty, contract period; per-share dividend, yield, total, record
+date; loss and share of equity; revenue and operating profit with their
+year-on-year change), each as `Korean label · English label: value`.
+The Korean label and the value are the filing's own characters; a
+figure filed in 억원/백만원/조원 keeps its unit, and the won value behind
+the headline follows as "Eeva's calculation". The English labels are a
+new curated table (`FIELD_LABELS_EN`): the counterparty glossary holds
+names, not field labels, so there was no existing glossary to reuse.
+The check re-reads every row in THAT filing's text: the label where the
+form prints it (in form order, so a label word in the notes below the
+table is never taken for its cell) and the value as the next cell,
+equal to what the parser read; the results table is read by the same
+column contract as the parser. Any headline figure without its row, or
+any row that does not read back, means no excerpt at all, never a
+partial table; a template with no reviewed row spec (buybacks, the
+event-field forms) has none. The excerpt is stored in `field_note`
+(no schema change) under the existing label "From the filing's field
+table", one row per line, with reason `filing_evidence:field_table`.
+Measured: all 26 DART High stories read back, so all stay High,
+including KAI–Boeing ₩233.9bn, Hyosung Heavy ₩255.3bn and DAEDUCK
+₩504.0bn. 13 EDGAR stories move High → Watchlist (10-K/10-Q fallbacks
+with no excerpt), and three more of the bare-form stories below are
+capped once rebuilt. The repair writes the excerpt on 35 stored DART
+stories (any tier), only where the stored headline is the one the
+rebuild writes, so the rows always back the headline shown.
+`scripts/backtest_dart_tiers.py` translates nothing but builds the
+field-table excerpt as live, so its "Capped from High" section now lists
+only filings whose table does not read back.
+
+**KOSDAQ grouped-cell corrections are read.** The KOSDAQ correction table
+prints the labels first (`- 확정 계약금액 - 계약금액 총액(원) …`), then
+every before-cell, then every after-cell. `dart_event_fields` now reads
+that layout for the amount labels it knows (exactly 2N single-token
+cells for N labels) and for the counterparty group (name, revenue,
+business). Anything else is not read and stays Background. AP Satellite
+(₩9.4bn → ₩10.0bn) and GAONCHIPS (counterparty 주식회사 퓨리오사에이아이)
+move Background → Watchlist with the KOSPI format's structured headline.
+Satrec's November correction (no stored story) reads too. Still unread:
+AP Satellite's date-only correction and ADTechnology's row layout
+without "(원)".
+
+**A bare form name is never a headline.** Eleven stored EDGAR stories had
+"8-K", "FORM 8-K", "10-Q" or "10-K" as their headline, all stored
+2026-11-17..27. They were built before PR 178's excerpt headlines
+(cc25f5d, 2026-11-25) and kept because `upsert_new_stories` never rewrites
+a row. A point-of-return check now makes sure no path can return one
+again: `filing_event_headline.is_bare_form_headline` (a form pattern, the
+form type or the report title). It replaces the headline with the EDGAR
+fallback, or publishes nothing for another source. The repair takes each
+story's rebuilt headline, whichever check it passes.
+
+**EDINET 臨時報告書 cards quote 【報告内容】.** The excerpt came from the
+top of the document, which is 【提出理由】: the ordinance clause (内閣府令
+第19条第2項…). That clause is the tier reason, not the event. The card now
+starts at the translated "2 [Report Contents]" heading (`filing_display.
+edinet_event_section`), strips a leading "<Item …>" label, and uses the
+640-character window. It is shown only when the original has 報告内容 and
+the heading is found; otherwise there is no card text. Tiers are
+unchanged; 7 stored excerpts change. Nidec's card now opens with the
+event date and the ¥48,907m reversal. Its ¥23,914m loss ends about 737
+characters in, past the window.
+
+**A bare group name is never a company alias.** "Hanwha"/"한화" names a
+group, so it never tags Hanwha Aerospace, Systems, Ocean or Solutions.
+`company_aliases.GROUP_NAMES` drops a suffix-stripped form, brand alias
+or native alias equal to a group name. The full names and unambiguous
+aliases still tag. This is the same idea as Samsung's group rule. It is
+preventive: no stored story was tagged from a bare "Hanwha" (repair
+count 0). A future "Hanwha Corporation" entry would otherwise have
+stripped to it.
+
+**A blocked source shows nothing.** The Robot Report returns HTTP 403 to
+our fetcher. It is disabled in the registry with
+`enable_blocked_reason` and a REGRESSED note, and not worked around. Every
+story repository read drops stories from a blocked source
+(`daily_news_backend.without_blocked_sources`; `source_registry.
+blocked_source_ids`). A story that was a duplicate of a hidden one stands
+on its own. **Rejected:** deleting or rewriting its 65 stored rows. Hiding
+at read is reversible and covers every page at once.
+
+**A DART correction that changes no amount or counterparty says so.** KAI
+20261214800841 (end date only) and NEXTIN 20261214000468 (bonus-issue
+correction) rebuild as Background. The story now carries
+`filing_amendment:no_amount_or_counterparty_change`, and a correction
+that was read carries `filing_amendment:amount_or_counterparty_changed`.
+The repair moves both stored rows Watchlist → Background.
+
+**"Being added" has no last-scan line.** The Company page shows the status
+alone for a "Being added" company. The Coverage page drops a source's
+"last successful scan" line while that source has never scanned
+successfully (and the card when no line is left). Live companies keep the
+line, and a time that cannot be read still says "unavailable". This
+replaces the "no successful scan yet" wording from the entry above.
+
+**EDGAR fallback cards drop the item heading.** Under a fallback headline
+the card began with the statutory heading ("Item 1.01. Entry into a
+Material Definitive Agreement."), which restates the headline. It now
+starts at the filing's own event sentence. This affects new builds only:
+13 of 14 fallback cards in the snapshot gain the event sentence, and
+Modine (Watchlist) gets no card text.

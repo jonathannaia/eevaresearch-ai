@@ -46,6 +46,7 @@ from src.data_access.dart import dart_rules
 from src.models.daily_news_models import NewsMaterialityTier
 from src.models.models import FilingEvent
 from tests import dart_real_excerpts as X
+from tests.filing_tier_helpers import event_tier
 
 H = NewsMaterialityTier.HIGH_SIGNAL
 E = NewsMaterialityTier.WATCHLIST
@@ -118,7 +119,7 @@ def test_the_headline_says_undisclosed_and_carries_none_of_the_sentence():
         "(3.17% of recent revenue)"
     )
     assert not _HANGUL.search(story.headline)
-    assert story.materiality_tier is H
+    assert event_tier(story) is H
 
 
 @pytest.mark.parametrize("marker", ["보안유지", "비밀유지", "공시유보", "유보기한", "비공개", "공개될 예정", "미공개"])
@@ -200,7 +201,7 @@ def test_the_production_gap_is_closed_for_the_filings_that_hit_it(stock_code, ex
     "Earnings or Results Report — 연결재무제표기준영업(잠정)실적(공정공시)"
     at High with the document read."""
     story = _story(stock_code, RESULTS_TITLE, excerpt)
-    assert story.materiality_tier is H
+    assert event_tier(story) is H
     assert story.headline.startswith(f"{company} — ₩")
     assert "provisional revenue" in story.headline
 
@@ -212,7 +213,7 @@ def test_the_non_consolidated_form_is_read_like_the_consolidated_one():
     facts = D.parse_structured_fields(text)
     assert facts.amount_won == 6_367_124_000_000
     story = _story(TCK, SEPARATE_RESULTS_TITLE, text)
-    assert story.materiality_tier is H
+    assert event_tier(story) is H
     assert story.headline.startswith("TOKAI CARBON KOREA CO., LTD — ₩6.4tn provisional revenue")
 
 
@@ -303,7 +304,7 @@ def test_of_two_same_day_results_only_the_one_with_figures_publishes():
     # is withheld (the consolidated-first rule covers it).
     first, second, projection = _sibling_projection("x 1. 실적내용 표 형식 미확인")
     assert [s.id for s in projection.stories] == [story_id_for(first)]
-    assert projection.stories[0].materiality_tier is H
+    assert event_tier(projection.stories[0]) is H
     assert projection.withheld == {story_id_for(second): RESULTS_SIBLING_STANDALONE}
 
 
@@ -369,7 +370,7 @@ def test_a_trading_loss_at_or_above_five_percent_of_equity_is_high(ratio, tier):
     facts = D.parse_structured_fields(text)
     assert not facts.non_cash and facts.cause_visible
     story = _story(ADTECH, DERIVATIVES_TITLE, text)
-    assert story.materiality_tier is tier, ratio
+    assert event_tier(story) is tier, ratio
     assert story.headline.startswith("ADTechnology Co., Ltd. — ₩4.0tn derivatives trading loss")
 
 
@@ -400,7 +401,7 @@ def test_the_kosdaq_form_is_read():
     assert str(facts.ratio_percent) == "5.56"
     story = _story(ADTECH, DERIVATIVES_TITLE, _kosdaq("5.56", "- 환율 변동에 따른 통화선도 정산 손실"))
     assert story.headline == "ADTechnology Co., Ltd. — ₩4.2bn derivatives trading loss (5.56% of equity)"
-    assert story.materiality_tier is H
+    assert event_tier(story) is H
 
 
 @pytest.mark.parametrize("cause", [
@@ -481,7 +482,7 @@ def test_a_contract_under_five_billion_won_is_early_whatever_its_share(amount, s
     # to each case: the one edit. 12.2% would have made every one High.
     text = X.EXICON_CONTRACT.replace("8,037,400,000", amount)
     story = _story(stock_code, CONTRACT_TITLE, text)
-    assert story.materiality_tier is tier, amount
+    assert event_tier(story) is tier, amount
     assert "12.2% of recent revenue" in story.headline
 
 

@@ -1556,7 +1556,8 @@ def test_editorial_batch_4_entries_are_issuer_agnostic_allowlisted_independent_n
         assert entry.issuer_name is None
         assert entry.allowlisted is True
         assert entry.format == SourceFormat.RSS_ATOM
-        assert entry.enabled is True
+        # The Robot Report returns 403 to our fetcher (2027-01-01): blocked, with the reason.
+        assert entry.enabled is (entry.source_id != "robot-report-rss")
         _assert_verified_or_documented_regression(entry)
         assert entry.language == "English"
 

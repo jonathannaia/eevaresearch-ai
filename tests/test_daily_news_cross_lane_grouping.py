@@ -100,13 +100,13 @@ def _editorial(
     *,
     story_id: str = "editorial-1",
     headline: str = "Yaskawa Launches Collaborative Robot MOTOMAN-HC12",
-    publisher: str = "The Robot Report",
-    url: str = "https://www.therobotreport.com/yaskawa-launches-motoman-hc12/",
+    publisher: str = "SpaceNews",
+    url: str = "https://spacenews.com/yaskawa-launches-motoman-hc12/",
     published_at: str | None = None,
     matched_companies: tuple[str, ...] = ("YASKAWA Electric Corporation",),
     excerpt: str | None = "Yaskawa Electric launched the MOTOMAN-HC12 collaborative robot.",
     tier: NewsMaterialityTier = NewsMaterialityTier.WATCHLIST,
-    source_feed_id: str = "robot-report-rss",
+    source_feed_id: str = "spacenews-rss",
 ) -> EditorialStory:
     at = published_at or _iso(1)
     return EditorialStory(
@@ -176,7 +176,7 @@ def test_an_editorial_headline_that_adds_a_publisher_prefix_still_groups():
     words, which is how real pickup headlines differ."""
     slots = group_feed_slots(_pairs(
         _issuer(),
-        _editorial(headline="The Robot Report: Yaskawa Launches Collaborative Robot MOTOMAN-HC12 at iREX"),
+        _editorial(headline="SpaceNews: Yaskawa Launches Collaborative Robot MOTOMAN-HC12 at iREX"),
     ))
 
     assert len(slots) == 1
@@ -196,8 +196,8 @@ def test_both_publisher_identities_and_source_links_survive_the_group():
 
     assert members[ISSUER_KIND].sources[0].publisher == "YASKAWA Electric Corporation"
     assert members[ISSUER_KIND].sources[0].url == "https://www.yaskawa-global.com/newsroom/2026/09/motoman-hc12"
-    assert members[EDITORIAL_KIND].publisher == "The Robot Report"
-    assert members[EDITORIAL_KIND].source_url == "https://www.therobotreport.com/yaskawa-launches-motoman-hc12/"
+    assert members[EDITORIAL_KIND].publisher == "SpaceNews"
+    assert members[EDITORIAL_KIND].source_url == "https://spacenews.com/yaskawa-launches-motoman-hc12/"
 
 
 def test_each_member_keeps_its_own_excerpt_and_timestamp():
@@ -277,7 +277,7 @@ def test_a_conflicting_figure_in_the_excerpt_alone_stays_separate():
     """Headlines can agree while the stored excerpts disagree — that is
     still materially different coverage."""
     issuer = _issuer(summary="Yaskawa said the arm handles a 12 kg payload.")
-    editorial = _editorial(excerpt="The Robot Report measured a 20 kg payload.")
+    editorial = _editorial(excerpt="SpaceNews measured a 20 kg payload.")
 
     assert len(group_feed_slots(_pairs(issuer, editorial))) == 2
 
@@ -355,7 +355,7 @@ def test_two_editorial_items_matching_one_release_do_not_all_collapse():
     so only the closest-in-time match joins the release; the second
     stays its own slot rather than being folded in behind it."""
     issuer = _issuer(published_at=_iso(5))
-    close = _editorial(story_id="close", publisher="The Robot Report", published_at=_iso(4))
+    close = _editorial(story_id="close", publisher="SpaceNews", published_at=_iso(4))
     far = _editorial(story_id="far", publisher="Automation World", published_at=_iso(0))
 
     slots = group_feed_slots(_pairs(issuer, close, far))
@@ -553,8 +553,8 @@ def test_the_page_renders_one_card_with_both_publishers_for_a_grouped_pair(tmp_p
     # The issuer release is the primary reference...
     assert "YASKAWA Electric Corporation" in text
     # ...and the editorial attribution plus its own link stay visible.
-    assert f"{_ALSO_COVERED_PREFIX} The Robot Report" in text
-    assert "https://www.therobotreport.com/yaskawa-launches-motoman-hc12/" in text
+    assert f"{_ALSO_COVERED_PREFIX} SpaceNews" in text
+    assert "https://spacenews.com/yaskawa-launches-motoman-hc12/" in text
     assert "https://www.yaskawa-global.com/newsroom/2026/09/motoman-hc12" in text
     # One card, not two: the editorial headline is not repeated as its own card.
     assert text.count("Yaskawa Launches Collaborative Robot MOTOMAN-HC12") < 3
@@ -603,7 +603,7 @@ def test_a_cross_tier_pair_is_never_grouped_so_a_filter_cannot_be_bypassed(tmp_p
 
     assert "High Signals (1)" in text
     assert _ALSO_COVERED_PREFIX not in text
-    assert "The Robot Report" not in text
+    assert "SpaceNews" not in text
 
 
 def test_a_company_filter_that_excludes_the_editorial_member_shows_no_companion(tmp_path):
@@ -639,8 +639,8 @@ def test_a_grouped_pair_in_background_is_one_entry_in_its_section(tmp_path):
     assert "Background (1)" in _text(at)
     # ...and inside it the pair is one entry, with the companion
     # attribution and its own expander.
-    assert f"{_ALSO_COVERED_PREFIX} The Robot Report" in labels
-    assert f"{_ALSO_COVERED_PREFIX} The Robot Report" in _text(at)
+    assert f"{_ALSO_COVERED_PREFIX} SpaceNews" in labels
+    assert f"{_ALSO_COVERED_PREFIX} SpaceNews" in _text(at)
 
 
 def test_an_ungrouped_feed_renders_exactly_as_before(tmp_path):
@@ -745,8 +745,8 @@ def test_a_grouped_pair_survives_the_company_specific_view(tmp_path):
 
     assert not at.exception
     text = _text(at)
-    assert f"{_ALSO_COVERED_PREFIX} The Robot Report" in text
-    assert "https://www.therobotreport.com/yaskawa-launches-motoman-hc12/" in text
+    assert f"{_ALSO_COVERED_PREFIX} SpaceNews" in text
+    assert "https://spacenews.com/yaskawa-launches-motoman-hc12/" in text
 
 
 def test_source_specific_browsing_is_not_broken_by_grouping(tmp_path):
@@ -922,7 +922,7 @@ def test_an_editorial_headline_that_merely_adds_context_still_groups():
     publisher prefix are additions, not a second event."""
     slots = group_feed_slots(_pairs(
         _issuer(),
-        _editorial(headline="The Robot Report: Yaskawa Launches Collaborative Robot MOTOMAN-HC12 at iREX"),
+        _editorial(headline="SpaceNews: Yaskawa Launches Collaborative Robot MOTOMAN-HC12 at iREX"),
     ))
 
     assert len(slots) == 1
@@ -1162,7 +1162,7 @@ def test_the_page_omits_the_position_line_for_a_release_newer_than_its_pickup(tm
     text = _text(_run(tmp_path, tier="high_signal"))
 
     # Grouped, with the companion attribution...
-    assert f"{_ALSO_COVERED_PREFIX} The Robot Report" in text
+    assert f"{_ALSO_COVERED_PREFIX} SpaceNews" in text
     assert "Showing 1 card for 2 source items" in text
     # ...and no position line, because the release is the newest member.
     assert _LATEST_COVERAGE_PREFIX not in text

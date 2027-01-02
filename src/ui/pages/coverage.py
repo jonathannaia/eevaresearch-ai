@@ -379,9 +379,13 @@ def _render_customer_view(settings) -> None:
             st.markdown(_UNAVAILABLE)
         return
 
-    with st.container(border=True, key="card-customer-coverage-sources"):
-        for scan in coverage.sources:
-            st.markdown(_source_line(scan))
+    # A source with no successful scan yet has no line (its companies are
+    # all "Being added"); no card at all when no source has one.
+    scan_lines = [_source_line(scan) for scan in coverage.sources if customer_coverage.shows_last_scan_line(scan)]
+    if scan_lines:
+        with st.container(border=True, key="card-customer-coverage-sources"):
+            for line in scan_lines:
+                st.markdown(line)
 
     for market in coverage.markets:
         section_header(market.market, f"Filings from {market.source} · {len(market.companies)} companies")
