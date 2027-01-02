@@ -1634,6 +1634,17 @@ def _run_provider_tick(
                 diagnostic = getattr(report, "six_k_document_map_diagnostic", None) or "no report"
                 print(f"EDGAR: 6-K document map — unavailable ({diagnostic}).")
 
+        # FPI F2 — the same, for the 6-K classifier's shadow step: printed
+        # only when its flag is on. The diagnostic is a flag name or a class
+        # name, never a value.
+        if provider_key == "edgar" and getattr(worker_settings, "edgar_6k_classifier_shadow_enabled", False):
+            classifier_report = getattr(report, "six_k_classifier", None)
+            if classifier_report is not None:
+                print(classifier_report.summary_line())
+            else:
+                diagnostic = getattr(report, "six_k_classifier_diagnostic", None) or "no report"
+                print(f"EDGAR: 6-K classifier (shadow) — unavailable ({diagnostic}).")
+
         if provider_key == "edgar":
             try:
                 research_case_summary, candidates, newly_created_cases = _run_edgar_research_case_step(

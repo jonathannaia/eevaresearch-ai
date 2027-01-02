@@ -31,7 +31,7 @@ from src.data_access.dart import candidate_store
 from src.data_access.dart.candidate_store import CandidatePersistence
 from src.data_access.daily_news.edgar_filing_candidate_adapter import map_edgar_filing_to_candidate
 from src.data_access.daily_news.filing_event_models import FilingDerivedNewsCandidate
-from src.data_access.edgar import document_service, edgar_rules, scan_service, six_k_document_map_step
+from src.data_access.edgar import document_service, edgar_rules, scan_service, six_k_classifier_step, six_k_document_map_step
 from src.logic.edgar_publication_gate import may_publish_autonomously
 from src.logic.signal_promotion import PUBLISHED_BY_AUTONOMOUS_EDGAR
 from src.logic.signal_decision_policy import SignalRoute, decide_signal_route
@@ -125,6 +125,11 @@ class ScanReport:
     # again if that step itself failed (see six_k_document_map_diagnostic).
     six_k_document_map: six_k_document_map_step.MapStepReport | None = None
     six_k_document_map_diagnostic: str | None = None
+    # FPI F2, the same way: None unless run_pipeline's
+    # six_k_classifier_shadow_enabled was True; the diagnostic says why the
+    # step did not run or what stopped it (a flag name or a class name).
+    six_k_classifier: six_k_classifier_step.ClassifierStepReport | None = None
+    six_k_classifier_diagnostic: str | None = None
 
 
 def _build_edgar_filing_candidate_shadow_report(
@@ -429,6 +434,12 @@ def run_pipeline(
     publication_control_enabled: bool = False,
     filing_candidate_shadow_enabled: bool = False,
     six_k_document_map_enabled: bool = False,
+    six_k_classifier_shadow_enabled: bool = False,
+    # FPI F2: the database repository the classifier writes to, opened by
+    # the execution boundary only when the flag is on; when it could not
+    # be opened, the problem (a class name) instead.
+    six_k_classification_repository=None,
+    six_k_classification_repository_problem: str | None = None,
 ) -> ScanReport:
     """One bounded, idempotent pipeline run. Re-running with the same
     scope never creates duplicate FilingEvents/CandidateSignals
@@ -470,7 +481,14 @@ def run_pipeline(
     filings (plus any still pending) and writes its own store file. It
     reads scan_result only; it never touches candidates, the candidate
     store, processing, publication or translation, and a failure of the
-    step is reported by class name and never fails the scan."""
+    step is reported by class name and never fails the scan.
+
+    `six_k_classifier_shadow_enabled` (FPI F2) defaults to False, and with
+    it False nothing below changes. When True, and only with
+    `six_k_document_map_enabled` also True, six_k_classifier_step.run_step()
+    classifies the maps F1 has stored into `six_k_classification_repository`
+    right after the map step. It makes no request, touches nothing the scan
+    or the candidates use, and reports a failure by class name only."""
     scan_id = f"edgar-scan-{uuid.uuid4().hex[:12]}"
     started_at = datetime.now(timezone.utc).isoformat()
     max_candidates_to_process = clamp_max_candidates(max_candidates_to_process)
@@ -537,6 +555,19 @@ def run_pipeline(
         except Exception as exc:  # noqa: BLE001 — the map step must never fail the scan
             six_k_document_map_diagnostic = type(exc).__name__
 
+    six_k_classifier: six_k_classifier_step.ClassifierStepReport | None = None
+    six_k_classifier_diagnostic: str | None = None
+    if six_k_classifier_shadow_enabled:
+        if not six_k_document_map_enabled:
+            six_k_classifier_diagnostic = "needs EDGE_EDGAR_6K_DOCUMENT_MAP_ENABLED"
+        elif six_k_classification_repository is None:
+            six_k_classifier_diagnostic = six_k_classification_repository_problem or "no database repository"
+        else:
+            try:
+                six_k_classifier = six_k_classifier_step.run_step(cache_dir, six_k_classification_repository)
+            except Exception as exc:  # noqa: BLE001 — the classifier step must never fail the scan
+                six_k_classifier_diagnostic = type(exc).__name__
+
     warnings: list[str] = []
     for message in scan_result.errors:
         error_counts["scan_error"] = error_counts.get("scan_error", 0) + 1
@@ -569,4 +600,6 @@ def run_pipeline(
         filing_candidate_shadow_diagnostics=filing_candidate_shadow_diagnostics,
         six_k_document_map=six_k_document_map,
         six_k_document_map_diagnostic=six_k_document_map_diagnostic,
+        six_k_classifier=six_k_classifier,
+        six_k_classifier_diagnostic=six_k_classifier_diagnostic,
     )

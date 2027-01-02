@@ -72,7 +72,8 @@ def test_a_record_without_status_is_published(tmp_path):
 # --- Postgres (skips without the disposable container) -------------------
 
 def test_schema_v35_adds_the_status_columns():
-    assert postgres_schema.CURRENT_SCHEMA_VERSION == 35
+    # At least 35: later migrations (V36, FPI F2) add other tables.
+    assert postgres_schema.CURRENT_SCHEMA_VERSION >= 35
     statements = dict(postgres_schema._MIGRATIONS)[35]
     joined = " ".join(statements)
     assert "editorial_stories ADD COLUMN status TEXT NOT NULL DEFAULT 'published'" in joined
