@@ -1624,6 +1624,16 @@ def _run_provider_tick(
                     f"title={match.title} triplet={match.triplet}"
                 )
 
+        # FPI F1 — one count line, printed only when the 6-K document map
+        # flag is on; with it off this block prints nothing.
+        if provider_key == "edgar" and getattr(worker_settings, "edgar_6k_document_map_enabled", False):
+            map_report = getattr(report, "six_k_document_map", None)
+            if map_report is not None:
+                print(map_report.summary_line())
+            else:
+                diagnostic = getattr(report, "six_k_document_map_diagnostic", None) or "no report"
+                print(f"EDGAR: 6-K document map — unavailable ({diagnostic}).")
+
         if provider_key == "edgar":
             try:
                 research_case_summary, candidates, newly_created_cases = _run_edgar_research_case_step(

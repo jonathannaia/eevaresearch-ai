@@ -245,6 +245,14 @@ class Settings:
     edinet_filing_candidate_shadow_enabled: bool = field(
         default_factory=lambda: _parse_beta_auth_enabled("EDGE_EDINET_FILING_CANDIDATE_SHADOW_ENABLED")
     )
+    # FPI F1 (design/research/fpi-coverage.md, section 8): the Form 6-K
+    # document map. Off by default; with it off, the EDGAR scan makes no
+    # extra request and writes no extra file. On, edgar_pipeline maps each
+    # new 6-K's content documents after the scan and stores the map only
+    # (src/data_access/edgar/six_k_document_map_step.py).
+    edgar_6k_document_map_enabled: bool = field(
+        default_factory=lambda: _parse_beta_auth_enabled("EDGE_EDGAR_6K_DOCUMENT_MAP_ENABLED")
+    )
     # Taiwan T1 (design/research/taiwan-coverage.md, section 9): the
     # read-only TWSE/TPEx OpenAPI client in src/data_access/taiwan_openapi/.
     # Off by default, and with it off the client makes no request at all.

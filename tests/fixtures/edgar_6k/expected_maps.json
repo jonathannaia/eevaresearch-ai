@@ -1,0 +1,2913 @@
+{
+ "0001973239-26-000062": {
+  "ticker": "ARM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "exhibit991fye26q431-marx26.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 13,
+    "first_line": "Arm Holdings plc Reports Results for the Fourth Quarter and Fiscal Year Ended 2026"
+   },
+   {
+    "document": "exhibit992fye26q431-marx26.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 445,
+    "first_line": "Exhibit 99.2"
+   }
+  ]
+ },
+ "0001973239-26-000113": {
+  "ticker": "ARM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "exhibit991fye27q130-junx26.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 13,
+    "first_line": "Arm Holdings plc Reports Results for the First Quarter of the Fiscal Year Ending 2027"
+   },
+   {
+    "document": "exhibit992fye27q130-junx26.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 358,
+    "first_line": "Exhibit 99.2"
+   }
+  ]
+ },
+ "0001973239-26-000114": {
+  "ticker": "ARM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "arm-20260630.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "oversized",
+    "ordinal": 1,
+    "split": null,
+    "lines": 0,
+    "first_line": ""
+   }
+  ]
+ },
+ "0001973239-26-000117": {
+  "ticker": "ARM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "a991arm2026agm-noticetos.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 13,
+    "first_line": "Arm Holdings plc (incorporated and registered in England and Wales under the Companies Act 2006 with company number 11299879) Notice of 2026 Annual General Meet"
+   },
+   {
+    "document": "a992arm2026agm-attendanc.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 2,
+    "first_line": "ARM HOLDINGS PLC Form of Proxy - Annual General Meeting to be held on 9 September 2026 Kindly Note: This form is issued only to the addressee(s) and is specific"
+   },
+   {
+    "document": "a993arm2026agm-depositar.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 2,
+    "first_line": "ADSs: American Depositary Shares. ADS CUSIP No.: 042068205.* ADS Record Date: July 31, 2026. Meeting Specifics: Annual General Meeting of Shareholders to be hel"
+   },
+   {
+    "document": "a994arm2026agm-adsvoting.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 2,
+    "first_line": "Annual General Meeting of Shareholders Arm Holdings plc (the “Company”) ADS CUSIP No.: 042068205.* ADS Record Date: July 31, 2026. Meeting Specifics: Annual Gen"
+   },
+   {
+    "document": "a995arm2026agm-armholdin.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 12,
+    "first_line": "Arm Holdings plc (incorporated and registered in England and Wales under the Companies Act 2006 with company number 11299879) Notice to ADS Holders 2026 Annual "
+   }
+  ]
+ },
+ "0001973239-26-000128": {
+  "ticker": "ARM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "a991armholdings2026results.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 64,
+    "first_line": "2026 Arm Holdings plc Annual General Meeting Results"
+   }
+  ]
+ },
+ "0001973239-26-000135": {
+  "ticker": "ARM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "armukconsolidatedannualr.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 170,
+    "first_line": "Arm Holdings plc Annual Report and Consolidated Financial Statements For the year ended 31 March 2026 (Registered Number: 11299879) Docusign Envelope ID: DC0E01"
+   }
+  ]
+ },
+ "0001973239-26-000141": {
+  "ticker": "ARM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "exhibit991fye27q230-sepx26.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 13,
+    "first_line": "Arm Holdings plc Reports Results for the Second Quarter of the Fiscal Year Ending 2027"
+   },
+   {
+    "document": "exhibit992fye27q230-sepx26.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 429,
+    "first_line": "Exhibit 99.2"
+   }
+  ]
+ },
+ "0001973239-26-000142": {
+  "ticker": "ARM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "arm-20260930.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "oversized",
+    "ordinal": 1,
+    "split": null,
+    "lines": 0,
+    "first_line": ""
+   }
+  ]
+ },
+ "0001973239-26-000155": {
+  "ticker": "ARM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "ex991pressrelease.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 12,
+    "first_line": "Arm CEO Rene Haas Affirms Long-Term Commitment to Lead Company’s Next Phase of Growth"
+   }
+  ]
+ },
+ "0001973239-26-000161": {
+  "ticker": "ARM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "a991armgm-noticetoshareh.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 25,
+    "first_line": "1 Arm Holdings plc (incorporated and registered in England and Wales under the Companies Act 2006 with company number 11299879) Notice of General Meeting"
+   },
+   {
+    "document": "a992armgm-attendancecard.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 2,
+    "first_line": "ARM HOLDINGS PLC Form of Proxy - General Meeting to be held on 14 January 2027 Kindly Note: This form is issued only to the addressee(s) and is specific to the "
+   },
+   {
+    "document": "a993armgm-depositarysnot.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 2,
+    "first_line": "ADSs: American Depositary Shares. ADS CUSIP No.: 042068205.* ADS Record Date: December 22, 2026. Meeting Specifics: General Meeting of Shareholders to be held o"
+   },
+   {
+    "document": "a994armgm-adsvotinginstr.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 2,
+    "first_line": "General Meeting of Shareholders Arm Holdings plc (the “Company”) ADS CUSIP No.: 042068205.* ADS Record Date: December 22, 2026. Meeting Specifics: General Meeti"
+   },
+   {
+    "document": "a995armgm-armholdingsplc.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 25,
+    "first_line": "Arm Holdings plc (incorporated and registered in England and Wales under the Companies Act 2006 with company number 11299879) Notice to ADS Holders General Meet"
+   }
+  ]
+ },
+ "0000937966-25-000014": {
+  "ticker": "ASML",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "pressreleasequarterlyresul.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 58,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "presentationinvestorrela.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 17,
+    "first_line": "ASML 2025 First-Quarter Veldhoven, the Netherlands April 16, 2025 ASML reports €7.7 billion total net sales and €2.4 billion net income in Q1 2025 2025 total ne"
+   },
+   {
+    "document": "financialstatementsusgaapq.htm",
+    "type": "EX-99.3",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 235,
+    "first_line": "Exhibit 99.3"
+   }
+  ]
+ },
+ "0001628280-25-034992": {
+  "ticker": "ASML",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "pressreleasequarterlyresul.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 59,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "presentationinvestorrela.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 18,
+    "first_line": "ASML 2025 Second-Quarter Veldhoven, the Netherlands July 16, 2025 ASML reports €7.7 billion total net sales and €2.3 billion net income in Q2 2025 Full-year 202"
+   },
+   {
+    "document": "financialstatementsusgaa.htm",
+    "type": "EX-99.3",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 12,
+    "first_line": "Financial Statements US GAAP Q2 2025 Exhibit 99.3"
+   },
+   {
+    "document": "statutoryinterimreport20.htm",
+    "type": "EX-99.4",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 28,
+    "first_line": "Exhibit 99.4"
+   }
+  ]
+ },
+ "0001628280-25-045043": {
+  "ticker": "ASML",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "pressreleasequarterlyresul.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 61,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "presentationinvestorrela.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 18,
+    "first_line": "ASML 2025 Third-Quarter Veldhoven, the Netherlands October 15, 2025 ASML reports €7.5 billion total net sales and €2.1 billion net income in Q3 2025 Full-year 2"
+   },
+   {
+    "document": "financialstatementsusgaa.htm",
+    "type": "EX-99.3",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 12,
+    "first_line": "Financial Statements US GAAP Q3 2025 Exhibit 99.3"
+   }
+  ]
+ },
+ "0001628280-26-003701": {
+  "ticker": "ASML",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "pressreleasefinancialresul.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 79,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "a2026_01x28xpresentation.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 23,
+    "first_line": "ASML 2025 fourth-quarter and full-year results Veldhoven, the Netherlands January 28, 2026 ASML reports €32.7 billion total net sales and €9.6 billion net incom"
+   },
+   {
+    "document": "financialstatementsusgaa.htm",
+    "type": "EX-99.3",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 12,
+    "first_line": "Financial Statements US GAAP Q4 2025 Exhibit 99.3"
+   }
+  ]
+ },
+ "0001628280-26-011377": {
+  "ticker": "ASML",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "asml-2025xannualxreportx.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "oversized",
+    "ordinal": 1,
+    "split": null,
+    "lines": 0,
+    "first_line": ""
+   },
+   {
+    "document": "asmlpublishes2025annualrep.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 15,
+    "first_line": "Exhibit 99.2"
+   }
+  ]
+ },
+ "0001628280-26-016671": {
+  "ticker": "ASML",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "pressrelease_asmlpublish.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 2,
+    "first_line": "ASML publishes agenda Annual General Meeting 2026 Appointment and reappointment of Board of Management members and changes in Supervisory Board announced VELDHO"
+   },
+   {
+    "document": "noticeannualgeneralmeeti.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 5,
+    "first_line": "Notice ASML AGM 2026 1 Public Notice Annual General Meeting 2026 of ASML Holding N.V. Notice to attend the Annual General Meeting of ASML Holding N.V. (“ASML” o"
+   },
+   {
+    "document": "agenda_inclxexplanatoryx.htm",
+    "type": "EX-99.3",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 11,
+    "first_line": "Agenda and explanatory notes ASML AGM 2026 1 Public Agenda for the Annual General Meeting of ASML Holding N.V. (“ASML” or the “Company”) to be held at the TWINS"
+   }
+  ]
+ },
+ "0001628280-26-025147": {
+  "ticker": "ASML",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "pressreleasefinancialresul.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 53,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "presentationinvestorrela.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 18,
+    "first_line": "ASML 2026 first-quarter results Veldhoven, the Netherlands April 15, 2026 ASML reports €8.8 billion total net sales and €2.8 billion net income in Q1 2026 ASML "
+   },
+   {
+    "document": "financialstatementsusgaa.htm",
+    "type": "EX-99.3",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 12,
+    "first_line": "Financial Statements US GAAP Q1 2026 Exhibit 99.3"
+   }
+  ]
+ },
+ "0001628280-26-026703": {
+  "ticker": "ASML",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "asmldiscloses2026agmresults.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 31,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001628280-26-048235": {
+  "ticker": "ASML",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "pressreleasefinancialresul.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 54,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "presentationinvestorrela.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 17,
+    "first_line": "ASML 2026 second-quarter results Veldhoven, the Netherlands July 15, 2026 ASML reports €9.3 billion total net sales and €2.9 billion net income in Q2 2026 ASML "
+   },
+   {
+    "document": "financialstatementsusgaa.htm",
+    "type": "EX-99.3",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 12,
+    "first_line": "Financial Statements US GAAP Q2 2026 Powering technology forward with you Exhibit 99.3"
+   },
+   {
+    "document": "statutoryinterimreport20.htm",
+    "type": "EX-99.4",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 27,
+    "first_line": "Powering technology forward with you Statutory Interim Report 2026 Exhibit 99.4"
+   }
+  ]
+ },
+ "0001628280-26-065813": {
+  "ticker": "ASML",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "pressreleasefinancialresul.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 53,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "a2026_10x14xpresentation.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 18,
+    "first_line": "ASML 2026 third-quarter results Veldhoven, the Netherlands October 14, 2026 ASML reports €11.7 billion total net sales and €5.0 billion net income in Q3 2026 Fu"
+   },
+   {
+    "document": "financial_statementsxusx.htm",
+    "type": "EX-99.3",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 12,
+    "first_line": "Financial Statements US GAAP Q3 2026 Powering technology forward with you Exhibit 99.3"
+   }
+  ]
+ },
+ "0000950103-26-010427": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "dp249884_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 177,
+    "first_line": "Investor Relations"
+   }
+  ]
+ },
+ "0000950103-26-011351": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "dp250868_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 822,
+    "first_line": "Investor Relations"
+   }
+  ]
+ },
+ "0000950103-26-011353": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "dp250875_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 17,
+    "first_line": "Second Quarter 2026 Earnings Release 30 July, 2026 ASE Technology Holding"
+   }
+  ]
+ },
+ "0000950103-26-012092": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "dp251538_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 106,
+    "first_line": "Investor Relations Contact:"
+   }
+  ]
+ },
+ "0000950103-26-013682": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "dp253117_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 109,
+    "first_line": "Investor Relations Contact:"
+   }
+  ]
+ },
+ "0000950103-26-015458": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "dp254866_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 177,
+    "first_line": "Investor Relations Contact:"
+   }
+  ]
+ },
+ "0000950103-26-016323": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "dp255782_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 15,
+    "first_line": "Third Quarter 2026 Earnings Release 29 October, 2026 ASE Technology Holding"
+   }
+  ]
+ },
+ "0000950103-26-016324": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "dp255760_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 821,
+    "first_line": "Investor Relations Contact"
+   }
+  ]
+ },
+ "0000950103-26-017186": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "dp256592_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 106,
+    "first_line": "Investor Relations Contact:"
+   }
+  ]
+ },
+ "0000950103-26-019019": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "dp258329_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 109,
+    "first_line": "Investor Relations Contact:"
+   }
+  ]
+ },
+ "0001193125-26-329634": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "d174900d6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "oversized",
+    "ordinal": 1,
+    "split": null,
+    "lines": 0,
+    "first_line": ""
+   }
+  ]
+ },
+ "0001193125-26-330709": {
+  "ticker": "ASX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "d77314d6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 35,
+    "first_line": "Investor Relations Contact"
+   }
+  ]
+ },
+ "0001178913-26-003316": {
+  "ticker": "CAMT",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2635600.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 799,
+    "first_line": "CAMTEK LTD"
+   }
+  ]
+ },
+ "0001178913-26-003681": {
+  "ticker": "CAMT",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2635789.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 3,
+    "first_line": "On July 29, 2026, Camtek Ltd. (the \"Company\") held an Annual General Meeting of Shareholders (the \"Meeting\"). The proxy statement for"
+   }
+  ]
+ },
+ "0001178913-26-003975": {
+  "ticker": "CAMT",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2635905.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 498,
+    "first_line": "Camtek Ltd."
+   }
+  ]
+ },
+ "0001178913-26-004767": {
+  "ticker": "CAMT",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636225.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 91,
+    "first_line": "Camtek Ltd."
+   }
+  ]
+ },
+ "0001178913-26-004769": {
+  "ticker": "CAMT",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636226.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 47,
+    "first_line": "Camtek at a glance High - end inspection and metrology systems provider for the semiconductor manufacturing market Camtek is a key enabler of AI - driven semico"
+   }
+  ]
+ },
+ "0001178913-26-005000": {
+  "ticker": "CAMT",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636329.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 547,
+    "first_line": "Camtek Ltd."
+   }
+  ]
+ },
+ "0001628280-26-076147": {
+  "ticker": "ERIC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "sharebuybacksinericssondur.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 86,
+    "first_line": "PRESS RELEASE"
+   }
+  ]
+ },
+ "0001628280-26-077617": {
+  "ticker": "ERIC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "sharebuybacksinericssondur.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 84,
+    "first_line": "PRESS RELEASE"
+   }
+  ]
+ },
+ "0001628280-26-078748": {
+  "ticker": "ERIC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "sharebuybacksinericssondur.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 86,
+    "first_line": "PRESS RELEASE"
+   }
+  ]
+ },
+ "0001628280-26-078749": {
+  "ticker": "ERIC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "ericssonappointsseancryanh.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 46,
+    "first_line": "PRESS RELEASE"
+   }
+  ]
+ },
+ "0001628280-26-080548": {
+  "ticker": "ERIC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "sharebuybacksinericssondur.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 84,
+    "first_line": "PRESS RELEASE"
+   }
+  ]
+ },
+ "0001628280-26-081208": {
+  "ticker": "ERIC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "sharebuybacksinericssondur.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 86,
+    "first_line": "1"
+   }
+  ]
+ },
+ "0001171843-26-004076": {
+  "ticker": "HIMX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "exh_991.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 34,
+    "first_line": "EXHIBIT 99.1"
+   },
+   {
+    "document": "exh_992.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 30,
+    "first_line": "Exhibit 99.2"
+   },
+   {
+    "document": "exh_993.htm",
+    "type": "EX-99.3",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 53,
+    "first_line": "Exhibit 99.3"
+   }
+  ]
+ },
+ "0001171843-26-004416": {
+  "ticker": "HIMX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "exh_991.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 22,
+    "first_line": "EXHIBIT 99.1"
+   }
+  ]
+ },
+ "0001171843-26-005288": {
+  "ticker": "HIMX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "exh_991.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 367,
+    "first_line": "EXHIBIT 99.1"
+   }
+  ]
+ },
+ "0001171843-26-005436": {
+  "ticker": "HIMX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "exh_991.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 8,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001171843-26-007146": {
+  "ticker": "HIMX",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "exh_991.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 378,
+    "first_line": "EXHIBIT 99.1"
+   }
+  ]
+ },
+ "0001193125-26-454337": {
+  "ticker": "IMOS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "imos-6-k-board_resolutio.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 15,
+    "first_line": "On November 10, 2026, ChipMOS TECHNOLOGIES INC. (the “Company”) (Taiwan Stock Exchange: 8150 and Nasdaq: IMOS) held the 20th meeting of its 11th Board of Direct"
+   }
+  ]
+ },
+ "0001193125-26-473004": {
+  "ticker": "IMOS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "cathay_2026_q4_industry_.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 18,
+    "first_line": "Contacts:"
+   }
+  ]
+ },
+ "0001193125-26-492565": {
+  "ticker": "IMOS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "imos-6-k-202611revenue.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 38,
+    "first_line": "Contacts:"
+   }
+  ]
+ },
+ "0001193125-26-507315": {
+  "ticker": "IMOS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "acquisition_ppe_261223.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 73,
+    "first_line": "Below is the English version of our filing at Market Observation Post System (MOPS) of Taiwan Stock Exchange Corporation (TWSE) on December 23, 2026."
+   }
+  ]
+ },
+ "0001193125-26-511227": {
+  "ticker": "IMOS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "imos-ex99_1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 22,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001193125-26-511228": {
+  "ticker": "IMOS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "syndicated_agreement_261.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 28,
+    "first_line": "Below is the English version of our filing at Market Observation Post System (MOPS) of Taiwan Stock Exchange Corporation (TWSE) on December 29, 2026."
+   }
+  ]
+ },
+ "0001193125-26-511229": {
+  "ticker": "IMOS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "acquisition_real_propert.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 55,
+    "first_line": "Below is the English version of our filing at Market Observation Post System (MOPS) of Taiwan Stock Exchange Corporation (TWSE) on December 29, 2026."
+   }
+  ]
+ },
+ "0001193125-26-513910": {
+  "ticker": "IMOS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "imos-ex99_1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 24,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001104659-26-105749": {
+  "ticker": "NBIS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2624958d1_ex99-1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 109,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001104659-26-112824": {
+  "ticker": "NBIS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2626792d1_ex99-1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 78,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001104659-26-117978": {
+  "ticker": "NBIS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2628078d1_ex99-1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 76,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001104659-26-126008": {
+  "ticker": "NBIS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2629571d1_ex99-1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 1138,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "tm2629571d1_ex99-2.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 1041,
+    "first_line": "Exhibit 99.2"
+   }
+  ]
+ },
+ "0001104659-26-126238": {
+  "ticker": "NBIS",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "nbis-ex99d1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 535,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "nbis-ex99d2.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "oversized",
+    "ordinal": 1,
+    "split": null,
+    "lines": 0,
+    "first_line": ""
+   }
+  ]
+ },
+ "0001104659-26-117972": {
+  "ticker": "NOK",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2628115d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 2204,
+    "first_line": "Enclosures:"
+   }
+  ]
+ },
+ "0001104659-26-124366": {
+  "ticker": "NOK",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2629353d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 34,
+    "first_line": "Enclosures:"
+   }
+  ]
+ },
+ "0001104659-26-126794": {
+  "ticker": "NOK",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2629738d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "stock_exchange_release_headers",
+    "lines": 45,
+    "first_line": "Stock"
+   },
+   {
+    "document": "tm2629738d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 2,
+    "split": "stock_exchange_release_headers",
+    "lines": 44,
+    "first_line": "Stock"
+   },
+   {
+    "document": "tm2629738d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 3,
+    "split": "stock_exchange_release_headers",
+    "lines": 45,
+    "first_line": "Stock"
+   },
+   {
+    "document": "tm2629738d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 4,
+    "split": "stock_exchange_release_headers",
+    "lines": 44,
+    "first_line": "Stock"
+   },
+   {
+    "document": "tm2629738d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 5,
+    "split": "stock_exchange_release_headers",
+    "lines": 45,
+    "first_line": "Stock"
+   },
+   {
+    "document": "tm2629738d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 6,
+    "split": "stock_exchange_release_headers",
+    "lines": 45,
+    "first_line": "Stock"
+   },
+   {
+    "document": "tm2629738d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 7,
+    "split": "stock_exchange_release_headers",
+    "lines": 45,
+    "first_line": "Stock"
+   }
+  ]
+ },
+ "0001104659-26-132970": {
+  "ticker": "NOK",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2630981d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 43,
+    "first_line": "Enclosures:"
+   }
+  ]
+ },
+ "0001104659-26-135481": {
+  "ticker": "NOK",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2631494d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 35,
+    "first_line": "Enclosures:"
+   }
+  ]
+ },
+ "0001104659-26-139382": {
+  "ticker": "NOK",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2632446d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 48,
+    "first_line": "Enclosures:"
+   }
+  ]
+ },
+ "0001178913-26-004385": {
+  "ticker": "NVMI",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636060.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 65,
+    "first_line": "Attached hereto and incorporated"
+   }
+  ]
+ },
+ "0001178913-26-004775": {
+  "ticker": "NVMI",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636227.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 74,
+    "first_line": "Attached hereto"
+   }
+  ]
+ },
+ "0001178913-26-004951": {
+  "ticker": "NVMI",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636293.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 59,
+    "first_line": "Attached hereto"
+   }
+  ]
+ },
+ "0001178913-26-005034": {
+  "ticker": "NVMI",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636340.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 835,
+    "first_line": "Attached hereto"
+   }
+  ]
+ },
+ "0001178913-26-005111": {
+  "ticker": "NVMI",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636368.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 63,
+    "first_line": "Attached hereto"
+   }
+  ]
+ },
+ "0001178913-26-005794": {
+  "ticker": "NVMI",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636686.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 77,
+    "first_line": "Attached hereto"
+   }
+  ]
+ },
+ "0001193125-26-397926": {
+  "ticker": "SIMO",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "d69293dex991.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 29,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001193125-26-417926": {
+  "ticker": "SIMO",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "d140905dex991.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 46,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001193125-26-424083": {
+  "ticker": "SIMO",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "d413725dex991.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 70,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001193125-26-436478": {
+  "ticker": "SIMO",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "d135156dex991.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 1053,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001193125-26-473064": {
+  "ticker": "SIMO",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "d154283d6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 5,
+    "first_line": "This Form 6-K is hereby incorporated by reference into the Company’s Registration Statement on"
+   }
+  ]
+ },
+ "0001104659-26-122935": {
+  "ticker": "SONY",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2628525d4_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 2028,
+    "first_line": "List"
+   }
+  ]
+ },
+ "0001104659-26-122964": {
+  "ticker": "SONY",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2628525d5_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 456,
+    "first_line": "List"
+   }
+  ]
+ },
+ "0001104659-26-123129": {
+  "ticker": "SONY",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2628525d6_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 53,
+    "first_line": "List"
+   }
+  ]
+ },
+ "0001104659-26-125990": {
+  "ticker": "SONY",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2629459d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 234,
+    "first_line": "List"
+   }
+  ]
+ },
+ "0001104659-26-126552": {
+  "ticker": "SONY",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2629459d2_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 243,
+    "first_line": "List"
+   }
+  ]
+ },
+ "0001104659-26-134157": {
+  "ticker": "SONY",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2631085d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 63,
+    "first_line": "List"
+   }
+  ]
+ },
+ "0001104659-26-136797": {
+  "ticker": "SONY",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tm2631656d1_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 229,
+    "first_line": "List"
+   }
+  ]
+ },
+ "0001193125-26-454312": {
+  "ticker": "SONY",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "d148641d6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 3327,
+    "first_line": "Table of Contents"
+   }
+  ]
+ },
+ "0000932787-26-000096": {
+  "ticker": "STM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "c3422c-nov92026xdisclosure.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 110,
+    "first_line": "Enclosure: A press release dated November 9, 2026, announcing the results of trading in STMicroelectronics'"
+   }
+  ]
+ },
+ "0000947871-26-001013": {
+  "ticker": "STM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "ss7060521_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 30,
+    "first_line": "Enclosure: A press release dated November"
+   }
+  ]
+ },
+ "0000947871-26-001014": {
+  "ticker": "STM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "ss7060524_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 33,
+    "first_line": "Enclosure: A press release dated November"
+   }
+  ]
+ },
+ "0000947871-26-001024": {
+  "ticker": "STM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "ss7071410_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 84,
+    "first_line": "Enclosure: A press release dated November 16, 2026, announcing the results"
+   }
+  ]
+ },
+ "0000947871-26-001042": {
+  "ticker": "STM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "ss7095704_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 85,
+    "first_line": "Enclosure: A press release dated November"
+   }
+  ]
+ },
+ "0000947871-26-001067": {
+  "ticker": "STM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "ss7115081_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 68,
+    "first_line": "Enclosure: A press release dated November 30,"
+   }
+  ]
+ },
+ "0000947871-26-001078": {
+  "ticker": "STM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "ss7129141_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 65,
+    "first_line": "Enclosure: A press release dated December"
+   }
+  ]
+ },
+ "0000947871-26-001103": {
+  "ticker": "STM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "ss7174417_6k-1.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 121,
+    "first_line": "Enclosure: A press release dated December"
+   }
+  ]
+ },
+ "0000947871-26-001106": {
+  "ticker": "STM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "ss7174419_6k-2.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 57,
+    "first_line": "Enclosure: (i) A press release dated"
+   },
+   {
+    "document": "ss7174419_ex0401.htm",
+    "type": "EX-4.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 809,
+    "first_line": "[Certain identified information in this"
+   }
+  ]
+ },
+ "0000947871-26-001112": {
+  "ticker": "STM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "ss7187411_6k.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 35,
+    "first_line": "Enclosure: A press release dated December"
+   }
+  ]
+ },
+ "0001178913-26-004559": {
+  "ticker": "TSEM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636140.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 61,
+    "first_line": "On"
+   }
+  ]
+ },
+ "0001178913-26-004752": {
+  "ticker": "TSEM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636221.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 112,
+    "first_line": "On"
+   }
+  ]
+ },
+ "0001178913-26-004755": {
+  "ticker": "TSEM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636218.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 38,
+    "first_line": "On"
+   }
+  ]
+ },
+ "0001178913-26-004761": {
+  "ticker": "TSEM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "exhibit_99-1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 1481,
+    "first_line": "Exhibit"
+   },
+   {
+    "document": "exhibit_99-2.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 71,
+    "first_line": "Exhibit 99.2"
+   }
+  ]
+ },
+ "0001178913-26-004949": {
+  "ticker": "TSEM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "exhibit_99-1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 613,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001178913-26-004972": {
+  "ticker": "TSEM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636316.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 68,
+    "first_line": "On November 3, 2026, the Registrant and Innolight"
+   }
+  ]
+ },
+ "0001178913-26-005369": {
+  "ticker": "TSEM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636493.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 6,
+    "first_line": "At an Extraordinary General Meeting of Shareholders"
+   }
+  ]
+ },
+ "0001178913-26-005440": {
+  "ticker": "TSEM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "zk2636521.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 32,
+    "first_line": "On December 1,"
+   }
+  ]
+ },
+ "0001046179-26-000660": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tsm-monthend6kx20260924.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 21,
+    "first_line": "Taiwan Semiconductor Manufacturing Company Limited"
+   }
+  ]
+ },
+ "0001046179-26-000680": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tsm-revenue20261008.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 161,
+    "first_line": "TSMC September 2026 Revenue Report"
+   }
+  ]
+ },
+ "0001046179-26-000726": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "a3q26e_withguidancexfinal.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 61,
+    "first_line": "TSMC Reports Third Quarter EPS of NT$29.43"
+   },
+   {
+    "document": "a3q26presentatione.htm",
+    "type": "EX-99.2",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 12,
+    "first_line": "Unleash Innovation © 02026 TSMC, Ltd TSMC Property Unleash Innovation 2026 Third Quarter Earnings Conference October 15, 2026"
+   }
+  ]
+ },
+ "0001046179-26-000728": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tsm-monthend6kx20261022.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 40,
+    "first_line": "Taiwan Semiconductor Manufacturing Company Limited"
+   }
+  ]
+ },
+ "0001046179-26-000796": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tsm-revenue20261110.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 161,
+    "first_line": "TSMC October 2026 Revenue Report"
+   }
+  ]
+ },
+ "0001046179-26-000797": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tsm-boardx202611xx.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 42,
+    "first_line": "TSMC Board of Directors Meeting Resolutions"
+   }
+  ]
+ },
+ "0001046179-26-000800": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "a20261112statementregardin.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 2,
+    "first_line": "Statement Regarding the Unauthorized Access of Employee Personal Data"
+   }
+  ]
+ },
+ "0001046179-26-000801": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "a2026q3consolidatedreport-.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "oversized",
+    "ordinal": 1,
+    "split": null,
+    "lines": 0,
+    "first_line": ""
+   }
+  ]
+ },
+ "0001046179-26-000805": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tsm-monthend6kx20261125.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 15,
+    "first_line": "Taiwan Semiconductor Manufacturing Company Limited"
+   }
+  ]
+ },
+ "0001046179-26-000807": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tsm-dividendadjustmentx202.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 2,
+    "first_line": "Adjustment to Cash Dividend Per Share"
+   }
+  ]
+ },
+ "0001046179-26-000870": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tsm-revenue20261210.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 161,
+    "first_line": "TSMC November 2026 Revenue Report"
+   }
+  ]
+ },
+ "0001046179-26-000876": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tsmcazagm20261216.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 3,
+    "first_line": "Shareholders’ Meeting Resolutions of TSMC Arizona Corporation, a major subsidiary of TSMC"
+   }
+  ]
+ },
+ "0001046179-26-000878": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "a20261217.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 19,
+    "first_line": "TSMC Announces Plan to Build and Operate an Advanced Semiconductor"
+   }
+  ]
+ },
+ "0001046179-26-000884": {
+  "ticker": "TSM",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "tsm-monthend6kx20261223.htm",
+    "type": "6-K",
+    "role": "body",
+    "kind": "text",
+    "ordinal": 1,
+    "split": null,
+    "lines": 27,
+    "first_line": "Taiwan Semiconductor Manufacturing Company Limited"
+   }
+  ]
+ },
+ "0001193125-26-413417": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99_1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 67,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001193125-26-414888": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 43,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 2,
+    "split": "exhibit_99_headings",
+    "lines": 75,
+    "first_line": "Exhibit 99.2"
+   }
+  ]
+ },
+ "0001193125-26-419602": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 13,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 2,
+    "split": "exhibit_99_headings",
+    "lines": 7,
+    "first_line": "Exhibit 99.2"
+   }
+  ]
+ },
+ "0001193125-26-429369": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 12,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 2,
+    "split": "exhibit_99_headings",
+    "lines": 33,
+    "first_line": "Exhibit 99.2"
+   }
+  ]
+ },
+ "0001193125-26-434992": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 16,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 2,
+    "split": "exhibit_99_headings",
+    "lines": 9,
+    "first_line": "Exhibit 99.2"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 3,
+    "split": "exhibit_99_headings",
+    "lines": 14,
+    "first_line": "Exhibit 99.3"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 4,
+    "split": "exhibit_99_headings",
+    "lines": 31,
+    "first_line": "Exhibit 99.4"
+   }
+  ]
+ },
+ "0001193125-26-435003": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99_1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "oversized",
+    "ordinal": 1,
+    "split": null,
+    "lines": 0,
+    "first_line": ""
+   }
+  ]
+ },
+ "0001193125-26-444403": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99_1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 18,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001193125-26-448404": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99_1.htm",
+    "type": "EX-99.1",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 86,
+    "first_line": "Exhibit 99.1"
+   }
+  ]
+ },
+ "0001193125-26-456932": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 8,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 2,
+    "split": "exhibit_99_headings",
+    "lines": 8,
+    "first_line": "Exhibit 99.2"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 3,
+    "split": "exhibit_99_headings",
+    "lines": 41,
+    "first_line": "Exhibit 99.3"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 4,
+    "split": "exhibit_99_headings",
+    "lines": 13,
+    "first_line": "Exhibit 99.4"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 5,
+    "split": "exhibit_99_headings",
+    "lines": 28,
+    "first_line": "Exhibit 99.5"
+   }
+  ]
+ },
+ "0001193125-26-464702": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 44,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 2,
+    "split": "exhibit_99_headings",
+    "lines": 8,
+    "first_line": "Exhibit 99.2"
+   }
+  ]
+ },
+ "0001193125-26-487665": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 29,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 2,
+    "split": "exhibit_99_headings",
+    "lines": 44,
+    "first_line": "Exhibit 99.2"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 3,
+    "split": "exhibit_99_headings",
+    "lines": 44,
+    "first_line": "Exhibit 99.3"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 4,
+    "split": "exhibit_99_headings",
+    "lines": 28,
+    "first_line": "Exhibit 99.4"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 5,
+    "split": "exhibit_99_headings",
+    "lines": 12,
+    "first_line": "Exhibit 99.5"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 6,
+    "split": "exhibit_99_headings",
+    "lines": 86,
+    "first_line": "Exhibit 99.6"
+   }
+  ]
+ },
+ "0001193125-26-492561": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 10,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 2,
+    "split": "exhibit_99_headings",
+    "lines": 28,
+    "first_line": "Exhibit 99.2"
+   }
+  ]
+ },
+ "0001193125-26-495184": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 17,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 2,
+    "split": "exhibit_99_headings",
+    "lines": 7,
+    "first_line": "Exhibit 99.2"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 3,
+    "split": "exhibit_99_headings",
+    "lines": 23,
+    "first_line": "Exhibit 99.3"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 4,
+    "split": "exhibit_99_headings",
+    "lines": 19,
+    "first_line": "Exhibit 99.4"
+   }
+  ]
+ },
+ "0001193125-26-498401": {
+  "ticker": "UMC",
+  "status": "mapped",
+  "problem": null,
+  "blocks": [
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 1,
+    "split": "exhibit_99_headings",
+    "lines": 3,
+    "first_line": "Exhibit 99.1"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 2,
+    "split": "exhibit_99_headings",
+    "lines": 9,
+    "first_line": "Exhibit 99.2"
+   },
+   {
+    "document": "umc-ex99.htm",
+    "type": "EX-99",
+    "role": "exhibit",
+    "kind": "text",
+    "ordinal": 3,
+    "split": "exhibit_99_headings",
+    "lines": 44,
+    "first_line": "Exhibit 99.3"
+   }
+  ]
+ }
+}

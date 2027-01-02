@@ -1,0 +1,1490 @@
+[
+ {
+  "accession": "0001973239-26-000062",
+  "ticker": "ARM",
+  "cik": "0001973239",
+  "form": "6-K",
+  "primary_document": "arm-20260506.htm",
+  "filing_date": "2026-05-06",
+  "documents": [
+   "exhibit991fye26q431-marx26.htm",
+   "exhibit992fye26q431-marx26.htm"
+  ]
+ },
+ {
+  "accession": "0001973239-26-000113",
+  "ticker": "ARM",
+  "cik": "0001973239",
+  "form": "6-K",
+  "primary_document": "arm-20260729.htm",
+  "filing_date": "2026-07-29",
+  "documents": [
+   "exhibit991fye27q130-junx26.htm",
+   "exhibit992fye27q130-junx26.htm"
+  ]
+ },
+ {
+  "accession": "0001973239-26-000114",
+  "ticker": "ARM",
+  "cik": "0001973239",
+  "form": "6-K",
+  "primary_document": "arm-20260630.htm",
+  "filing_date": "2026-07-29",
+  "documents": []
+ },
+ {
+  "accession": "0001973239-26-000117",
+  "ticker": "ARM",
+  "cik": "0001973239",
+  "form": "6-K",
+  "primary_document": "arm-20260810.htm",
+  "filing_date": "2026-08-10",
+  "documents": [
+   "a991arm2026agm-noticetos.htm",
+   "a992arm2026agm-attendanc.htm",
+   "a993arm2026agm-depositar.htm",
+   "a994arm2026agm-adsvoting.htm",
+   "a995arm2026agm-armholdin.htm"
+  ]
+ },
+ {
+  "accession": "0001973239-26-000128",
+  "ticker": "ARM",
+  "cik": "0001973239",
+  "form": "6-K",
+  "primary_document": "arm-20260910.htm",
+  "filing_date": "2026-09-10",
+  "documents": [
+   "a991armholdings2026results.htm"
+  ]
+ },
+ {
+  "accession": "0001973239-26-000135",
+  "ticker": "ARM",
+  "cik": "0001973239",
+  "form": "6-K",
+  "primary_document": "arm-20260918.htm",
+  "filing_date": "2026-09-18",
+  "documents": [
+   "armukconsolidatedannualr.htm"
+  ]
+ },
+ {
+  "accession": "0001973239-26-000141",
+  "ticker": "ARM",
+  "cik": "0001973239",
+  "form": "6-K",
+  "primary_document": "arm-20261104.htm",
+  "filing_date": "2026-11-04",
+  "documents": [
+   "exhibit991fye27q230-sepx26.htm",
+   "exhibit992fye27q230-sepx26.htm"
+  ]
+ },
+ {
+  "accession": "0001973239-26-000142",
+  "ticker": "ARM",
+  "cik": "0001973239",
+  "form": "6-K",
+  "primary_document": "arm-20260930.htm",
+  "filing_date": "2026-11-04",
+  "documents": []
+ },
+ {
+  "accession": "0001973239-26-000155",
+  "ticker": "ARM",
+  "cik": "0001973239",
+  "form": "6-K",
+  "primary_document": "arm-20261123.htm",
+  "filing_date": "2026-11-23",
+  "documents": [
+   "ex991pressrelease.htm"
+  ]
+ },
+ {
+  "accession": "0001973239-26-000161",
+  "ticker": "ARM",
+  "cik": "0001973239",
+  "form": "6-K",
+  "primary_document": "arm-20261223.htm",
+  "filing_date": "2026-12-23",
+  "documents": [
+   "a991armgm-noticetoshareh.htm",
+   "a992armgm-attendancecard.htm",
+   "a993armgm-depositarysnot.htm",
+   "a994armgm-adsvotinginstr.htm",
+   "a995armgm-armholdingsplc.htm"
+  ]
+ },
+ {
+  "accession": "0000937966-25-000014",
+  "ticker": "ASML",
+  "cik": "0000937966",
+  "form": "6-K",
+  "primary_document": "form6-kquarterlyfilings.htm",
+  "filing_date": "2025-04-16",
+  "documents": [
+   "pressreleasequarterlyresul.htm",
+   "presentationinvestorrela.htm",
+   "financialstatementsusgaapq.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-25-034992",
+  "ticker": "ASML",
+  "cik": "0000937966",
+  "form": "6-K",
+  "primary_document": "form6-kquarterlyfilings.htm",
+  "filing_date": "2025-07-16",
+  "documents": [
+   "pressreleasequarterlyresul.htm",
+   "presentationinvestorrela.htm",
+   "financialstatementsusgaa.htm",
+   "statutoryinterimreport20.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-25-045043",
+  "ticker": "ASML",
+  "cik": "0000937966",
+  "form": "6-K",
+  "primary_document": "form6-kquarterlyfilings.htm",
+  "filing_date": "2025-10-15",
+  "documents": [
+   "pressreleasequarterlyresul.htm",
+   "presentationinvestorrela.htm",
+   "financialstatementsusgaa.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-003701",
+  "ticker": "ASML",
+  "cik": "0000937966",
+  "form": "6-K",
+  "primary_document": "form6-kquarterlyfilings.htm",
+  "filing_date": "2026-01-28",
+  "documents": [
+   "pressreleasefinancialresul.htm",
+   "a2026_01x28xpresentation.htm",
+   "financialstatementsusgaa.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-011377",
+  "ticker": "ASML",
+  "cik": "0000937966",
+  "form": "6-K",
+  "primary_document": "form6-kannualreportbasedon.htm",
+  "filing_date": "2026-02-25",
+  "documents": [
+   "asmlpublishes2025annualrep.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-016671",
+  "ticker": "ASML",
+  "cik": "0000937966",
+  "form": "6-K",
+  "primary_document": "form6-kagm.htm",
+  "filing_date": "2026-03-11",
+  "documents": [
+   "pressrelease_asmlpublish.htm",
+   "noticeannualgeneralmeeti.htm",
+   "agenda_inclxexplanatoryx.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-025147",
+  "ticker": "ASML",
+  "cik": "0000937966",
+  "form": "6-K",
+  "primary_document": "form6-kquarterlyfilings.htm",
+  "filing_date": "2026-04-15",
+  "documents": [
+   "pressreleasefinancialresul.htm",
+   "presentationinvestorrela.htm",
+   "financialstatementsusgaa.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-026703",
+  "ticker": "ASML",
+  "cik": "0000937966",
+  "form": "6-K",
+  "primary_document": "form6-kagmdisclosureofagmr.htm",
+  "filing_date": "2026-04-23",
+  "documents": [
+   "asmldiscloses2026agmresults.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-048235",
+  "ticker": "ASML",
+  "cik": "0000937966",
+  "form": "6-K",
+  "primary_document": "form6-kquarterlyfilings.htm",
+  "filing_date": "2026-07-15",
+  "documents": [
+   "pressreleasefinancialresul.htm",
+   "presentationinvestorrela.htm",
+   "financialstatementsusgaa.htm",
+   "statutoryinterimreport20.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-065813",
+  "ticker": "ASML",
+  "cik": "0000937966",
+  "form": "6-K",
+  "primary_document": "form6-kquarterlyfilings.htm",
+  "filing_date": "2026-10-14",
+  "documents": [
+   "pressreleasefinancialresul.htm",
+   "a2026_10x14xpresentation.htm",
+   "financial_statementsxusx.htm"
+  ]
+ },
+ {
+  "accession": "0000950103-26-010427",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "dp249884_6k.htm",
+  "filing_date": "2026-07-09",
+  "documents": [
+   "dp249884_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000950103-26-011351",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "dp250868_6k.htm",
+  "filing_date": "2026-07-30",
+  "documents": [
+   "dp250868_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000950103-26-011353",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "dp250875_6k.htm",
+  "filing_date": "2026-07-30",
+  "documents": [
+   "dp250875_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000950103-26-012092",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "dp251538_6k.htm",
+  "filing_date": "2026-08-10",
+  "documents": [
+   "dp251538_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000950103-26-013682",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "dp253117_6k.htm",
+  "filing_date": "2026-09-09",
+  "documents": [
+   "dp253117_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000950103-26-015458",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "dp254866_6k.htm",
+  "filing_date": "2026-10-13",
+  "documents": [
+   "dp254866_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000950103-26-016323",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "dp255782_6k.htm",
+  "filing_date": "2026-10-29",
+  "documents": [
+   "dp255782_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000950103-26-016324",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "dp255760_6k.htm",
+  "filing_date": "2026-10-29",
+  "documents": [
+   "dp255760_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000950103-26-017186",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "dp256592_6k.htm",
+  "filing_date": "2026-11-10",
+  "documents": [
+   "dp256592_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000950103-26-019019",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "dp258329_6k.htm",
+  "filing_date": "2026-12-09",
+  "documents": [
+   "dp258329_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-329634",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "d174900d6k.htm",
+  "filing_date": "2026-08-03",
+  "documents": []
+ },
+ {
+  "accession": "0001193125-26-330709",
+  "ticker": "ASX",
+  "cik": "0001122411",
+  "form": "6-K",
+  "primary_document": "d77314d6k.htm",
+  "filing_date": "2026-08-03",
+  "documents": [
+   "d77314d6k.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-003316",
+  "ticker": "CAMT",
+  "cik": "0001109138",
+  "form": "6-K",
+  "primary_document": "zk2635600.htm",
+  "filing_date": "2026-06-24",
+  "documents": [
+   "zk2635600.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-003681",
+  "ticker": "CAMT",
+  "cik": "0001109138",
+  "form": "6-K",
+  "primary_document": "zk2635789.htm",
+  "filing_date": "2026-07-29",
+  "documents": [
+   "zk2635789.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-003975",
+  "ticker": "CAMT",
+  "cik": "0001109138",
+  "form": "6-K",
+  "primary_document": "zk2635905.htm",
+  "filing_date": "2026-08-10",
+  "documents": [
+   "zk2635905.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-004767",
+  "ticker": "CAMT",
+  "cik": "0001109138",
+  "form": "6-K",
+  "primary_document": "zk2636225.htm",
+  "filing_date": "2026-10-14",
+  "documents": [
+   "zk2636225.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-004769",
+  "ticker": "CAMT",
+  "cik": "0001109138",
+  "form": "6-K",
+  "primary_document": "zk2636226.htm",
+  "filing_date": "2026-10-14",
+  "documents": [
+   "zk2636226.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-005000",
+  "ticker": "CAMT",
+  "cik": "0001109138",
+  "form": "6-K",
+  "primary_document": "zk2636329.htm",
+  "filing_date": "2026-11-04",
+  "documents": [
+   "zk2636329.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-076147",
+  "ticker": "ERIC",
+  "cik": "0000717826",
+  "form": "6-K",
+  "primary_document": "a2611306-ksharebuyback.htm",
+  "filing_date": "2026-11-30",
+  "documents": [
+   "sharebuybacksinericssondur.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-077617",
+  "ticker": "ERIC",
+  "cik": "0000717826",
+  "form": "6-K",
+  "primary_document": "a2612076-ksharebuyback.htm",
+  "filing_date": "2026-12-07",
+  "documents": [
+   "sharebuybacksinericssondur.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-078748",
+  "ticker": "ERIC",
+  "cik": "0000717826",
+  "form": "6-K",
+  "primary_document": "a2612146-ksharebuyback.htm",
+  "filing_date": "2026-12-14",
+  "documents": [
+   "sharebuybacksinericssondur.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-078749",
+  "ticker": "ERIC",
+  "cik": "0000717826",
+  "form": "6-K",
+  "primary_document": "a2612146-ket.htm",
+  "filing_date": "2026-12-14",
+  "documents": [
+   "ericssonappointsseancryanh.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-080548",
+  "ticker": "ERIC",
+  "cik": "0000717826",
+  "form": "6-K",
+  "primary_document": "a2612216-ksharebuyback.htm",
+  "filing_date": "2026-12-21",
+  "documents": [
+   "sharebuybacksinericssondur.htm"
+  ]
+ },
+ {
+  "accession": "0001628280-26-081208",
+  "ticker": "ERIC",
+  "cik": "0000717826",
+  "form": "6-K",
+  "primary_document": "a2612286-k.htm",
+  "filing_date": "2026-12-28",
+  "documents": [
+   "sharebuybacksinericssondur.htm"
+  ]
+ },
+ {
+  "accession": "0001171843-26-004076",
+  "ticker": "HIMX",
+  "cik": "0001342338",
+  "form": "6-K",
+  "primary_document": "f6k_061226.htm",
+  "filing_date": "2026-06-12",
+  "documents": [
+   "exh_991.htm",
+   "exh_992.htm",
+   "exh_993.htm"
+  ]
+ },
+ {
+  "accession": "0001171843-26-004416",
+  "ticker": "HIMX",
+  "cik": "0001342338",
+  "form": "6-K",
+  "primary_document": "f6k_070126.htm",
+  "filing_date": "2026-07-01",
+  "documents": [
+   "exh_991.htm"
+  ]
+ },
+ {
+  "accession": "0001171843-26-005288",
+  "ticker": "HIMX",
+  "cik": "0001342338",
+  "form": "6-K",
+  "primary_document": "f6k_080626.htm",
+  "filing_date": "2026-08-06",
+  "documents": [
+   "exh_991.htm"
+  ]
+ },
+ {
+  "accession": "0001171843-26-005436",
+  "ticker": "HIMX",
+  "cik": "0001342338",
+  "form": "6-K",
+  "primary_document": "f6k_081226.htm",
+  "filing_date": "2026-08-12",
+  "documents": [
+   "exh_991.htm"
+  ]
+ },
+ {
+  "accession": "0001171843-26-007146",
+  "ticker": "HIMX",
+  "cik": "0001342338",
+  "form": "6-K",
+  "primary_document": "f6k_110526.htm",
+  "filing_date": "2026-11-05",
+  "documents": [
+   "exh_991.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-454337",
+  "ticker": "IMOS",
+  "cik": "0001123134",
+  "form": "6-K",
+  "primary_document": "imos-6-k-board_resolutio.htm",
+  "filing_date": "2026-11-10",
+  "documents": [
+   "imos-6-k-board_resolutio.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-473004",
+  "ticker": "IMOS",
+  "cik": "0001123134",
+  "form": "6-K",
+  "primary_document": "cathay_2026_q4_industry_.htm",
+  "filing_date": "2026-11-24",
+  "documents": [
+   "cathay_2026_q4_industry_.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-492565",
+  "ticker": "IMOS",
+  "cik": "0001123134",
+  "form": "6-K",
+  "primary_document": "imos-6-k-202611revenue.htm",
+  "filing_date": "2026-12-10",
+  "documents": [
+   "imos-6-k-202611revenue.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-507315",
+  "ticker": "IMOS",
+  "cik": "0001123134",
+  "form": "6-K",
+  "primary_document": "acquisition_ppe_261223.htm",
+  "filing_date": "2026-12-23",
+  "documents": [
+   "acquisition_ppe_261223.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-511227",
+  "ticker": "IMOS",
+  "cik": "0001123134",
+  "form": "6-K",
+  "primary_document": "participate_in_jtrons_sh.htm",
+  "filing_date": "2026-12-29",
+  "documents": [
+   "imos-ex99_1.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-511228",
+  "ticker": "IMOS",
+  "cik": "0001123134",
+  "form": "6-K",
+  "primary_document": "syndicated_agreement_261.htm",
+  "filing_date": "2026-12-29",
+  "documents": [
+   "syndicated_agreement_261.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-511229",
+  "ticker": "IMOS",
+  "cik": "0001123134",
+  "form": "6-K",
+  "primary_document": "acquisition_real_propert.htm",
+  "filing_date": "2026-12-29",
+  "documents": [
+   "acquisition_real_propert.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-513910",
+  "ticker": "IMOS",
+  "cik": "0001123134",
+  "form": "6-K",
+  "primary_document": "secures_syndicated_loan_.htm",
+  "filing_date": "2026-12-30",
+  "documents": [
+   "imos-ex99_1.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-105749",
+  "ticker": "NBIS",
+  "cik": "0001513845",
+  "form": "6-K",
+  "primary_document": "tm2624958d1_6k.htm",
+  "filing_date": "2026-09-08",
+  "documents": [
+   "tm2624958d1_ex99-1.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-112824",
+  "ticker": "NBIS",
+  "cik": "0001513845",
+  "form": "6-K",
+  "primary_document": "tm2626792d1_6k.htm",
+  "filing_date": "2026-10-01",
+  "documents": [
+   "tm2626792d1_ex99-1.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-117978",
+  "ticker": "NBIS",
+  "cik": "0001513845",
+  "form": "6-K",
+  "primary_document": "tm2628078d1_6k.htm",
+  "filing_date": "2026-10-22",
+  "documents": [
+   "tm2628078d1_ex99-1.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-126008",
+  "ticker": "NBIS",
+  "cik": "0001513845",
+  "form": "6-K",
+  "primary_document": "tm2629571d1_6k.htm",
+  "filing_date": "2026-11-12",
+  "documents": [
+   "tm2629571d1_ex99-1.htm",
+   "tm2629571d1_ex99-2.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-126238",
+  "ticker": "NBIS",
+  "cik": "0001513845",
+  "form": "6-K",
+  "primary_document": "nbis-20261112x6k.htm",
+  "filing_date": "2026-11-12",
+  "documents": [
+   "nbis-ex99d1.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-117972",
+  "ticker": "NOK",
+  "cik": "0000924613",
+  "form": "6-K",
+  "primary_document": "tm2628115d1_6k.htm",
+  "filing_date": "2026-10-22",
+  "documents": [
+   "tm2628115d1_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-124366",
+  "ticker": "NOK",
+  "cik": "0000924613",
+  "form": "6-K",
+  "primary_document": "tm2629353d1_6k.htm",
+  "filing_date": "2026-11-09",
+  "documents": [
+   "tm2629353d1_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-126794",
+  "ticker": "NOK",
+  "cik": "0000924613",
+  "form": "6-K",
+  "primary_document": "tm2629738d1_6k.htm",
+  "filing_date": "2026-11-13",
+  "documents": [
+   "tm2629738d1_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-132970",
+  "ticker": "NOK",
+  "cik": "0000924613",
+  "form": "6-K",
+  "primary_document": "tm2630981d1_6k.htm",
+  "filing_date": "2026-12-01",
+  "documents": [
+   "tm2630981d1_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-135481",
+  "ticker": "NOK",
+  "cik": "0000924613",
+  "form": "6-K",
+  "primary_document": "tm2631494d1_6k.htm",
+  "filing_date": "2026-12-08",
+  "documents": [
+   "tm2631494d1_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-139382",
+  "ticker": "NOK",
+  "cik": "0000924613",
+  "form": "6-K",
+  "primary_document": "tm2632446d1_6k.htm",
+  "filing_date": "2026-12-21",
+  "documents": [
+   "tm2632446d1_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-004385",
+  "ticker": "NVMI",
+  "cik": "0001109345",
+  "form": "6-K",
+  "primary_document": "zk2636060.htm",
+  "filing_date": "2026-09-02",
+  "documents": [
+   "zk2636060.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-004775",
+  "ticker": "NVMI",
+  "cik": "0001109345",
+  "form": "6-K",
+  "primary_document": "zk2636227.htm",
+  "filing_date": "2026-10-15",
+  "documents": [
+   "zk2636227.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-004951",
+  "ticker": "NVMI",
+  "cik": "0001109345",
+  "form": "6-K",
+  "primary_document": "zk2636293.htm",
+  "filing_date": "2026-11-02",
+  "documents": [
+   "zk2636293.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-005034",
+  "ticker": "NVMI",
+  "cik": "0001109345",
+  "form": "6-K",
+  "primary_document": "zk2636340.htm",
+  "filing_date": "2026-11-05",
+  "documents": [
+   "zk2636340.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-005111",
+  "ticker": "NVMI",
+  "cik": "0001109345",
+  "form": "6-K",
+  "primary_document": "zk2636368.htm",
+  "filing_date": "2026-11-10",
+  "documents": [
+   "zk2636368.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-005794",
+  "ticker": "NVMI",
+  "cik": "0001109345",
+  "form": "6-K",
+  "primary_document": "zk2636686.htm",
+  "filing_date": "2026-12-21",
+  "documents": [
+   "zk2636686.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-397926",
+  "ticker": "SIMO",
+  "cik": "0001329394",
+  "form": "6-K",
+  "primary_document": "d69293d6k.htm",
+  "filing_date": "2026-09-22",
+  "documents": [
+   "d69293dex991.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-417926",
+  "ticker": "SIMO",
+  "cik": "0001329394",
+  "form": "6-K",
+  "primary_document": "d140905d6k.htm",
+  "filing_date": "2026-10-08",
+  "documents": [
+   "d140905dex991.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-424083",
+  "ticker": "SIMO",
+  "cik": "0001329394",
+  "form": "6-K",
+  "primary_document": "d413725d6k.htm",
+  "filing_date": "2026-10-16",
+  "documents": [
+   "d413725dex991.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-436478",
+  "ticker": "SIMO",
+  "cik": "0001329394",
+  "form": "6-K",
+  "primary_document": "d135156d6k.htm",
+  "filing_date": "2026-10-29",
+  "documents": [
+   "d135156dex991.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-473064",
+  "ticker": "SIMO",
+  "cik": "0001329394",
+  "form": "6-K",
+  "primary_document": "d154283d6k.htm",
+  "filing_date": "2026-11-24",
+  "documents": [
+   "d154283d6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-122935",
+  "ticker": "SONY",
+  "cik": "0000313838",
+  "form": "6-K",
+  "primary_document": "tm2628525d4_6k.htm",
+  "filing_date": "2026-11-05",
+  "documents": [
+   "tm2628525d4_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-122964",
+  "ticker": "SONY",
+  "cik": "0000313838",
+  "form": "6-K",
+  "primary_document": "tm2628525d5_6k.htm",
+  "filing_date": "2026-11-05",
+  "documents": [
+   "tm2628525d5_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-123129",
+  "ticker": "SONY",
+  "cik": "0000313838",
+  "form": "6-K",
+  "primary_document": "tm2628525d6_6k.htm",
+  "filing_date": "2026-11-05",
+  "documents": [
+   "tm2628525d6_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-125990",
+  "ticker": "SONY",
+  "cik": "0000313838",
+  "form": "6-K",
+  "primary_document": "tm2629459d1_6k.htm",
+  "filing_date": "2026-11-12",
+  "documents": [
+   "tm2629459d1_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-126552",
+  "ticker": "SONY",
+  "cik": "0000313838",
+  "form": "6-K",
+  "primary_document": "tm2629459d2_6k.htm",
+  "filing_date": "2026-11-13",
+  "documents": [
+   "tm2629459d2_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-134157",
+  "ticker": "SONY",
+  "cik": "0000313838",
+  "form": "6-K",
+  "primary_document": "tm2631085d1_6k.htm",
+  "filing_date": "2026-12-03",
+  "documents": [
+   "tm2631085d1_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001104659-26-136797",
+  "ticker": "SONY",
+  "cik": "0000313838",
+  "form": "6-K",
+  "primary_document": "tm2631656d1_6k.htm",
+  "filing_date": "2026-12-14",
+  "documents": [
+   "tm2631656d1_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-454312",
+  "ticker": "SONY",
+  "cik": "0000313838",
+  "form": "6-K",
+  "primary_document": "d148641d6k.htm",
+  "filing_date": "2026-11-10",
+  "documents": [
+   "d148641d6k.htm"
+  ]
+ },
+ {
+  "accession": "0000932787-26-000096",
+  "ticker": "STM",
+  "cik": "0000932787",
+  "form": "6-K",
+  "primary_document": "c3422c-nov92026xdisclosure.htm",
+  "filing_date": "2026-11-09",
+  "documents": [
+   "c3422c-nov92026xdisclosure.htm"
+  ]
+ },
+ {
+  "accession": "0000947871-26-001013",
+  "ticker": "STM",
+  "cik": "0000932787",
+  "form": "6-K",
+  "primary_document": "ss7060521_6k.htm",
+  "filing_date": "2026-11-12",
+  "documents": [
+   "ss7060521_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000947871-26-001014",
+  "ticker": "STM",
+  "cik": "0000932787",
+  "form": "6-K",
+  "primary_document": "ss7060524_6k.htm",
+  "filing_date": "2026-11-12",
+  "documents": [
+   "ss7060524_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000947871-26-001024",
+  "ticker": "STM",
+  "cik": "0000932787",
+  "form": "6-K",
+  "primary_document": "ss7071410_6k.htm",
+  "filing_date": "2026-11-16",
+  "documents": [
+   "ss7071410_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000947871-26-001042",
+  "ticker": "STM",
+  "cik": "0000932787",
+  "form": "6-K",
+  "primary_document": "ss7095704_6k.htm",
+  "filing_date": "2026-11-23",
+  "documents": [
+   "ss7095704_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000947871-26-001067",
+  "ticker": "STM",
+  "cik": "0000932787",
+  "form": "6-K",
+  "primary_document": "ss7115081_6k.htm",
+  "filing_date": "2026-11-30",
+  "documents": [
+   "ss7115081_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000947871-26-001078",
+  "ticker": "STM",
+  "cik": "0000932787",
+  "form": "6-K",
+  "primary_document": "ss7129141_6k.htm",
+  "filing_date": "2026-12-03",
+  "documents": [
+   "ss7129141_6k.htm"
+  ]
+ },
+ {
+  "accession": "0000947871-26-001103",
+  "ticker": "STM",
+  "cik": "0000932787",
+  "form": "6-K",
+  "primary_document": "ss7174417_6k-1.htm",
+  "filing_date": "2026-12-16",
+  "documents": [
+   "ss7174417_6k-1.htm"
+  ]
+ },
+ {
+  "accession": "0000947871-26-001106",
+  "ticker": "STM",
+  "cik": "0000932787",
+  "form": "6-K",
+  "primary_document": "ss7174419_6k-2.htm",
+  "filing_date": "2026-12-16",
+  "documents": [
+   "ss7174419_6k-2.htm",
+   "ss7174419_ex0401.htm"
+  ]
+ },
+ {
+  "accession": "0000947871-26-001112",
+  "ticker": "STM",
+  "cik": "0000932787",
+  "form": "6-K",
+  "primary_document": "ss7187411_6k.htm",
+  "filing_date": "2026-12-21",
+  "documents": [
+   "ss7187411_6k.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-004559",
+  "ticker": "TSEM",
+  "cik": "0000928876",
+  "form": "6-K",
+  "primary_document": "zk2636140.htm",
+  "filing_date": "2026-09-23",
+  "documents": [
+   "zk2636140.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-004752",
+  "ticker": "TSEM",
+  "cik": "0000928876",
+  "form": "6-K",
+  "primary_document": "zk2636221.htm",
+  "filing_date": "2026-10-13",
+  "documents": [
+   "zk2636221.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-004755",
+  "ticker": "TSEM",
+  "cik": "0000928876",
+  "form": "6-K",
+  "primary_document": "zk2636218.htm",
+  "filing_date": "2026-10-13",
+  "documents": [
+   "zk2636218.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-004761",
+  "ticker": "TSEM",
+  "cik": "0000928876",
+  "form": "6-K",
+  "primary_document": "zk2636219.htm",
+  "filing_date": "2026-10-13",
+  "documents": [
+   "exhibit_99-1.htm",
+   "exhibit_99-2.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-004949",
+  "ticker": "TSEM",
+  "cik": "0000928876",
+  "form": "6-K",
+  "primary_document": "zk2636309.htm",
+  "filing_date": "2026-11-02",
+  "documents": [
+   "exhibit_99-1.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-004972",
+  "ticker": "TSEM",
+  "cik": "0000928876",
+  "form": "6-K",
+  "primary_document": "zk2636316.htm",
+  "filing_date": "2026-11-03",
+  "documents": [
+   "zk2636316.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-005369",
+  "ticker": "TSEM",
+  "cik": "0000928876",
+  "form": "6-K",
+  "primary_document": "zk2636493.htm",
+  "filing_date": "2026-11-25",
+  "documents": [
+   "zk2636493.htm"
+  ]
+ },
+ {
+  "accession": "0001178913-26-005440",
+  "ticker": "TSEM",
+  "cik": "0000928876",
+  "form": "6-K",
+  "primary_document": "zk2636521.htm",
+  "filing_date": "2026-12-01",
+  "documents": [
+   "zk2636521.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000660",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsm-monthend6kx20260924.htm",
+  "filing_date": "2026-09-24",
+  "documents": [
+   "tsm-monthend6kx20260924.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000680",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsm-revenue20261008.htm",
+  "filing_date": "2026-10-08",
+  "documents": [
+   "tsm-revenue20261008.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000726",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsm-20261015x6k.htm",
+  "filing_date": "2026-10-15",
+  "documents": [
+   "a3q26e_withguidancexfinal.htm",
+   "a3q26presentatione.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000728",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsm-monthend6kx20261022.htm",
+  "filing_date": "2026-10-22",
+  "documents": [
+   "tsm-monthend6kx20261022.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000796",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsm-revenue20261110.htm",
+  "filing_date": "2026-11-10",
+  "documents": [
+   "tsm-revenue20261110.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000797",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsm-boardx202611xx.htm",
+  "filing_date": "2026-11-10",
+  "documents": [
+   "tsm-boardx202611xx.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000800",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "a20261112statementregardin.htm",
+  "filing_date": "2026-11-12",
+  "documents": [
+   "a20261112statementregardin.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000801",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsm-fsx20261113x6k.htm",
+  "filing_date": "2026-11-13",
+  "documents": []
+ },
+ {
+  "accession": "0001046179-26-000805",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsm-monthend6kx20261125.htm",
+  "filing_date": "2026-11-25",
+  "documents": [
+   "tsm-monthend6kx20261125.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000807",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsm-dividendadjustmentx202.htm",
+  "filing_date": "2026-11-25",
+  "documents": [
+   "tsm-dividendadjustmentx202.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000870",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsm-revenue20261210.htm",
+  "filing_date": "2026-12-10",
+  "documents": [
+   "tsm-revenue20261210.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000876",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsmcazagm20261216.htm",
+  "filing_date": "2026-12-16",
+  "documents": [
+   "tsmcazagm20261216.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000878",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "a20261217.htm",
+  "filing_date": "2026-12-17",
+  "documents": [
+   "a20261217.htm"
+  ]
+ },
+ {
+  "accession": "0001046179-26-000884",
+  "ticker": "TSM",
+  "cik": "0001046179",
+  "form": "6-K",
+  "primary_document": "tsm-monthend6kx20261223.htm",
+  "filing_date": "2026-12-23",
+  "documents": [
+   "tsm-monthend6kx20261223.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-413417",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K/A",
+  "primary_document": "copy_of_6k_on_10052026.htm",
+  "filing_date": "2026-10-05",
+  "documents": [
+   "umc-ex99_1.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-414888",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_10062026.htm",
+  "filing_date": "2026-10-06",
+  "documents": [
+   "umc-ex99.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-419602",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_10132026.htm",
+  "filing_date": "2026-10-13",
+  "documents": [
+   "umc-ex99.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-429369",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_10232026.htm",
+  "filing_date": "2026-10-23",
+  "documents": [
+   "umc-ex99.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-434992",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_10282026.htm",
+  "filing_date": "2026-10-28",
+  "documents": [
+   "umc-ex99.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-435003",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "2026q3_quarterly_reports.htm",
+  "filing_date": "2026-10-28",
+  "documents": []
+ },
+ {
+  "accession": "0001193125-26-444403",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_11032026.htm",
+  "filing_date": "2026-11-03",
+  "documents": [
+   "umc-ex99_1.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-448404",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_11052026.htm",
+  "filing_date": "2026-11-05",
+  "documents": [
+   "umc-ex99_1.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-456932",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_11122026.htm",
+  "filing_date": "2026-11-12",
+  "documents": [
+   "umc-ex99.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-464702",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_11172026.htm",
+  "filing_date": "2026-11-17",
+  "documents": [
+   "umc-ex99.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-487665",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_12042026.htm",
+  "filing_date": "2026-12-04",
+  "documents": [
+   "umc-ex99.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-492561",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_12102026.htm",
+  "filing_date": "2026-12-10",
+  "documents": [
+   "umc-ex99.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-495184",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_12142026.htm",
+  "filing_date": "2026-12-14",
+  "documents": [
+   "umc-ex99.htm"
+  ]
+ },
+ {
+  "accession": "0001193125-26-498401",
+  "ticker": "UMC",
+  "cik": "0001033767",
+  "form": "6-K",
+  "primary_document": "6k_on_12162026.htm",
+  "filing_date": "2026-12-16",
+  "documents": [
+   "umc-ex99.htm"
+  ]
+ }
+]
