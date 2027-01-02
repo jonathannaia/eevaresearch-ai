@@ -22,6 +22,7 @@ from src.data_access.taiwan.amounts import (
     parse_filed_amount,
     unit_from_label,
 )
+from src.data_access.taiwan.codes import parse_stock_code
 from src.data_access.taiwan.dates import (
     YearMonth,
     find_filed_dates,
@@ -611,6 +612,18 @@ def test_a_correction_and_an_unreadable_earlier_filing_date():
     assert dated.is_amendment
 
 
+# -- stock codes -------------------------------------------------------------
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("2330", "2330"), (" 3105 ", "3105"), ("00878", "00878"), ("2881A", "2881A"),
+    ("233", None), ("2330.TW", None), ("tsmc", None), ("", None), (None, None), (2330, None),
+    ("２３３０", None),  # full-width digits are not folded: the code is kept exactly as filed
+])
+def test_a_stock_code_is_four_to_six_digits_or_capitals(text, expected):
+    assert parse_stock_code(text) == expected
+
+
 # -- no I/O and not wired --------------------------------------------------
 
 _FORBIDDEN_MODULES = ("requests", "httpx", "aiohttp", "urllib", "http", "socket", "ssl", "sqlite3",
@@ -635,14 +648,27 @@ def test_the_taiwan_package_does_no_io():
                 assert node.func.id not in ("open", "eval", "exec", "__import__"), path.name
 
 
-def test_nothing_outside_the_package_and_its_tests_imports_it():
-    users = []
+def _taiwan_parser_imports(path):
+    names = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.add(node.module)
+    return {n for n in names if n == "src.data_access.taiwan" or n.startswith("src.data_access.taiwan.")}
+
+
+def test_only_the_t1_openapi_client_imports_it():
+    """T1 (src/data_access/taiwan_openapi/, dormant) is the parsers' one
+    user. No worker, page or script reads them directly."""
+    client_package = ROOT / "src/data_access/taiwan_openapi"
+    users = set()
     for folder in ("src", "scripts", "app.py"):
         base = ROOT / folder
         paths = [base] if base.is_file() else base.rglob("*.py")
         for path in paths:
             if PACKAGE in path.parents:
                 continue
-            if "data_access.taiwan" in path.read_text(encoding="utf-8"):
-                users.append(str(path.relative_to(ROOT)))
-    assert users == []
+            if _taiwan_parser_imports(path):
+                users.add(str(path.relative_to(ROOT)))
+    assert users and all(client_package in (ROOT / u).parents for u in users), users

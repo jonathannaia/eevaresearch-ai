@@ -225,7 +225,9 @@ and module docstrings instead, and in a large number of unmerged branches.
 `EDGE_RESEARCH_AGENT_PUBLICATION_KILL_SWITCH_ENABLED`
 
 **Dormant:** `EDGE_R2_*` (5), `EDGE_REMOTE_CACHE_ENABLED`,
-`EDGE_MARKET_DATA_API_KEY`, `EDGE_EVIDENCE_SOURCE_API_KEY`
+`EDGE_MARKET_DATA_API_KEY`, `EDGE_EVIDENCE_SOURCE_API_KEY`,
+`EDGE_TWSE_TPEX_OPENAPI_ENABLED` (Taiwan T1 OpenAPI client; off, read only by
+`scripts/twse_tpex_openapi_dry_run.py`)
 
 **Test-only:** `EEVARESEARCH_PG_TEST_PASSWORD`
 

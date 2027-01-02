@@ -245,6 +245,14 @@ class Settings:
     edinet_filing_candidate_shadow_enabled: bool = field(
         default_factory=lambda: _parse_beta_auth_enabled("EDGE_EDINET_FILING_CANDIDATE_SHADOW_ENABLED")
     )
+    # Taiwan T1 (design/research/taiwan-coverage.md, section 9): the
+    # read-only TWSE/TPEx OpenAPI client in src/data_access/taiwan_openapi/.
+    # Off by default, and with it off the client makes no request at all.
+    # Its only caller is scripts/twse_tpex_openapi_dry_run.py; nothing in a
+    # worker or a page reads it, and nothing is stored.
+    twse_tpex_openapi_enabled: bool = field(
+        default_factory=lambda: _parse_beta_auth_enabled("EDGE_TWSE_TPEX_OPENAPI_ENABLED")
+    )
     # Gated market-news source expansion (design/DECISIONS.md) — the
     # single allow-list gate for src.data_access.daily_news.
     # source_registry.GATED_MARKET_NEWS_SOURCE_REGISTRY (currently:

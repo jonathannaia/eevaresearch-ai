@@ -8021,3 +8021,72 @@ identity. They stay discovery stubs: never scanned, never coverage.
 "Being added" for its TWSE filings. The Taiwan entry records
 `same_company_as="edgar:TSM"`: one company with two identities, not a
 new company (research document, section 7).
+
+## 2027-01-02: Taiwan T1: the TWSE/TPEx OpenAPI client, dormant; whole-endpoint fail-closed
+
+Step T1 of the Taiwan build plan (`design/research/taiwan-coverage.md`,
+section 9). It adds a read-only client for the six endpoints (daily
+material information, monthly revenue and company basics, for each of
+TWSE and TPEx) and a dry-run script, both behind
+`EDGE_TWSE_TPEX_OPENAPI_ENABLED` (off). TWSE has not yet answered the T0
+questions, so the flag stays off and no live call has been made: not in
+tests, not in a script run. No ingestion, no persistence, and no worker
+or page uses it.
+
+**Its own package, `src/data_access/taiwan_openapi/`.** The T2 parsers
+in `src/data_access/taiwan/` stay pure (their no-I/O test is unchanged).
+The client is their one user, and a test pins that nothing but
+`scripts/twse_tpex_openapi_dry_run.py` uses the client. Every date, time,
+code and amount is read by a T2 parser. The stock-code check moved into
+T2 (`codes.parse_stock_code`) so that the client and the revenue parser
+share one rule.
+
+**With the flag off, nothing is sent.** `read()` returns "unavailable
+(disabled)" and no HTTP session is created. Importing the modules sends
+nothing either.
+
+**Per run, one read per endpoint.** A second read of the same endpoint
+in one run is refused without a request, even after a failed first read.
+A request may be retried once, and only after a network error, where no
+response arrived (a timeout or a failed connection). An HTTP error
+status, a body that is not JSON, or a schema failure is never retried.
+Redirects are not followed, so a 3xx is a failed read: we read only the
+URLs named here. **Rejected:** a retry loop with backoff. The source
+publishes once a day, so a second try within seconds is the most that
+can help, and more only loads a public service that publishes no rate
+limit.
+
+**Whole-endpoint fail-closed.** A missing or renamed key in any row, a
+value that is not a string, or a value we key or time on that a T2
+parser cannot read, makes the whole endpoint unavailable, with no
+records. **Rejected:** skipping the bad row and returning the rest. A
+partial table looks like a complete one, and a missing row would later
+read as "this company filed nothing today". A rename counts as a missing
+key. TWSE's subject key `"主旨 "` losing its trailing space fails the
+check: we don't accept both spellings, because a schema change should
+be reviewed, not absorbed. The failure names the missing key and any
+key not seen on 2027-01-02, which is what a rename looks like. All 4,076
+rows of the six payloads saved on 2027-01-02 pass the check.
+
+**"Read fine, zero items" is not "the read failed".** An empty array is
+EMPTY: a good read with zero items (TWSE's table can be empty after a
+day with no filings). A failed read has no item count at all, never 0.
+
+**JSON only.** The response must be `Content-Type: application/json`,
+UTF-8, and a JSON array of objects. A maintenance page served with
+HTTP 200 is a failed read.
+
+**Values kept optional.** Where T2 reads a value as absent, the row
+still passes. The case seen so far: an empty revenue percentage, printed
+where the base was zero. On 2027-01-02, 8 of 1,990 revenue rows had no
+year-on-year percentage.
+
+**Last-Modified is recorded with every read.** It is kept as received
+and in UTC. An absent header, or one with no time zone, is not guessed,
+and it does not fail the read: it is metadata about the batch, not the
+data. Two weeks of it will pin the batch times (section 2.1: TWSE
+about 21:24 UTC, TPEx about 15:30 UTC).
+
+**Company basics: identity and dates only.** The payloads also carry
+chairmen, spokespeople and contact details. The client never reads them,
+and the fixture leaves them out.
