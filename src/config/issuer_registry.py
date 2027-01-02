@@ -97,14 +97,18 @@ def _stub(
     theme: str | None,
     layer: str,
     normalization_status: str,
+    primary_ticker: str | None = None,
 ) -> Issuer:
+    # issuer_id always keeps the seed list's own ticker, even where that
+    # ticker turned out to be wrong, so the id never changes; a corrected
+    # ticker goes in primary_ticker.
     return Issuer(
         issuer_id=f"stub:{seed_ticker}",
         legal_name=legal_name,
         country_or_jurisdiction=country_or_jurisdiction,
         coverage_state=CoverageState.DISCOVERED,
         lifecycle_state=LifecycleState.ACTIVE,
-        primary_ticker=seed_ticker,
+        primary_ticker=primary_ticker or seed_ticker,
         primary_exchange=primary_exchange,
         identifiers={},  # never invented — see module docstring
         themes=(theme,) if theme else (),
@@ -152,14 +156,15 @@ DISCOVERY_STUBS: tuple[Issuer, ...] = (
         ),
     ),
     _stub(
-        seed_ticker="3363.TW", legal_name="FOCI",
-        country_or_jurisdiction="Taiwan (inferred from ticker suffix — unverified)",
-        primary_exchange="Taiwan Stock Exchange (inferred from ticker suffix — unverified)",
+        seed_ticker="3363.TW", legal_name="FOCI", primary_ticker="3363.TWO",
+        country_or_jurisdiction="Taiwan (verified: exchange company basics, 2027-01-02)",
+        primary_exchange="Taipei Exchange (TPEx) — verified against TPEx company basics, 2027-01-02",
         seed_category="Interconnect/photonics", theme="photonics", layer="interconnect",
         normalization_status=(
-            "No Taiwan (TWSE/MOPS) source adapter exists. 'FOCI' is the name "
-            "given in the seed list, not independently confirmed as the exact "
-            "official legal name."
+            "No Taiwan (TWSE/MOPS) source adapter exists. The seed list's "
+            "'3363.TW' (a TWSE suffix) was wrong: FOCI (上詮光纖通信) is listed "
+            "on TPEx. 'FOCI' is TPEx's official English short name. Superseded "
+            "by the planned Taiwan identity tw:3363 in src/config/taiwan_issuers.py."
         ),
     ),
     _stub(
@@ -175,10 +180,13 @@ DISCOVERY_STUBS: tuple[Issuer, ...] = (
     ),
     _stub(
         seed_ticker="3037.TW", legal_name="Unimicron",
-        country_or_jurisdiction="Taiwan (inferred from ticker suffix — unverified)",
-        primary_exchange="Taiwan Stock Exchange (inferred from ticker suffix — unverified)",
+        country_or_jurisdiction="Taiwan (verified: exchange company basics, 2027-01-02)",
+        primary_exchange="Taiwan Stock Exchange (TWSE) — verified against TWSE company basics, 2027-01-02",
         seed_category="Advanced packaging", theme=None, layer="advanced-packaging",
-        normalization_status="No Taiwan (TWSE/MOPS) source adapter exists.",
+        normalization_status=(
+            "No Taiwan (TWSE/MOPS) source adapter exists. Superseded by the planned "
+            "Taiwan identity tw:3037 in src/config/taiwan_issuers.py."
+        ),
     ),
     _stub(
         seed_ticker="011070.KS", legal_name="LG Innotek",
@@ -204,18 +212,26 @@ DISCOVERY_STUBS: tuple[Issuer, ...] = (
         ),
     ),
     _stub(
-        seed_ticker="3105.TW", legal_name="WIN Semiconductors",
-        country_or_jurisdiction="Taiwan (inferred from ticker suffix — unverified)",
-        primary_exchange="Taiwan Stock Exchange (inferred from ticker suffix — unverified)",
+        seed_ticker="3105.TW", legal_name="WIN Semiconductors", primary_ticker="3105.TWO",
+        country_or_jurisdiction="Taiwan (verified: exchange company basics, 2027-01-02)",
+        primary_exchange="Taipei Exchange (TPEx) — verified against TPEx company basics, 2027-01-02",
         seed_category="Foundry/manufacturing", theme=None, layer="semiconductor-foundry",
-        normalization_status="No Taiwan (TWSE/MOPS) source adapter exists.",
+        normalization_status=(
+            "No Taiwan (TWSE/MOPS) source adapter exists. The seed list's "
+            "'3105.TW' (a TWSE suffix) was wrong: WIN Semiconductors (穩懋半導體) "
+            "is listed on TPEx. Superseded by the planned Taiwan identity "
+            "tw:3105 in src/config/taiwan_issuers.py."
+        ),
     ),
     _stub(
         seed_ticker="6451.TW", legal_name="Shunsin",
-        country_or_jurisdiction="Taiwan (inferred from ticker suffix — unverified)",
-        primary_exchange="Taiwan Stock Exchange (inferred from ticker suffix — unverified)",
+        country_or_jurisdiction="Taiwan (verified: exchange company basics, 2027-01-02)",
+        primary_exchange="Taiwan Stock Exchange (TWSE) — verified against TWSE company basics, 2027-01-02",
         seed_category="Foundry/manufacturing", theme=None, layer="semiconductor-foundry",
-        normalization_status="No Taiwan (TWSE/MOPS) source adapter exists.",
+        normalization_status=(
+            "No Taiwan (TWSE/MOPS) source adapter exists. Superseded by the planned "
+            "Taiwan identity tw:6451 in src/config/taiwan_issuers.py."
+        ),
     ),
     _stub(
         seed_ticker="XFAB.PA", legal_name="XFAB.PA (name not given in seed list)",
@@ -270,10 +286,13 @@ DISCOVERY_STUBS: tuple[Issuer, ...] = (
     ),
     _stub(
         seed_ticker="6830.TW", legal_name="Msscorps",
-        country_or_jurisdiction="Taiwan (inferred from ticker suffix — unverified)",
-        primary_exchange="Taiwan Stock Exchange (inferred from ticker suffix — unverified)",
+        country_or_jurisdiction="Taiwan (verified: exchange company basics, 2027-01-02)",
+        primary_exchange="Taiwan Stock Exchange (TWSE) — verified against TWSE company basics, 2027-01-02",
         seed_category="Materials/components", theme=None, layer="semiconductor-materials",
-        normalization_status="No Taiwan (TWSE/MOPS) source adapter exists.",
+        normalization_status=(
+            "No Taiwan (TWSE/MOPS) source adapter exists. Superseded by the planned "
+            "Taiwan identity tw:6830 in src/config/taiwan_issuers.py."
+        ),
     ),
     _stub(
         seed_ticker="AXTI", legal_name="AXTI (name not given in seed list)",

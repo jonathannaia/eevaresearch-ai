@@ -70,11 +70,16 @@ def test_coverage_page_shows_both_seed_and_discovery_tables_with_expected_row_co
     metrics test above."""
     from src.config.issuer_registry import DISCOVERY_STUBS, SEED_ISSUERS
 
+    from src.config.taiwan_issuers import PLANNED_TAIWAN_ISSUERS
+
     at = _run()
-    assert len(at.dataframe) == 2
-    seed_table, discovery_table = at.dataframe[0].value, at.dataframe[1].value
+    assert len(at.dataframe) == 3
+    seed_table, discovery_table, planned_table = (df.value for df in at.dataframe)
     assert len(seed_table) == len(SEED_ISSUERS)
     assert len(discovery_table) == len(DISCOVERY_STUBS)
+    # The planned Taiwan identities (admin only), 2027-01-02.
+    assert len(planned_table) == len(PLANNED_TAIWAN_ISSUERS)
+    assert set(planned_table["Source enabled"]) == {"No"}
     assert len(seed_table) > 0 and len(discovery_table) > 0
 
 
