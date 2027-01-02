@@ -7957,3 +7957,67 @@ Material Definitive Agreement."), which restates the headline. It now
 starts at the filing's own event sentence. This affects new builds only:
 13 of 14 fallback cards in the snapshot gain the event sentence, and
 Modine (Watchlist) gets no card text.
+
+## 2027-01-02: Taiwan on Coverage as a planned market; Taiwan identities (T3)
+
+Step T3 of the Taiwan build plan (`design/research/taiwan-coverage.md`,
+section 9). It adds identities only: no source, scan, ingestion or
+publishing.
+
+**Taiwan is listed on Coverage as a planned market.** This replaces the
+2026-12-18 rule ("Taiwan appears only once a Taiwan company is in the
+tracked universe"). The owner has now decided on Taiwan coverage: the
+T0 questions have gone to TWSE and TPEx, and these 40 companies are the
+planned list. Customers see a Taiwan section with each company's code,
+our display name, its exchange (TWSE or TPEx) and "Being added". Nothing
+is measured for Taiwan, so every company is "Being added" by definition,
+and Taiwan has no "last successful scan" line. A failed or empty
+coverage read still makes the whole page "unavailable": the planned list
+never stands in for a read. Admins also see a table of the internal
+fields (official names, market history, sector, "Planned", "Source
+enabled: No", what each entry was verified against).
+
+**The identities live in their own module, `src/config/taiwan_issuers.py`,
+not in `SEED_ISSUERS` or `DISCOVERY_STUBS`.** `SEED_ISSUERS` is the
+scanned universe. `DISCOVERY_STUBS` feeds company discovery, the agent
+tools and (for Daily-News stubs) news aliases. Putting the Taiwan names
+in either would start tagging news with them, giving them Company pages,
+or scanning them. **Rejected:** a new `CoverageState.PLANNED`. Every
+check written against the existing states would have had to learn it,
+and the candidate tables' CHECK constraints list the states. A test pins
+that only the customer-coverage logic and the Coverage page import the
+module.
+
+**Key and market.** Each entry is keyed on the stock code (`tw:<code>`),
+because a company that moves from TPEx to TWSE keeps its code.
+`market_history` records only what the exchanges' company-basics data
+shows: the current market and its listing date. An earlier market is not
+recorded unless an official source shows it.
+
+**Names.** The official Chinese name and English short name are copied
+from that data. The exchanges publish no full English legal name, so
+none is given. The display name is ours, reviewed in the PR, and is
+never presented as the legal name. The one-line rationale for each
+company is our unverified opinion. It is in the research document and
+the PR for review, not in code, so it cannot reach a customer.
+
+**Verified against the exchanges' own rows.** Every code, market,
+Chinese name, English short name, listing date and registration country
+is tested against the company-basics rows saved during the research
+(`tests/fixtures/taiwan/company_basics_20270102.json`). The fixture also
+holds each payload's full code list, so a test also shows that each code
+is absent from the other market. All 40 companies had a row, so none was
+left out.
+
+**Stub corrections.** WIN Semiconductors (3105) and FOCI (3363) are
+TPEx-listed. The seed list's `.TW` (TWSE) suffix was wrong, so their
+discovery stubs now say Taipei Exchange, with the ticker `3105.TWO` /
+`3363.TWO`. Each `issuer_id` keeps the seed list's ticker so the id
+never changes. All five Taiwan stubs (also 3037, 6451 and 6830, which
+are TWSE) now say their market was verified and point to the planned
+identity. They stay discovery stubs: never scanned, never coverage.
+
+**TSMC** keeps its live EDGAR coverage (US) and appears under Taiwan as
+"Being added" for its TWSE filings. The Taiwan entry records
+`same_company_as="edgar:TSM"`: one company with two identities, not a
+new company (research document, section 7).

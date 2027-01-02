@@ -91,7 +91,7 @@ def get_jurisdiction_gaps() -> list[str]:
     normalization_status says no source adapter exists for it — derived
     from DISCOVERY_STUBS' own text rather than a separately maintained
     list, so it can't drift out of sync with the registry data. Each
-    country_or_jurisdiction value looks like "Taiwan (inferred from ticker
+    country_or_jurisdiction value looks like "Germany (inferred from ticker
     suffix — unverified)"; only the leading name is kept."""
     gaps: list[str] = []
     for issuer in DISCOVERY_STUBS:

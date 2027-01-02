@@ -23,6 +23,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.config.issuer_registry import DISCOVERY_STUBS, SEED_ISSUERS, source_name_for_seed_issuer
+from src.config.taiwan_issuers import PLANNED_TAIWAN_ISSUERS
 from src.data_access.state_db.coverage_status_repository import InstrumentLaneCoverage
 from src.logic import customer_coverage
 from src.logic.customer_coverage import BEING_ADDED, LIVE, build_customer_coverage, company_status
@@ -116,9 +117,14 @@ def test_every_seed_issuer_is_listed_once_by_market_and_no_discovery_stub_is():
     assert not listed_ids & {s.issuer_id for s in DISCOVERY_STUBS}
 
 
-def test_taiwan_is_not_a_market_because_no_taiwan_company_is_planned():
-    coverage = build_customer_coverage(SEED_ISSUERS, _production_like_rows())
+def test_taiwan_is_a_market_only_through_the_planned_list():
+    # The Taiwan discovery stubs never make it a market; the planned list
+    # does (2027-01-02, "Taiwan on Coverage as a planned market"). The
+    # planned market itself is tested in tests/test_taiwan_issuers.py.
+    coverage = build_customer_coverage(SEED_ISSUERS + DISCOVERY_STUBS, _production_like_rows())
     assert "Taiwan" not in {m.market for m in coverage.markets}
+    planned = build_customer_coverage(SEED_ISSUERS, _production_like_rows(), taiwan=PLANNED_TAIWAN_ISSUERS)
+    assert [m.market for m in planned.markets] == ["US", "Korea", "Japan", "Taiwan"]
 
 
 def test_blocked_never_read_and_missing_companies_are_being_added():
@@ -204,14 +210,14 @@ def test_a_non_admin_sees_companies_and_statuses_and_no_internal_detail():
     measured.assert_not_called()  # the admin read, with its blocking reasons, never runs
 
     rows = _customer_table(at)
-    assert len(rows) == len(SEED_ISSUERS)
+    assert len(rows) == len(SEED_ISSUERS) + len(PLANNED_TAIWAN_ISSUERS)
     assert {tuple(r) for r in rows} == {("Ticker", "Company", "Filing source", "Status")}
     tsm = next(r for r in rows if r["Ticker"] == _UNMAPPED.primary_ticker)
     assert tsm["Status"] == BEING_ADDED
     assert {r["Status"] for r in rows} == {LIVE, BEING_ADDED}
 
     text = _text(at)
-    for heading in ("US", "Korea", "Japan"):
+    for heading in ("US", "Korea", "Japan", "Taiwan"):
         assert heading in text
     for internal in _INTERNAL:
         assert internal not in text, internal
@@ -289,7 +295,7 @@ def test_an_admin_sees_the_diagnostics_unchanged_plus_the_customer_view():
     # … then the customer view, as a customer sees it.
     assert "Customer view" in text
     customer_rows = [r for r in _customer_table(at) if set(r) == {"Ticker", "Company", "Filing source", "Status"}]
-    assert len(customer_rows) == len(SEED_ISSUERS)
+    assert len(customer_rows) == len(SEED_ISSUERS) + len(PLANNED_TAIWAN_ISSUERS)
     assert "Coverage is temporarily unavailable." not in text
 
 

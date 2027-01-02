@@ -31,6 +31,7 @@ import streamlit as st
 
 from src.config.issuer_registry import DISCOVERY_STUBS, SEED_ISSUERS, source_name_for_seed_issuer
 from src.config.ontology import KNOWN_CATEGORY_CONFLICTS
+from src.config.taiwan_issuers import get_planned_taiwan_issuers
 from src.config.issuer_registry import SEED_ISSUERS as _SEED_FOR_NAMES
 from src.logic.issuer_coverage import (
     COVERAGE_STATES,
@@ -314,6 +315,33 @@ def _render_coverage_freshness_panel() -> None:
             )
 
 
+def _planned_taiwan_row(issuer) -> dict:
+    return {
+        "Code": issuer.stock_code,
+        "Market": issuer.market.value,
+        "Market history": "; ".join(f"{m.market.value} from {m.listed_on.isoformat()}" for m in issuer.market_history),
+        "Display name (ours)": issuer.display_name,
+        "English short name (official)": issuer.official_english_short_name,
+        "Chinese name (official)": issuer.official_chinese_name,
+        "Sector": issuer.sector,
+        "Layer(s)": ", ".join(issuer.supply_chain_layers),
+        "Coverage state": issuer.coverage_state,
+        "Source enabled": "No",
+        "Same company as": issuer.same_company_as or "—",
+        "Verified against": issuer.verified_against,
+    }
+
+
+def _render_planned_taiwan() -> None:
+    planned = get_planned_taiwan_issuers()
+    section_header(
+        "Planned: Taiwan",
+        "Identities only. No Taiwan source is enabled; customers see these companies as \"Being added\".",
+    )
+    with st.expander(f"{len(planned)} planned Taiwan companies — no source enabled", expanded=False):
+        st.dataframe([_planned_taiwan_row(i) for i in planned], hide_index=True, width="stretch")
+
+
 def _render_coverage_notes() -> None:
     section_header(
         "Coverage notes",
@@ -373,7 +401,9 @@ def _source_line(scan: customer_coverage.SourceScan) -> str:
 
 
 def _render_customer_view(settings) -> None:
-    coverage = customer_coverage.build_customer_coverage(SEED_ISSUERS, _customer_rows(settings))
+    coverage = customer_coverage.build_customer_coverage(
+        SEED_ISSUERS, _customer_rows(settings), taiwan=get_planned_taiwan_issuers()
+    )
     if coverage is None:
         with st.container(border=True, key="card-customer-coverage-unavailable"):
             st.markdown(_UNAVAILABLE)
@@ -437,6 +467,7 @@ def _render_admin_page() -> None:
     _render_coverage_freshness_panel()
     _render_seed_coverage()
     _render_discovery_queue()
+    _render_planned_taiwan()
     _render_coverage_notes()
 
     section_header("Customer view", "What every non-admin sees on this page.")

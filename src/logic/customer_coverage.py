@@ -26,11 +26,15 @@ whose source has no rows is marked unavailable on its own for the same
 reason. A last-scan time that does not parse is "unavailable", never
 shown as text it cannot vouch for.
 
-Taiwan is not a market here: the registry's Taiwan names are discovery
-stubs (unverified proposals with no source adapter), not planned
-coverage, so listing them would promise something nobody has decided.
-See design/DECISIONS.md, 2026-12-18 "Coverage page: customer view and
-admin view".
+PLANNED MARKETS. Taiwan is listed as a market of planned companies
+(design/DECISIONS.md, 2027-01-02 "Taiwan on Coverage as a planned
+market", which replaces the 2026-12-18 rule that left it out). Its
+companies come from src/config/taiwan_issuers.py, not from the measured
+rows: no Taiwan source is enabled, so every one of them is "Being added"
+by definition, and Taiwan gets no last-scan line because nothing has
+been scanned. Only ticker, display name, exchange and status reach the
+customer; the sector, the official names and the internal state stay in
+the admin view.
 """
 from __future__ import annotations
 
@@ -38,6 +42,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from src.config.issuer_registry import source_name_for_seed_issuer
+from src.config.taiwan_issuers import PLANNED, TaiwanIssuer
 from src.models.issuer import CoverageState, Issuer
 
 LIVE = "Live"
@@ -51,6 +56,11 @@ _SOURCES: tuple[tuple[str, str, str, str], ...] = (
     ("EDINET", "edinet", "EDINET", "Japan"),
 )
 _BY_REGISTRY_SOURCE = {registry: (lane, label, market) for registry, lane, label, market in _SOURCES}
+
+# The planned Taiwan market: its customer-facing source label. Each
+# company's own "Filing source" is its exchange (TWSE or TPEx).
+TAIWAN_MARKET = "Taiwan"
+TAIWAN_SOURCE_LABEL = "TWSE and TPEx"
 
 # States in which the scanner cannot read the company's filings yet.
 _NOT_READ_STATES = frozenset({"Unmapped", "NotExpected"})
@@ -134,14 +144,34 @@ def _source_scan(label: str, lane_rows: list) -> SourceScan:
     return SourceScan(source=label, available=True, last_success_at=newest)
 
 
-def build_customer_coverage(issuers, rows) -> CustomerCoverage | None:
+def _planned_taiwan_market(taiwan: tuple[TaiwanIssuer, ...]) -> MarketCoverage | None:
+    companies = tuple(
+        sorted(
+            (
+                CustomerCompany(ticker=t.stock_code, name=t.display_name, source=t.market.value, status=BEING_ADDED)
+                for t in taiwan
+                # Anything but a planned entry would be a state this
+                # view has no wording for: leave it out, never "Live".
+                if t.coverage_state == PLANNED
+            ),
+            key=lambda c: (c.name.casefold(), c.ticker),
+        )
+    )
+    if not companies:
+        return None
+    return MarketCoverage(market=TAIWAN_MARKET, source=TAIWAN_SOURCE_LABEL, available=True, companies=companies)
+
+
+def build_customer_coverage(issuers, rows, taiwan: tuple[TaiwanIssuer, ...] = ()) -> CustomerCoverage | None:
     """None when coverage cannot be stated at all (failed read, or no
     measured row anywhere). Otherwise every covered company, grouped by
     market in display order, plus one last-scan line per source.
 
     Only issuers in the active tracked universe (CoverageState.SEED) on
     one of the three filing sources are listed: a discovery stub or a
-    deactivated company is not coverage."""
+    deactivated company is not coverage. `taiwan` adds the planned
+    Taiwan market after them, every company "Being added", with no
+    source line of its own (see the module docstring)."""
     if not rows:
         return None
     by_key = {(row.issuer_id, row.lane): row for row in rows}
@@ -174,6 +204,9 @@ def build_customer_coverage(issuers, rows) -> CustomerCoverage | None:
         if companies:
             markets.append(MarketCoverage(market=market, source=label, available=bool(lane_rows), companies=companies))
         sources.append(_source_scan(label, lane_rows))
+    planned = _planned_taiwan_market(tuple(taiwan))
+    if planned is not None:
+        markets.append(planned)
     return CustomerCoverage(markets=tuple(markets), sources=tuple(sources))
 
 
