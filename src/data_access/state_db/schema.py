@@ -52,7 +52,7 @@ from __future__ import annotations
 
 import sqlite3
 
-CURRENT_SCHEMA_VERSION = 26
+CURRENT_SCHEMA_VERSION = 27
 
 _V1_STATEMENTS: tuple[str, ...] = (
     """
@@ -1174,6 +1174,68 @@ _V26_STATEMENTS: tuple[str, ...] = (
 )
 
 
+_V27_STATEMENTS: tuple[str, ...] = (
+    # FPI F2 (design/research/fpi-coverage.md §8): the 6-K content
+    # classifier's results, one row per 6-K and one per announcement in
+    # it. Written only by the shadow step behind
+    # EDGE_EDGAR_6K_CLASSIFIER_SHADOW_ENABLED (off by default), and read
+    # by nothing that publishes: no story, tier or card comes from these
+    # rows until F4.
+    #
+    # A filing row is written for every 6-K whose map has settled,
+    # including one whose read failed or that had no content, so "we read
+    # it and found nothing" (map_status 'no_content', no announcements)
+    # stays apart from "the read failed" ('read_failed', with
+    # map_problem holding a class name, never exception text).
+    #
+    # No text is stored beyond each announcement's title: the rest can be
+    # read again from SEC with source_document and block_ordinal, and what
+    # F3's headline needs is F3's decision.
+    """
+    CREATE TABLE edgar_6k_filings (
+        accession_no TEXT PRIMARY KEY,
+        cik TEXT NOT NULL,
+        form TEXT NOT NULL,
+        filing_date TEXT,
+        primary_document TEXT NOT NULL,
+        map_status TEXT NOT NULL,
+        map_problem TEXT,
+        mapped_at TEXT,
+        announcement_count INTEGER NOT NULL,
+        classifier_version TEXT NOT NULL,
+        classified_at TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX idx_edgar_6k_filings_cik_date ON edgar_6k_filings (cik, filing_date)",
+    # Keyed by accession + announcement index (1-based, the map's block
+    # order). attached_to names another announcement of the same 6-K
+    # that this one supports (an ASML results exhibit, an Arm proxy card).
+    """
+    CREATE TABLE edgar_6k_announcements (
+        accession_no TEXT NOT NULL REFERENCES edgar_6k_filings (accession_no) ON DELETE CASCADE,
+        announcement_index INTEGER NOT NULL,
+        source_document TEXT NOT NULL,
+        document_type TEXT NOT NULL,
+        document_role TEXT NOT NULL,
+        block_kind TEXT NOT NULL,
+        block_ordinal INTEGER NOT NULL,
+        split_marker TEXT,
+        title TEXT NOT NULL,
+        class_key TEXT NOT NULL,
+        category TEXT,
+        matched_term TEXT,
+        matched_in TEXT,
+        attached_to INTEGER,
+        -- The content's own class; differs from class_key only for a
+        -- 6-K/A, whose class_key is 'amendment'.
+        content_class TEXT NOT NULL,
+        PRIMARY KEY (accession_no, announcement_index)
+    )
+    """,
+    "CREATE INDEX idx_edgar_6k_announcements_class ON edgar_6k_announcements (class_key)",
+)
+
+
 _MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1_STATEMENTS),
     (2, _V2_STATEMENTS),
@@ -1201,6 +1263,7 @@ _MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (24, _V24_STATEMENTS),
     (25, _V25_STATEMENTS),
     (26, _V26_STATEMENTS),
+    (27, _V27_STATEMENTS),
 )
 
 

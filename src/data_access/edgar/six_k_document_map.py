@@ -552,6 +552,30 @@ class SixKDocumentMap:
         return asdict(self)
 
 
+def map_from_dict(data: Mapping) -> SixKDocumentMap:
+    """The inverse of SixKDocumentMap.to_dict(), for a map read back from
+    the step's JSON store (F2's classifier reads the maps from there)."""
+    blocks = tuple(
+        ContentBlock(**{**block, "lines": tuple(block.get("lines") or ())})
+        for block in data.get("blocks") or ()
+    )
+    documents = tuple(
+        DocumentNote(**{
+            **note,
+            "preamble": tuple(note.get("preamble") or ()),
+            "signature": tuple(note["signature"]) if note.get("signature") is not None else None,
+        })
+        for note in data.get("documents") or ()
+    )
+    return SixKDocumentMap(
+        status=data["status"],
+        blocks=blocks,
+        documents=documents,
+        problem=data.get("problem"),
+        planned=tuple(data.get("planned") or ()),
+    )
+
+
 def read_failed(problem: str) -> SixKDocumentMap:
     return SixKDocumentMap(status=STATUS_READ_FAILED, problem=problem)
 

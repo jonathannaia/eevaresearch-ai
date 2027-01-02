@@ -1,0 +1,2053 @@
+{
+ "classifier_version": "f2.1",
+ "filings": {
+  "0001973239-26-000062": [
+   {
+    "announcement_index": 1,
+    "title": "Arm Holdings plc Reports Results for the Fourth Quarter and Fiscal Year Ended 2026",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "Arm delivered record-breaking results this quarter and in fiscal 2026. We also launched the Arm AGI CPU, the first Arm-designed chip for the data center.",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "letter to shareholders",
+    "matched_in": "opening",
+    "attached_to": 1
+   }
+  ],
+  "0001973239-26-000113": [
+   {
+    "announcement_index": 1,
+    "title": "Arm Holdings plc Reports Results for the First Quarter of the Fiscal Year Ending 2027",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "Arm delivered a record first quarter, reflecting strong execution across our business and growing demand for the Arm compute platform as AI expands across cloud infrastructure, edge devices and the physical world.",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "letter to shareholders",
+    "matched_in": "opening",
+    "attached_to": 1
+   }
+  ],
+  "0001973239-26-000114": [
+   {
+    "announcement_index": 1,
+    "title": "",
+    "class_key": "not_read",
+    "category": null,
+    "matched_term": null,
+    "matched_in": null,
+    "attached_to": null
+   }
+  ],
+  "0001973239-26-000117": [
+   {
+    "announcement_index": 1,
+    "title": "Arm Holdings plc (incorporated and registered in England and Wales under the Companies Act 2006 with company number 11299879) Notice of 2026 Annual General Meeting",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "ARM HOLDINGS PLC Form of Proxy - Annual General Meeting to be held on 9 September 2026 Kindly Note: This form is issued only to the addressee(s) and is specific to the unique designated account printed hereon. This personalised form is not transferable between different: (i) account holders; or (ii)",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 3,
+    "title": "ADSs: American Depositary Shares. ADS CUSIP No.: 042068205.* ADS Record Date: July 31, 2026. Meeting Specifics: Annual General Meeting of Shareholders to be held on Wednesday, September 9, 2026, at 3:00 p.m. (British Summer Time) (the “Meeting”). Meeting Agenda: Please refer to the Company’s Notice ",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 4,
+    "title": "Annual General Meeting of Shareholders Arm Holdings plc (the “Company”) ADS CUSIP No.: 042068205.* ADS Record Date: July 31, 2026. Meeting Specifics: Annual General Meeting of Shareholders to be held on Wednesday, September 9, 2026, at 3:00 p.m. (British Summer Time) (the “Meeting”). Meeting Agenda:",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 5,
+    "title": "Arm Holdings plc (incorporated and registered in England and Wales under the Companies Act 2006 with company number 11299879) Notice to ADS Holders 2026 Annual General Meeting",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001973239-26-000128": [
+   {
+    "announcement_index": 1,
+    "title": "2026 Arm Holdings plc Annual General Meeting Results",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001973239-26-000135": [
+   {
+    "announcement_index": 1,
+    "title": "Arm Holdings plc Annual Report and Consolidated Financial Statements For the year ended 31 March 2026 (Registered Number: 11299879) Docusign Envelope ID: DC0E0199-5375-8BA4-8265-388D2FFC049E",
+    "class_key": "annual_report",
+    "category": "annual_report_furnished",
+    "matched_term": "annual report",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001973239-26-000141": [
+   {
+    "announcement_index": 1,
+    "title": "Arm Holdings plc Reports Results for the Second Quarter of the Fiscal Year Ending 2027",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "Arm delivered a record second quarter, reflecting strong execution and growing demand for the Arm compute platform. Revenue reached $1.44 billion, up 27% year over year, marking our fifth consecutive quarter of year over year growth exceeding 20%. License and other revenue grew 50% to $773 million, ",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "letter to shareholders",
+    "matched_in": "opening",
+    "attached_to": 1
+   }
+  ],
+  "0001973239-26-000142": [
+   {
+    "announcement_index": 1,
+    "title": "",
+    "class_key": "not_read",
+    "category": null,
+    "matched_term": null,
+    "matched_in": null,
+    "attached_to": null
+   }
+  ],
+  "0001973239-26-000155": [
+   {
+    "announcement_index": 1,
+    "title": "Arm CEO Rene Haas Affirms Long-Term Commitment to Lead Company’s Next Phase of Growth",
+    "class_key": "management_change",
+    "category": "governance_or_management_change",
+    "matched_term": "CEO",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001973239-26-000161": [
+   {
+    "announcement_index": 1,
+    "title": "1 Arm Holdings plc (incorporated and registered in England and Wales under the Companies Act 2006 with company number 11299879) Notice of General Meeting",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "ARM HOLDINGS PLC Form of Proxy - General Meeting to be held on 14 January 2027 Kindly Note: This form is issued only to the addressee(s) and is specific to the unique designated account printed hereon. This personalised form is not transferable between different: (i) account holders; or (ii) uniquel",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 3,
+    "title": "ADSs: American Depositary Shares. ADS CUSIP No.: 042068205.* ADS Record Date: December 22, 2026. Meeting Specifics: General Meeting of Shareholders to be held on Thursday, January 14, 2027 at 3:00 p.m. (Greenwich Mean Time) (the “Meeting”). Meeting Agenda: Please refer to the Company’s Notice to ADS",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 4,
+    "title": "General Meeting of Shareholders Arm Holdings plc (the “Company”) ADS CUSIP No.: 042068205.* ADS Record Date: December 22, 2026. Meeting Specifics: General Meeting of Shareholders to be held on Thursday, January 14, 2027 at 3:00 p.m. (Greenwich Mean Time) (the “Meeting”). Meeting Agenda: Please refer",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 5,
+    "title": "Arm Holdings plc (incorporated and registered in England and Wales under the Companies Act 2006 with company number 11299879) Notice to ADS Holders General Meeting",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0000937966-25-000014": [
+   {
+    "announcement_index": 1,
+    "title": "ASML reports €7.7 billion total net sales and €2.4 billion net income in Q1 2025 2025 total net sales expected to be between €30 billion and €35 billion",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "ASML 2025 First-Quarter Veldhoven, the Netherlands April 16, 2025 ASML reports €7.7 billion total net sales and €2.4 billion net income in Q1 2025 2025 total net sales expected to be between €30 billion and €35 billion Exhibit 99.2",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 3,
+    "title": "ASML - Summary US GAAP Consolidated Statements of Operations Three months ended,",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "statements of operations",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001628280-25-034992": [
+   {
+    "announcement_index": 1,
+    "title": "ASML reports €7.7 billion total net sales and €2.3 billion net income in Q2 2025 Full-year 2025 expected total net sales growth of around 15% with gross margin around 52%",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "ASML 2025 Second-Quarter Veldhoven, the Netherlands July 16, 2025 ASML reports €7.7 billion total net sales and €2.3 billion net income in Q2 2025 Full-year 2025 expected total net sales growth of around 15% with gross margin around 52% Exhibit 99.2",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 3,
+    "title": "Financial Statements US GAAP Q2 2025 Exhibit 99.3",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "financial statements",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 4,
+    "title": "Interim Management Report 4 Our Company 5 ASML Operations Update 8 Risk Factors 10 2025 Second-half Outlook 11 Managing Directors’ Statement Condensed Consolidated Interim Financial Statements 13 Condensed Consolidated Statement of Profit or Loss 14 Condensed Consolidated Statement of Comprehensive ",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "financial statements",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001628280-25-045043": [
+   {
+    "announcement_index": 1,
+    "title": "ASML reports €7.5 billion total net sales and €2.1 billion net income in Q3 2025 Full-year 2025 expected total net sales growth of around 15% with gross margin around 52%",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "ASML 2025 Third-Quarter Veldhoven, the Netherlands October 15, 2025 ASML reports €7.5 billion total net sales and €2.1 billion net income in Q3 2025 Full-year 2025 expected total net sales growth of around 15% with gross margin around 52% Exhibit 99.2",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 3,
+    "title": "Financial Statements US GAAP Q3 2025 Exhibit 99.3",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "financial statements",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001628280-26-003701": [
+   {
+    "announcement_index": 1,
+    "title": "ASML reports €32.7 billion total net sales and €9.6 billion net income in 2025",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "ASML 2025 fourth-quarter and full-year results Veldhoven, the Netherlands January 28, 2026 ASML reports €32.7 billion total net sales and €9.6 billion net income in 2025 ASML expects 2026 total net sales to be between €34 billion and €39 billion, with a gross margin between 51% and 53% Exhibit 99.2",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 3,
+    "title": "Financial Statements US GAAP Q4 2025 Exhibit 99.3",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "financial statements",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001628280-26-011377": [
+   {
+    "announcement_index": 1,
+    "title": "",
+    "class_key": "not_read",
+    "category": null,
+    "matched_term": null,
+    "matched_in": null,
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "ASML publishes 2025 Annual Reports",
+    "class_key": "annual_report",
+    "category": "annual_report_furnished",
+    "matched_term": "annual report",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001628280-26-016671": [
+   {
+    "announcement_index": 1,
+    "title": "ASML publishes agenda Annual General Meeting 2026 Appointment and reappointment of Board of Management members and changes in Supervisory Board announced VELDHOVEN, the Netherlands, March 9, 2026 – Today, ASML Holding NV (ASML) has published the agenda for the 2025 Annual General Meeting (AGM) which",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "Notice ASML AGM 2026 1 Public Notice Annual General Meeting 2026 of ASML Holding N.V. Notice to attend the Annual General Meeting of ASML Holding N.V. (“ASML” or the “Company”) to be held at the TWINSCAN Auditorium, ASML Building 7, De Run 6665, Veldhoven, the Netherlands, on Wednesday 22 April 2026",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 3,
+    "title": "Agenda and explanatory notes ASML AGM 2026 1 Public Agenda for the Annual General Meeting of ASML Holding N.V. (“ASML” or the “Company”) to be held at the TWINSCAN Auditorium, ASML Building 7, De Run 6665, Veldhoven, the Netherlands, on Wednesday 22 April 2026, starting at 10.00 am CET (the “AGM”). ",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001628280-26-025147": [
+   {
+    "announcement_index": 1,
+    "title": "ASML reports €8.8 billion total net sales and €2.8 billion net income in Q1 2026",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "ASML 2026 first-quarter results Veldhoven, the Netherlands April 15, 2026 ASML reports €8.8 billion total net sales and €2.8 billion net income in Q1 2026 ASML now expects 2026 total net sales to be between €36 billion and €40 billion, with a gross margin between 51% and 53% Exhibit 99.2",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 3,
+    "title": "Financial Statements US GAAP Q1 2026 Exhibit 99.3",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "financial statements",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001628280-26-026703": [
+   {
+    "announcement_index": 1,
+    "title": "ASML discloses 2026 AGM results",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001628280-26-048235": [
+   {
+    "announcement_index": 1,
+    "title": "ASML reports €9.3 billion total net sales and €2.9 billion net income in Q2 2026",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "ASML 2026 second-quarter results Veldhoven, the Netherlands July 15, 2026 ASML reports €9.3 billion total net sales and €2.9 billion net income in Q2 2026 ASML increases outlook, expects 2026 total net sales to be between €43 billion and €45 billion, with a gross margin between 54% and 56% Exhibit 9",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 3,
+    "title": "Financial Statements US GAAP Q2 2026 Powering technology forward with you Exhibit 99.3",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "financial statements",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 4,
+    "title": "Powering technology forward with you Statutory Interim Report 2026 Exhibit 99.4",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "interim report",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001628280-26-065813": [
+   {
+    "announcement_index": 1,
+    "title": "ASML reports €11.7 billion total net sales and €5.0 billion net income in Q3 2026",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "ASML 2026 third-quarter results Veldhoven, the Netherlands October 14, 2026 ASML reports €11.7 billion total net sales and €5.0 billion net income in Q3 2026 Full-year 2026 total net sales expected to be between €44 billion and €45 billion, with a gross margin around 56% Exhibit 99.2",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 3,
+    "title": "Financial Statements US GAAP Q3 2026 Powering technology forward with you Exhibit 99.3",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "financial statements",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0000950103-26-010427": [
+   {
+    "announcement_index": 1,
+    "title": "ASE Technology Holding Co., Ltd. Announces Monthly Net Revenues*",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "monthly net revenues",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000950103-26-011351": [
+   {
+    "announcement_index": 1,
+    "title": "ASE Technology Holding Co., Ltd. Reports Its Unaudited Consolidated Financial Results for the Second Quarter of 2026",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000950103-26-011353": [
+   {
+    "announcement_index": 1,
+    "title": "Second Quarter 2026 Earnings Release 30 July, 2026 ASE Technology Holding",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "earnings release",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000950103-26-012092": [
+   {
+    "announcement_index": 1,
+    "title": "ASE Technology Holding Co., Ltd. Announces Monthly Net Revenues*",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "monthly net revenues",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000950103-26-013682": [
+   {
+    "announcement_index": 1,
+    "title": "ASE Technology Holding Co., Ltd. Announces Monthly Net Revenues*",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "monthly net revenues",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000950103-26-015458": [
+   {
+    "announcement_index": 1,
+    "title": "ASE Technology Holding Co., Ltd. Announces Monthly Net Revenues*",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "monthly net revenues",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000950103-26-016323": [
+   {
+    "announcement_index": 1,
+    "title": "Third Quarter 2026 Earnings Release 29 October, 2026 ASE Technology Holding",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "earnings release",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000950103-26-016324": [
+   {
+    "announcement_index": 1,
+    "title": "ASE Technology Holding Co., Ltd. Reports Its Unaudited Consolidated Financial Results for the Third Quarter of 2026",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000950103-26-017186": [
+   {
+    "announcement_index": 1,
+    "title": "ASE Technology Holding Co., Ltd. Announces Monthly Net Revenues*",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "monthly net revenues",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000950103-26-019019": [
+   {
+    "announcement_index": 1,
+    "title": "ASE Technology Holding Co., Ltd. Announces Monthly Net Revenues*",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "monthly net revenues",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-329634": [
+   {
+    "announcement_index": 1,
+    "title": "",
+    "class_key": "not_read",
+    "category": null,
+    "matched_term": null,
+    "matched_in": null,
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-330709": [
+   {
+    "announcement_index": 1,
+    "title": "ASE Technology Holding Co., Ltd. Prices Convertible Bond Offering",
+    "class_key": "financing",
+    "category": "financing_or_debt",
+    "matched_term": "convertible bonds",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-003316": [
+   {
+    "announcement_index": 1,
+    "title": "CAMTEK LTD ___________________________________________ NOTICE OF AN ANNUAL GENERAL MEETING OF SHAREHOLDERS ___________________________________________ TO BE HELD JULY 29, 2026",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-003681": [
+   {
+    "announcement_index": 1,
+    "title": "On July 29, 2026, Camtek Ltd. (the \"Company\") held an Annual General Meeting of Shareholders (the \"Meeting\"). The proxy statement for",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-003975": [
+   {
+    "announcement_index": 1,
+    "title": "CAMTEK ANNOUNCES RESULTS FOR THE SECOND QUARTER OF 2026 Q2 record revenues of $133.2 million; Expects more than 30% growth in H2-26 vs. H1-26 and further growth into 2027",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "announces results",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-004767": [
+   {
+    "announcement_index": 1,
+    "title": "CAMTEK PRE-ANNOUNCES RECORD Q3 REVENUES ABOVE GUIDANCE; PROVIDES RECORD Q4 GUIDANCE AND INITIAL REVENUE OUTLOOK FOR 2027 Q3 revenues expected to be $160-161 million; 2026 revenue guidance at",
+    "class_key": "guidance",
+    "category": "results_forecast",
+    "matched_term": "pre-announces",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-004769": [
+   {
+    "announcement_index": 1,
+    "title": "Camtek at a glance High - end inspection and metrology systems provider for the semiconductor manufacturing market Camtek is a key enabler of AI - driven semiconductor innovation ~ % Revenue CAGR, 2019 – 2025 >$ M Cash, Deposits and Cash Equivalent ~ $ M 2026 E revenues + Employees > Customers, incl",
+    "class_key": "unknown",
+    "category": null,
+    "matched_term": null,
+    "matched_in": null,
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-005000": [
+   {
+    "announcement_index": 1,
+    "title": "CAMTEK ANNOUNCES RESULTS FOR THE THIRD QUARTER OF 2026 Q3 record revenues of $161.3 million; Expects revenues of ~$180 million in Q4 2026;",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "announces results",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001628280-26-076147": [
+   {
+    "announcement_index": 1,
+    "title": "Share buybacks in Ericsson during the period November 23 - November 27, 2026 During the period November 23 - November 27, 2026, Telefonaktiebolaget LM Ericsson(publ)",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share buy-back",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001628280-26-077617": [
+   {
+    "announcement_index": 1,
+    "title": "Share buybacks in Ericsson during the period November 30 – December 4, 2026 During the period November 30 – December 4, 2026, Telefonaktiebolaget LM Ericsson (publ)",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share buy-back",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001628280-26-078748": [
+   {
+    "announcement_index": 1,
+    "title": "Share buybacks in Ericsson during the period December 7 - December 11, 2026 During the period December 7 - December 11, 2026, Telefonaktiebolaget LM Ericsson(publ)",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share buy-back",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001628280-26-078749": [
+   {
+    "announcement_index": 1,
+    "title": "Ericsson appoints Sean Cryan Head of Market Area EMEA",
+    "class_key": "management_change",
+    "category": "governance_or_management_change",
+    "matched_term": "appoints",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001628280-26-080548": [
+   {
+    "announcement_index": 1,
+    "title": "Share buybacks in Ericsson during the period December 14 - December 18, 2026 During the period December 14 - December 18, 2026, Telefonaktiebolaget LM Ericsson (publ) (\"Ericsson\") (LEI code 549300W9JLPW15XIFM52) repurchased own Class B shares",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share buy-back",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001628280-26-081208": [
+   {
+    "announcement_index": 1,
+    "title": "Share buybacks in Ericsson during the period December 21 - December 25, 2026 During the period December 21 - December 25, 2026, Telefonaktiebolaget LM Ericsson (publ) (“Ericsson”) (LEI code 549300W9JLPW15XIFM52) repurchased own Class B shares",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share buy-back",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001171843-26-004076": [
+   {
+    "announcement_index": 1,
+    "title": "Himax Technologies, Inc. to Hold Annual General Meeting on August 12, 2026",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "HIMAX TECHNOLOGIES, INC. NOTICE OF ANNUAL GENERAL MEETING OF MEMBERS NOTICE IS HEREBY GIVEN that the Annual General Meeting of Members (the “Meeting”)",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   },
+   {
+    "announcement_index": 3,
+    "title": "PROXY STATEMENT This Proxy Statement is being furnished pursuant to",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "proxy",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001171843-26-004416": [
+   {
+    "announcement_index": 1,
+    "title": "Himax Technologies, Inc. Announces Proposed Disposal of Investment in Equity-Method Investee",
+    "class_key": "acquisition_disposal",
+    "category": "acquisition_or_disposition",
+    "matched_term": "disposal",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001171843-26-005288": [
+   {
+    "announcement_index": 1,
+    "title": "Himax Technologies, Inc. Reports Second Quarter 2026 Financial Results; Provides Third Quarter 2026 Guidance Q2 2026 Revenue, GM and EPS All Exceeded the Guidance Issued on May 7, 2026",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001171843-26-005436": [
+   {
+    "announcement_index": 1,
+    "title": "Resolutions of the Annual General Meeting of Members",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001171843-26-007146": [
+   {
+    "announcement_index": 1,
+    "title": "Himax Technologies, Inc. Reports Third Quarter 2026 Financial Results; Provides Fourth Quarter 2026 Guidance",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-454337": [
+   {
+    "announcement_index": 1,
+    "title": "On November 10, 2026, ChipMOS TECHNOLOGIES INC. (the “Company”) (Taiwan Stock Exchange: 8150 and Nasdaq: IMOS) held the 20th meeting of its 11th Board of Directors (the “Board”), at which time the following matter was resolved with a public announcement made in Taiwan regarding such resolution:",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "financial statements",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-473004": [
+   {
+    "announcement_index": 1,
+    "title": "ChipMOS to Present at Cathay Securities 2026 Q4 Industry Forum",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "to participate",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-492565": [
+   {
+    "announcement_index": 1,
+    "title": "ChipMOS REPORTS 28.6% YoY INCREASE IN NOVEMBER 2026 REVENUE",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "<month> revenue",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-507315": [
+   {
+    "announcement_index": 1,
+    "title": "The acquisition of machinery equipment and related accessories",
+    "class_key": "routine_purchase",
+    "category": "capex_or_facility_investment",
+    "matched_term": "acquisition of machinery",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-511227": [
+   {
+    "announcement_index": 1,
+    "title": "ChipMOS ANNOUNCES PARTICIPATION IN JTRON TECHNOLOGY’S PRIVATE PLACEMENT AS SEMICONDUCTOR TEST DEMAND OUTPACES CAPACITY STRATEGIC INVESTMENT TO STRENGTHEN TEST EQUIPMENT MAINTENANCE CAPACITY AND SMART MANUFACTURING",
+    "class_key": "acquisition_disposal",
+    "category": "acquisition_or_disposition",
+    "matched_term": "private placement",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-511228": [
+   {
+    "announcement_index": 1,
+    "title": "Announcement of the Board of Directors’ Resolution to Enter into a Syndicated Credit Facility Agreement",
+    "class_key": "financing",
+    "category": "financing_or_debt",
+    "matched_term": "credit facility",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-511229": [
+   {
+    "announcement_index": 1,
+    "title": "The acquisition of real property by way of construction on leased land",
+    "class_key": "routine_purchase",
+    "category": "capex_or_facility_investment",
+    "matched_term": "acquisition of real property",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-513910": [
+   {
+    "announcement_index": 1,
+    "title": "ChipMOS SECURES NT$24.0 BILLION SYNDICATED CREDIT FACILITY TO SUPPORT LONG-TERM GROWTH 7-YEAR FINANCING SUPPORTS CAPACITY EXPANSION AND FURTHER ENHANCES FINANCIAL FLEXIBILITY",
+    "class_key": "financing",
+    "category": "financing_or_debt",
+    "matched_term": "financing",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-105749": [
+   {
+    "announcement_index": 1,
+    "title": "Palantir and Nebius partner to deliver a complete sovereign AI stack to Palantir customers",
+    "class_key": "agreement",
+    "category": "material_agreement",
+    "matched_term": "partnership",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-112824": [
+   {
+    "announcement_index": 1,
+    "title": "Nebius acquires Inferize to strengthen Nebius Token Factory’s production inference stack",
+    "class_key": "acquisition_disposal",
+    "category": "acquisition_or_disposition",
+    "matched_term": "acquires",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-117978": [
+   {
+    "announcement_index": 1,
+    "title": "Nebius secures $3.5 billion financing facility with Citi",
+    "class_key": "financing",
+    "category": "financing_or_debt",
+    "matched_term": "financing",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-126008": [
+   {
+    "announcement_index": 1,
+    "title": "Nebius reports third quarter 2026 financial results",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "Nebius Group Letter to shareholders Q3 2026 Q3 2026 Better payback and prepayments Payback excluding prepayments Expected payback on a revenue basis for 1–3-year comparable deals",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "letter to shareholders",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001104659-26-126238": [
+   {
+    "announcement_index": 1,
+    "title": "Operating and Financial Review and Prospects Three and Nine Months Ended September 30, 2025 and 2026",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "operating and financial review",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "",
+    "class_key": "not_read",
+    "category": null,
+    "matched_term": null,
+    "matched_in": null,
+    "attached_to": 1
+   }
+  ],
+  "0001104659-26-117972": [
+   {
+    "announcement_index": 1,
+    "title": "Interim report Q3 2026 Stock Exchange Release",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "interim report Q<n>",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-124366": [
+   {
+    "announcement_index": 1,
+    "title": "Changes in Nokia Corporation's own shares Stock exchange release 1",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "own shares",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-126794": [
+   {
+    "announcement_index": 1,
+    "title": "Nokia Corporation Managers’ transactions",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "managers' transactions",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "Nokia Corporation Managers’ transactions",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "managers' transactions",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 3,
+    "title": "Nokia Corporation Managers’ transactions",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "managers' transactions",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 4,
+    "title": "Nokia Corporation Managers’ transactions",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "managers' transactions",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 5,
+    "title": "Nokia Corporation Managers’ transactions",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "managers' transactions",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 6,
+    "title": "Nokia Corporation Managers’ transactions",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "managers' transactions",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 7,
+    "title": "Nokia Corporation Managers’ transactions",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "managers' transactions",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-132970": [
+   {
+    "announcement_index": 1,
+    "title": "Nokia Corporation’s Financial Calendar for 2027 Stock exchange release 1 (1)",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "financial calendar",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-135481": [
+   {
+    "announcement_index": 1,
+    "title": "Changes in Nokia Corporation's own shares Stock exchange release",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "own shares",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-139382": [
+   {
+    "announcement_index": 1,
+    "title": "Nokia Corporation - Managers' transactions (Owczarek) Stock exchange release 1 (2) 21 December 2026",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "managers' transactions",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-004385": [
+   {
+    "announcement_index": 1,
+    "title": "Nova Announces $200M Share Repurchase Program",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share repurchase",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-004775": [
+   {
+    "announcement_index": 1,
+    "title": "Nova to Report Third Quarter 2026 Financial Results on November 5",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "to report … results on",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-004951": [
+   {
+    "announcement_index": 1,
+    "title": "Save the Date: Nova to Host Investor Day on March 9, 2027",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "investor conference",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-005034": [
+   {
+    "announcement_index": 1,
+    "title": "Nova Reports Record Third Quarter 2026 Financial Results",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-005111": [
+   {
+    "announcement_index": 1,
+    "title": "Nova to Participate in Investor Conferences in November and December",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "investor conference",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-005794": [
+   {
+    "announcement_index": 1,
+    "title": "Nova Announces Board Leadership Transition",
+    "class_key": "management_change",
+    "category": "governance_or_management_change",
+    "matched_term": "leadership transition",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-397926": [
+   {
+    "announcement_index": 1,
+    "title": "SILICON MOTION TECHNOLOGY CORPORATION THE 2026 ANNUAL GENERAL MEETING OF SHAREHOLDERS VOTING RESULTS",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-417926": [
+   {
+    "announcement_index": 1,
+    "title": "Silicon Motion Announces Third Quarter 2026 Earnings Conference Call TAIPEI, Taiwan",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "conference call",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-424083": [
+   {
+    "announcement_index": 1,
+    "title": "Silicon Motion Announces Annual Dividend Increase",
+    "class_key": "dividend",
+    "category": "cash_dividend",
+    "matched_term": "announces … dividend",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-436478": [
+   {
+    "announcement_index": 1,
+    "title": "Silicon Motion Announces Results for the Quarterly Period Ended September 30, 2026 NEWS RELEASE Business Highlights",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "announces results",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-473064": [
+   {
+    "announcement_index": 1,
+    "title": "Change of Address of Principal Executive Office",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "change of address",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-122935": [
+   {
+    "announcement_index": 1,
+    "title": "Consolidated Financial Summary for the Second Quarter (Semi-annual) Ended September 30, 2026 Consolidated Financial Summary for the Second Quarter (Semi-annual)",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "consolidated financial summary",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-122964": [
+   {
+    "announcement_index": 1,
+    "title": "“Q2 FY2026 Consolidated Financial Results” (the presentation material for the earnings announcement) Q2 FY2026 Consolidated Financial Results (Three months ended September 30, 2026)",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "consolidated financial summary",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-123129": [
+   {
+    "announcement_index": 1,
+    "title": "the Status of Repurchase of Shares of Common Stock (Repurchase of Shares Under the Provision of Sony’s Articles of Incorporation Pursuant to Article 459, Paragraph 1 of the Companies Act)",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "repurchase of shares",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-125990": [
+   {
+    "announcement_index": 1,
+    "title": "Translation of the Share Buyback Report for the period from October 1, 2026 to October 31, 2026, filed with the Director General of the Kanto Finance Bureau by SONY GROUP CORPORATION on November 12, 2026",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share buy-back",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-126552": [
+   {
+    "announcement_index": 1,
+    "title": "Disposal of Treasury Shares upon Vesting of Restricted Stock Units (“RSUs”) November 13, 2026 Sony Group Corporation Disposal of Treasury Shares upon Vesting of Restricted Stock Units (“RSUs”)",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "restricted stock",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-134157": [
+   {
+    "announcement_index": 1,
+    "title": "the Status of Repurchase of Shares of Common Stock (Repurchase of Shares Under the Provision of Sony’s Articles of Incorporation Pursuant to Article 459, Paragraph 1 of the Companies Act)",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "repurchase of shares",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001104659-26-136797": [
+   {
+    "announcement_index": 1,
+    "title": "Translation of the Share Buyback Report for the period",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share buy-back",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-454312": [
+   {
+    "announcement_index": 1,
+    "title": "Semi-annual Securities Report For the six months ended September 30, 2026 (TRANSLATION) Sony Group Corporation Table of Contents CONTENTS Page Note for readers of this English translation",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "semi-annual report",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000932787-26-000096": [
+   {
+    "announcement_index": 1,
+    "title": "announcing the results of trading in STMicroelectronics' own shares as part of the previously announced share buy-back program for the period from November 2, 2026 to November 6, 2026. PR N°C3422C STMicroelectronics announces status of common share repurchase program",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share buy-back",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000947871-26-001013": [
+   {
+    "announcement_index": 1,
+    "title": "announcing the upcoming speech by STMicroelectronics’ President and CEO at the Morgan Stanley investor conference. PR No: C3423C Jean-Marc Chery, STMicroelectronics’ President and CEO to speak at Morgan Stanley investor conference Geneva, November 12, 2026 – STMicroelectronics N.V. (“ST”)",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "investor conference",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000947871-26-001014": [
+   {
+    "announcement_index": 1,
+    "title": "announcing STMicroelectronics’ upcoming investor call on STM332: pioneering the convergence era. PR N° C3424C STMicroelectronics to host investor call on STM32 pioneering the convergence era",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "investor conference",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000947871-26-001024": [
+   {
+    "announcement_index": 1,
+    "title": "announcing the results of trading in STMicroelectronics' own shares as part of the previously announced share buy-back program for the period from November 9, 2026, to November 13, 2026. PR No: C3425C STMicroelectronics Announces Status of Common Share Repurchase Program Disclosure of Transactions i",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share buy-back",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000947871-26-001042": [
+   {
+    "announcement_index": 1,
+    "title": "announcing the results of trading in STMicroelectronics' own shares as part of the previously announced share buy-back program for the period from November 16, 2026, to November 20, 2026. C3427C STMicroelectronics Announces Status of Common Share Repurchase Program",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share buy-back",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000947871-26-001067": [
+   {
+    "announcement_index": 1,
+    "title": "announcing the results of trading in STMicroelectronics’ own shares as part of the previously announced share buy-back program for the period from November 23, 2026, to November 24, 2026. 3428C STMicroelectronics Announces Status of Common Share Repurchase Program",
+    "class_key": "share_buyback",
+    "category": "share_buyback_status",
+    "matched_term": "share buy-back",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000947871-26-001078": [
+   {
+    "announcement_index": 1,
+    "title": "announcing the expansion of STMicroelectronics’s silicon-photonics design and development capabilities with the acquisition of PICadvanced. C3429C STMicroelectronics to expand silicon-photonics design and development capabilities with the acquisition of PICadvanced",
+    "class_key": "acquisition_disposal",
+    "category": "acquisition_or_disposition",
+    "matched_term": "acquires",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000947871-26-001103": [
+   {
+    "announcement_index": 1,
+    "title": "announcing STMicroelectronics’ acquisition of laser capabilities from Almae and the unveiling of ST Lumiere, the industry’s most comprehensive semiconductor technology platform, to tackle the AI infrastructure connectivity bottleneck. PR No: C3430C STMicroelectronics acquires laser capabilities from",
+    "class_key": "acquisition_disposal",
+    "category": "acquisition_or_disposition",
+    "matched_term": "acquires",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0000947871-26-001106": [
+   {
+    "announcement_index": 1,
+    "title": "announcing the further expansion of STMicroelectronics' strategic engagement with Amazon Web Services to supply lasers at scale for cloud optical interconnect deployment in AI data centers; and (ii) a warrant agreement dated December 15, 2026 between STMicroelectronics and Amazon.com, Inc, filed as ",
+    "class_key": "agreement",
+    "category": "material_agreement",
+    "matched_term": "agreement",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "document has been omitted because it is both (i) not material and (ii) is of a type that is treated as private and confidential, and has been marked with \"[***]\" to indicate where omissions have been made.]",
+    "class_key": "agreement",
+    "category": "material_agreement",
+    "matched_term": "agreement",
+    "matched_in": "opening",
+    "attached_to": 1
+   }
+  ],
+  "0000947871-26-001112": [
+   {
+    "announcement_index": 1,
+    "title": "announcing the expansion of STMicroelectronics’s silicon-photonics design and development capabilities with the closing of the acquisition of PICadvanced. PR n° C3432C STMicroelectronics expands silicon-photonics design and development capabilities with closing of the acquisition of PICadvanced",
+    "class_key": "acquisition_disposal",
+    "category": "acquisition_or_disposition",
+    "matched_term": "acquires",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-004559": [
+   {
+    "announcement_index": 1,
+    "title": "the Registrant to Showcase Technology Innovation and Industry Leadership at its 2026 Technical Global Symposium in the United States",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "symposium",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-004752": [
+   {
+    "announcement_index": 1,
+    "title": "the Registrant and Semtech Announce SiGe Partnership Expansion to Scale Power-Efficient Analog Connectivity for Data Centers Tower Semiconductor and Semtech Expand SiGe",
+    "class_key": "agreement",
+    "category": "material_agreement",
+    "matched_term": "partnership",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-004755": [
+   {
+    "announcement_index": 1,
+    "title": "the Registrant to Announces Third Quarter 2026 Financial Results and Conference Call Tower",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "conference call",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-004761": [
+   {
+    "announcement_index": 1,
+    "title": "Proxy Statement 5 How You Can Vote 6 Expenses and Solicitation 7 Change or Revocation of Proxy 7 Quorum 8 Vote Required for Approval of the Proposal 9 Security Ownership of Certain Beneficial Owners and Management",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "proxy",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "EXTRAORDINARY GENERAL MEETING OF SHAREHOLDERS OF TOWER SEMICONDUCTOR LTD. November 25, 2026 Please sign, date and mail your proxy card in the envelope provided as soon",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001178913-26-004949": [
+   {
+    "announcement_index": 1,
+    "title": "Tower Semiconductor Reports Third Quarter Record Results, Providing Record Fourth Quarter Guidance Resulting in 2026 $2 Billion Annual Revenue Third quarter revenue of $526 million, representing 33% year-over-year growth;",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-004972": [
+   {
+    "announcement_index": 1,
+    "title": "the Registrant and Innolight Announce Advancing High-Performance Near-Package Optics for AI Infrastructure Tower Semiconductor and Innolight Advance High-Performance Near-Package Optics",
+    "class_key": "agreement",
+    "category": "material_agreement",
+    "matched_term": "joint announcement",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-005369": [
+   {
+    "announcement_index": 1,
+    "title": "At an Extraordinary General Meeting of Shareholders",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "general meeting",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001178913-26-005440": [
+   {
+    "announcement_index": 1,
+    "title": "the Registrant Announce its Participation in December 2026 and January 2027 Investor Conferences Tower",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "investor conference",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000660": [
+   {
+    "announcement_index": 1,
+    "title": "Taiwan Semiconductor Manufacturing Company Limited (\"TSMC\"; NYSE: TSM)",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "this is to report 1) the changes in the shareholdings",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000680": [
+   {
+    "announcement_index": 1,
+    "title": "TSMC September 2026 Revenue Report",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "revenue report",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000726": [
+   {
+    "announcement_index": 1,
+    "title": "TSMC Reports Third Quarter EPS of NT$29.43",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "reports … results",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "Unleash Innovation © 02026 TSMC, Ltd TSMC Property Unleash Innovation 2026 Third Quarter Earnings Conference October 15, 2026",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "earnings release",
+    "matched_in": "title",
+    "attached_to": 1
+   }
+  ],
+  "0001046179-26-000728": [
+   {
+    "announcement_index": 1,
+    "title": "Taiwan Semiconductor Manufacturing Company Limited (\"TSMC\"; NYSE: TSM)",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "this is to report 1) the changes in the shareholdings",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000796": [
+   {
+    "announcement_index": 1,
+    "title": "TSMC October 2026 Revenue Report",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "revenue report",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000797": [
+   {
+    "announcement_index": 1,
+    "title": "TSMC Board of Directors Meeting Resolutions",
+    "class_key": "capex_plan",
+    "category": "capex_or_facility_investment",
+    "matched_term": "capital appropriation",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000800": [
+   {
+    "announcement_index": 1,
+    "title": "Statement Regarding the Unauthorized Access of Employee Personal Data",
+    "class_key": "incident_statement",
+    "category": "risk_disclosure",
+    "matched_term": "statement regarding",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000801": [
+   {
+    "announcement_index": 1,
+    "title": "",
+    "class_key": "not_read",
+    "category": null,
+    "matched_term": null,
+    "matched_in": null,
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000805": [
+   {
+    "announcement_index": 1,
+    "title": "Taiwan Semiconductor Manufacturing Company Limited (\"TSMC\"; NYSE: TSM)",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "this is to report 1) the changes in the shareholdings",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000807": [
+   {
+    "announcement_index": 1,
+    "title": "Adjustment to Cash Dividend Per Share",
+    "class_key": "dividend",
+    "category": "cash_dividend",
+    "matched_term": "dividend",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000870": [
+   {
+    "announcement_index": 1,
+    "title": "TSMC November 2026 Revenue Report",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "revenue report",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000876": [
+   {
+    "announcement_index": 1,
+    "title": "Shareholders’ Meeting Resolutions of TSMC Arizona Corporation, a major subsidiary of TSMC",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "shareholders' meeting",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000878": [
+   {
+    "announcement_index": 1,
+    "title": "TSMC Announces Plan to Build and Operate an Advanced Semiconductor Fab in Texas",
+    "class_key": "capex_plan",
+    "category": "capex_or_facility_investment",
+    "matched_term": "plan to build",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001046179-26-000884": [
+   {
+    "announcement_index": 1,
+    "title": "Taiwan Semiconductor Manufacturing Company Limited (\"TSMC\"; NYSE: TSM)",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "this is to report 1) the changes in the shareholdings",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-413417": [
+   {
+    "announcement_index": 1,
+    "title": "To Announce the Pricing for the 7th Unsecured Overseas Convertible Bonds",
+    "class_key": "amendment",
+    "category": "amended_financing_or_debt",
+    "matched_term": "convertible bonds",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-414888": [
+   {
+    "announcement_index": 1,
+    "title": "To announce related materials on acquisition of machinery and equipment",
+    "class_key": "routine_purchase",
+    "category": "capex_or_facility_investment",
+    "matched_term": "acquisition of machinery",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "United Microelectronics Corporation October 6, 2026",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "sales volume",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-419602": [
+   {
+    "announcement_index": 1,
+    "title": "To clarify news reported by Chinatimes on October 6, 2026",
+    "class_key": "incident_statement",
+    "category": "risk_disclosure",
+    "matched_term": "clarify news",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "UMC will convene Q3 2026 Investor Conference",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "investor conference",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-429369": [
+   {
+    "announcement_index": 1,
+    "title": "Represent major subsidiary United Semiconductor (Xiamen) Co., Ltd. to announce change of General Manager",
+    "class_key": "management_change",
+    "category": "governance_or_management_change",
+    "matched_term": "change of officer",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "United Microelectronics Corporation For the month of September, 2026",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "this is to report 1) the changes in the shareholdings",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-434992": [
+   {
+    "announcement_index": 1,
+    "title": "Announcement of board meeting approved the consolidated financial statements for the third quarter of 2026",
+    "class_key": "interim_report",
+    "category": "interim_report",
+    "matched_term": "financial statements",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "The board meeting approved capital budget execution",
+    "class_key": "capex_plan",
+    "category": "capex_or_facility_investment",
+    "matched_term": "capital budget",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 3,
+    "title": "The Board of Directors Approved the Cancellation of Restricted Shares to Employees Stock Awards",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "restricted stock",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 4,
+    "title": "UMC announced its operating results for the third quarter of 2026",
+    "class_key": "results_release",
+    "category": "earnings_or_results",
+    "matched_term": "announces results",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-435003": [
+   {
+    "announcement_index": 1,
+    "title": "",
+    "class_key": "not_read",
+    "category": null,
+    "matched_term": null,
+    "matched_in": null,
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-444403": [
+   {
+    "announcement_index": 1,
+    "title": "Represent major subsidiary UMC Group (USA) to announce the change of director",
+    "class_key": "management_change",
+    "category": "governance_or_management_change",
+    "matched_term": "change of officer",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-448404": [
+   {
+    "announcement_index": 1,
+    "title": "United Microelectronics Corporation November 5, 2026",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "sales volume",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-456932": [
+   {
+    "announcement_index": 1,
+    "title": "UMC will attend investor conferences on 2026/11/16",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "investor conference",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "UMC will attend investor conferences on 2026/11/18",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "investor conference",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 3,
+    "title": "To announce related materials on acquisition of intangible assets",
+    "class_key": "routine_purchase",
+    "category": "capex_or_facility_investment",
+    "matched_term": "acquisition of intangible assets",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 4,
+    "title": "To announce the registration of capital reduction due to cancellation of the RSA",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "restricted stock",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 5,
+    "title": "United Microelectronics Corporation For the month of October, 2026",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "this is to report 1) the changes in the shareholdings",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-464702": [
+   {
+    "announcement_index": 1,
+    "title": "To announce related materials on acquisition of machinery and equipment",
+    "class_key": "routine_purchase",
+    "category": "capex_or_facility_investment",
+    "matched_term": "acquisition of machinery",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "UMC will attend investor conferences on 2026/11/23~2026/11/24",
+    "class_key": "notice",
+    "category": "results_date_notice",
+    "matched_term": "investor conference",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-487665": [
+   {
+    "announcement_index": 1,
+    "title": "To announce the related construction of factory buildings on rented land",
+    "class_key": "routine_purchase",
+    "category": "capex_or_facility_investment",
+    "matched_term": "construction on leased land",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "To announce related materials on acquisition of facilities",
+    "class_key": "routine_purchase",
+    "category": "capex_or_facility_investment",
+    "matched_term": "acquisition of facilities",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 3,
+    "title": "To announce related materials on acquisition of facilities",
+    "class_key": "routine_purchase",
+    "category": "capex_or_facility_investment",
+    "matched_term": "acquisition of facilities",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 4,
+    "title": "To announce the related construction of factory buildings on rented land",
+    "class_key": "routine_purchase",
+    "category": "capex_or_facility_investment",
+    "matched_term": "construction on leased land",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 5,
+    "title": "The Company announced the record date for capital increase of the issuance of the 2026 restricted stock awards for Employee",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "restricted stock",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 6,
+    "title": "United Microelectronics Corporation December 4, 2026",
+    "class_key": "monthly_revenue",
+    "category": "monthly_revenue",
+    "matched_term": "sales volume",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-492561": [
+   {
+    "announcement_index": 1,
+    "title": "To announce the repurchase and cancellation of US$900MM Currency Linked Zero Coupon Convertible Bonds Due 2028",
+    "class_key": "financing",
+    "category": "financing_or_debt",
+    "matched_term": "convertible bonds",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "United Microelectronics Corporation For the month of November, 2026",
+    "class_key": "insider_report",
+    "category": null,
+    "matched_term": "this is to report 1) the changes in the shareholdings",
+    "matched_in": "opening",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-495184": [
+   {
+    "announcement_index": 1,
+    "title": "Represent major subsidiary United Semiconductor (Xiamen) Co., Ltd. to announce the Board Resolution to Convene 2026 first Extraordinary Shareholders’ Meeting",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "shareholders' meeting",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "Represent major subsidiary United Semiconductor (Xiamen) Co., Ltd. to announce important resolutions of 2026 first Extraordinary Shareholders’ Meeting",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "shareholders' meeting",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 3,
+    "title": "Represent major subsidiary United Semiconductor (Xiamen) Co., Ltd. to announce changes in the members of the board of directors",
+    "class_key": "management_change",
+    "category": "governance_or_management_change",
+    "matched_term": "changes in the board",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 4,
+    "title": "Represent major subsidiary USCXM to announce Extraordinary Shareholders’ Meeting Resolution to release the new director from non-competition restrictions",
+    "class_key": "shareholder_meeting",
+    "category": null,
+    "matched_term": "shareholders' meeting",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ],
+  "0001193125-26-498401": [
+   {
+    "announcement_index": 1,
+    "title": "UMC Releases 2026 Corporate Value Enhancement Plan",
+    "class_key": "unknown",
+    "category": null,
+    "matched_term": null,
+    "matched_in": null,
+    "attached_to": null
+   },
+   {
+    "announcement_index": 2,
+    "title": "The board meeting approved capital budget execution",
+    "class_key": "capex_plan",
+    "category": "capex_or_facility_investment",
+    "matched_term": "capital budget",
+    "matched_in": "title",
+    "attached_to": null
+   },
+   {
+    "announcement_index": 3,
+    "title": "To announce related materials on acquisition of intangible assets",
+    "class_key": "routine_purchase",
+    "category": "capex_or_facility_investment",
+    "matched_term": "acquisition of intangible assets",
+    "matched_in": "title",
+    "attached_to": null
+   }
+  ]
+ }
+}

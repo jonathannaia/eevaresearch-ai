@@ -163,19 +163,51 @@ def run_scan(
     separate parameter of this function, always the ambient settings
     value, disabled by default. `six_k_document_map_enabled` (FPI F1)
     follows the same convention from `settings.
-    edgar_6k_document_map_enabled`."""
+    edgar_6k_document_map_enabled`, and so does FPI F2's classifier from
+    `settings.edgar_6k_classifier_shadow_enabled`; only with both on is
+    the classifier's database repository opened, here, and closed when
+    the scan returns."""
     companies = get_edgar_companies(settings.cache_dir, settings)
-    return edgar_pipeline.run_pipeline(
-        _client(settings), list(companies), settings.cache_dir,
-        lookback_days=lookback_days, max_candidates_to_process=max_candidates,
-        candidate_repository=candidate_repository,
-        auto_publish_enabled=settings.edgar_auto_publish_enabled,
-        publication_control_enabled=_effective_publication_control(
-            settings, publication_control_enabled,
-        ),
-        filing_candidate_shadow_enabled=settings.edgar_filing_candidate_shadow_enabled,
-        six_k_document_map_enabled=settings.edgar_6k_document_map_enabled,
+    classifier_enabled = bool(getattr(settings, "edgar_6k_classifier_shadow_enabled", False))
+    classification_repository, classification_problem = (
+        _open_six_k_classification_repository(settings)
+        if classifier_enabled and settings.edgar_6k_document_map_enabled
+        else (None, None)
     )
+    try:
+        return edgar_pipeline.run_pipeline(
+            _client(settings), list(companies), settings.cache_dir,
+            lookback_days=lookback_days, max_candidates_to_process=max_candidates,
+            candidate_repository=candidate_repository,
+            auto_publish_enabled=settings.edgar_auto_publish_enabled,
+            publication_control_enabled=_effective_publication_control(
+                settings, publication_control_enabled,
+            ),
+            filing_candidate_shadow_enabled=settings.edgar_filing_candidate_shadow_enabled,
+            six_k_document_map_enabled=settings.edgar_6k_document_map_enabled,
+            six_k_classifier_shadow_enabled=classifier_enabled,
+            six_k_classification_repository=classification_repository,
+            six_k_classification_repository_problem=classification_problem,
+        )
+    finally:
+        if classification_repository is not None:
+            try:
+                classification_repository.close()
+            except Exception:  # noqa: BLE001 - cleanup never changes the scan's outcome
+                pass
+
+
+def _open_six_k_classification_repository(settings: Settings):
+    """FPI F2: (repository, None), or (None, the class name of the reason
+    it could not be opened) — e.g. BackendConfigurationError on the JSON
+    backend. Opened only when the classifier shadow flag is on, so with
+    the flag off the scan opens no database connection for it."""
+    from src.data_access import backend_factory
+
+    try:
+        return backend_factory.get_six_k_classification_repository(settings), None
+    except Exception as exc:  # noqa: BLE001 - reported by class name; the scan goes on
+        return None, type(exc).__name__
 
 
 def process_candidate_now(

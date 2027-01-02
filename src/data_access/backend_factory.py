@@ -108,6 +108,7 @@ from src.data_access.postgres_state_db import agent_repository as postgres_agent
 from src.data_access.postgres_state_db import scan_status_repository as postgres_scan_status
 from src.data_access.postgres_state_db import coverage_status_repository as postgres_coverage_status
 from src.data_access.postgres_state_db import edgar_publication_control_repository as postgres_edgar_publication_control
+from src.data_access.postgres_state_db import six_k_classification_repository as postgres_six_k_classification
 from src.data_access.postgres_state_db import schema as postgres_schema
 from src.data_access.postgres_state_db.identifier_repository import (
     ResolvedIdentifierRecord as PostgresResolvedIdentifierRecord,
@@ -130,6 +131,7 @@ from src.data_access.state_db import agent_repository as sqlite_agent_store
 from src.data_access.state_db import scan_status_repository as sqlite_scan_status
 from src.data_access.state_db import coverage_status_repository as sqlite_coverage_status
 from src.data_access.state_db import edgar_publication_control_repository as sqlite_edgar_publication_control
+from src.data_access.state_db import six_k_classification_repository as sqlite_six_k_classification
 from src.data_access.state_db import schema as state_db_schema
 from src.data_access.state_db.identifier_repository import ResolvedIdentifierRecord
 from src.data_access.state_db.scan_status_repository import ProviderScanStatus
@@ -1034,6 +1036,93 @@ def get_edgar_publication_control_repository(settings: Settings) -> EdgarPublica
         return PostgresEdgarPublicationControlRepository(conn=_require_postgres_connection(settings))
     raise BackendConfigurationError(
         "Autonomous EDGAR publication control requires an explicit db_backend of "
+        f'"sqlite" or "postgres" (got {backend!r}).'
+    )
+
+
+# --- FPI F2: 6-K content classifier results (shadow) ---
+#
+# sqlite/postgres only, no JSON branch: the classifier's results are what
+# F2 makes last, and the JSON cache is not durable. Opened by
+# edgar_service.run_scan only when the classifier shadow flag is on; a
+# BackendConfigurationError there makes the step report itself
+# unavailable and changes nothing else about the scan.
+
+class SixKClassificationRepositoryProtocol(Protocol):
+    def load_filing_states(self, accessions) -> dict: ...
+    def save_classification(self, filing, announcements) -> None: ...
+    def get_filing(self, accession_no: str) -> object | None: ...
+    def get_announcements(self, accession_no: str) -> tuple: ...
+    def count_announcements_by_class(self) -> dict: ...
+    def close(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class SqliteSixKClassificationRepository:
+    conn: sqlite3.Connection
+
+    def load_filing_states(self, accessions) -> dict:
+        return sqlite_six_k_classification.load_filing_states(self.conn, accessions)
+
+    def save_classification(self, filing, announcements) -> None:
+        """One transaction per 6-K: its row and its announcements land
+        together or not at all."""
+        with state_db_connection.transaction(self.conn):
+            sqlite_six_k_classification.replace_filing(self.conn, filing, announcements)
+
+    def get_filing(self, accession_no: str):
+        return sqlite_six_k_classification.get_filing(self.conn, accession_no)
+
+    def get_announcements(self, accession_no: str) -> tuple:
+        return sqlite_six_k_classification.get_announcements(self.conn, accession_no)
+
+    def count_announcements_by_class(self) -> dict:
+        return sqlite_six_k_classification.count_announcements_by_class(self.conn)
+
+    def close(self) -> None:
+        """This repository OWNS its connection (the factory opened it)."""
+        sqlite_six_k_classification.close(self.conn)
+
+
+@dataclass(frozen=True)
+class PostgresSixKClassificationRepository:
+    conn: psycopg.Connection
+
+    def load_filing_states(self, accessions) -> dict:
+        states = postgres_six_k_classification.load_filing_states(self.conn, accessions)
+        # A read opens a transaction on psycopg; end it so the connection
+        # is not left idle in transaction between writes.
+        self.conn.commit()
+        return states
+
+    def save_classification(self, filing, announcements) -> None:
+        """One transaction per 6-K: its row and its announcements land
+        together or not at all."""
+        with postgres_state_db_connection.transaction(self.conn):
+            postgres_six_k_classification.replace_filing(self.conn, filing, announcements)
+
+    def get_filing(self, accession_no: str):
+        return postgres_six_k_classification.get_filing(self.conn, accession_no)
+
+    def get_announcements(self, accession_no: str) -> tuple:
+        return postgres_six_k_classification.get_announcements(self.conn, accession_no)
+
+    def count_announcements_by_class(self) -> dict:
+        return postgres_six_k_classification.count_announcements_by_class(self.conn)
+
+    def close(self) -> None:
+        """This repository OWNS its connection (the factory opened it)."""
+        postgres_six_k_classification.close(self.conn)
+
+
+def get_six_k_classification_repository(settings: Settings) -> SixKClassificationRepositoryProtocol:
+    backend = _normalized_backend(settings)
+    if backend == "sqlite":
+        return SqliteSixKClassificationRepository(conn=_require_sqlite_connection(settings))
+    if backend == "postgres":
+        return PostgresSixKClassificationRepository(conn=_require_postgres_connection(settings))
+    raise BackendConfigurationError(
+        "The 6-K classifier's results require an explicit db_backend of "
         f'"sqlite" or "postgres" (got {backend!r}).'
     )
 

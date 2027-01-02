@@ -8216,3 +8216,83 @@ still unchanged. The only additions are the store file and, after all
 of the scan's own requests, each 6-K's index and content documents. The
 Radar worker prints one count line for the step, and only when the flag
 is on.
+
+## 2027-01-02: FPI F2: the 6-K content classifier, in shadow; maps and classes stored in two tables
+
+PR F2 of `design/research/fpi-coverage.md` §8 classifies each
+announcement of F1's document map into the classes and categories of
+§3.1. It is behind `EDGE_EDGAR_6K_CLASSIFIER_SHADOW_ENABLED` (off) and
+publishes nothing: no candidate, no story, no tier, no headline. The
+existing filename gate (`edgar_rules.evaluate_six_k`) is unchanged and
+still decides what the Radar admits.
+
+**One class per announcement, from its own title and opening.** The
+pure classifier (`src/data_access/edgar/six_k_classifier.py`) finds each
+block's title and tries an ordered lexicon on it, then on the block's
+first 1,200 characters. The lexicon was built from the real titles of
+the 133 sampled 6-Ks and checked against every 2026 6-K of the 14 §5.1
+companies (448 filings, 600 announcements). A term was added only for a
+real title the lexicon had left unknown or got wrong.
+- The first class with a matching term wins. The order is pinned where
+  it matters: date notices before results; monthly revenue and the
+  month-end report formula before results and capex; routine equipment
+  and property purchases before acquisitions; financing before
+  agreements and buybacks; capex appropriations first in a board
+  resolutions release.
+- Notices, and the terms "CEO", "partnership" and "joint announcement",
+  count only in a title. In an opening they are almost always incidental
+  (every results release mentions its conference call).
+- A later document that supports an earlier announcement of the same
+  6-K is attached to it (`attached_to`): presentations and statements to
+  a results release, proxy material to a meeting, an indenture to a
+  financing, an exhibit to an agreement, an oversized document to any
+  announcement. Its expected classes are tried first. Announcements
+  split from one document are never attached to each other. F4 gives an
+  attached block no card of its own (answer 3: one tier per
+  announcement).
+- A 6-K/A is `amendment`, category `amended_<category>`, and keeps the
+  content's own class in `content_class`.
+- No match is `unknown`; an oversized block is `not_read`. They are kept
+  apart, like F1's `no_content` and `read_failed`.
+- `CLASSIFIER_VERSION` ("f2.1") is bumped on any change to the lexicon,
+  the title finder or the order. Stored rows of an older version are
+  classified again.
+
+**Storage: two tables in both backends (SQLite V27, Postgres V36).** F1
+left this to F2. The classes need to last, because F3 and F4 read them
+and because a re-scan must not reclassify (and later re-tier) what was
+already seen.
+- `edgar_6k_filings`: one row per 6-K (accession, CIK, form, date,
+  primary document, F1's map status and problem, when it was mapped, the
+  number of announcements, the classifier version, when it was
+  classified). A `no_content` or `read_failed` 6-K has a row and no
+  announcements, so "found nothing" and "read failed" stay apart in the
+  database too.
+- `edgar_6k_announcements`: keyed by accession + announcement index.
+  It holds the class, the content class, the category, the matched
+  lexicon term and whether it matched in the title or the opening, the
+  attachment, and the content block's source document, type, role,
+  kind, ordinal and split marker.
+- **No body text is stored**, only the title. The coordinates (source
+  document, ordinal, split marker) say where to re-read the text.
+  F3 decides what text a headline may use.
+- The maps themselves stay in F1's JSON store (120 days). The classifier
+  rebuilds a map from it (`map_from_dict`, the inverse of `to_dict`).
+- Both migrations are the same plain DDL; parity tests compare the
+  columns and the rows both repositories return. Each 6-K is written in
+  one transaction that replaces all of its announcements.
+- **Rejected:** a single table with a JSON column of announcements. It
+  would hide the class from SQL, and F4 selects by class.
+
+**The step.** It runs in the scan after F1's map step and only when both
+flags are on (with only the classifier's on, the scan report says
+"needs EDGE_EDGAR_6K_DOCUMENT_MAP_ENABLED"). It makes no SEC request of
+its own: it reads F1's store. It classifies at most 50 due 6-Ks a run,
+oldest first. A database failure stops the run by exception class name
+and leaves the rest due; the scan is unaffected. On the json backend
+there is no repository and the report says so by class name. The Radar
+worker prints one count line, only when the flag is on.
+
+**Tiers are not wired.** The PR proposes a tier per class, using the
+§3.2 answers on chairmen and TSMC monthly revenue. F4 wires tiers and
+records those two answers.

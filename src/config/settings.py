@@ -253,6 +253,15 @@ class Settings:
     edgar_6k_document_map_enabled: bool = field(
         default_factory=lambda: _parse_beta_auth_enabled("EDGE_EDGAR_6K_DOCUMENT_MAP_ENABLED")
     )
+    # FPI F2 (fpi-coverage.md, section 8): the 6-K content classifier in
+    # shadow mode. Off by default. On, and only with the document map flag
+    # above also on, edgar_pipeline classifies each announcement of the
+    # maps F1 stored and writes the classes to the database
+    # (edgar_6k_filings / edgar_6k_announcements). It makes no SEC request
+    # of its own and publishes nothing.
+    edgar_6k_classifier_shadow_enabled: bool = field(
+        default_factory=lambda: _parse_beta_auth_enabled("EDGE_EDGAR_6K_CLASSIFIER_SHADOW_ENABLED")
+    )
     # Taiwan T1 (design/research/taiwan-coverage.md, section 9): the
     # read-only TWSE/TPEx OpenAPI client in src/data_access/taiwan_openapi/.
     # Off by default, and with it off the client makes no request at all.
