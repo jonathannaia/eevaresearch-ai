@@ -161,7 +161,9 @@ def run_scan(
     edgar_filing_candidate_shadow_enabled` and threaded through
     unchanged, same convention as `auto_publish_enabled` above — never a
     separate parameter of this function, always the ambient settings
-    value, disabled by default."""
+    value, disabled by default. `six_k_document_map_enabled` (FPI F1)
+    follows the same convention from `settings.
+    edgar_6k_document_map_enabled`."""
     companies = get_edgar_companies(settings.cache_dir, settings)
     return edgar_pipeline.run_pipeline(
         _client(settings), list(companies), settings.cache_dir,
@@ -172,6 +174,7 @@ def run_scan(
             settings, publication_control_enabled,
         ),
         filing_candidate_shadow_enabled=settings.edgar_filing_candidate_shadow_enabled,
+        six_k_document_map_enabled=settings.edgar_6k_document_map_enabled,
     )
 
 

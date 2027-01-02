@@ -31,7 +31,7 @@ from src.data_access.dart import candidate_store
 from src.data_access.dart.candidate_store import CandidatePersistence
 from src.data_access.daily_news.edgar_filing_candidate_adapter import map_edgar_filing_to_candidate
 from src.data_access.daily_news.filing_event_models import FilingDerivedNewsCandidate
-from src.data_access.edgar import document_service, edgar_rules, scan_service
+from src.data_access.edgar import document_service, edgar_rules, scan_service, six_k_document_map_step
 from src.logic.edgar_publication_gate import may_publish_autonomously
 from src.logic.signal_promotion import PUBLISHED_BY_AUTONOMOUS_EDGAR
 from src.logic.signal_decision_policy import SignalRoute, decide_signal_route
@@ -119,6 +119,12 @@ class ScanReport:
     no_data_companies: tuple[str, ...] = ()
     companies_with_new_items: tuple[str, ...] = ()
     companies_with_new_material_items: tuple[str, ...] = ()
+    # FPI F1 (design/research/fpi-coverage.md, section 8) — additive and
+    # defaulted. None unless run_pipeline's six_k_document_map_enabled was
+    # True; then the counts of this run's 6-K document map step, or None
+    # again if that step itself failed (see six_k_document_map_diagnostic).
+    six_k_document_map: six_k_document_map_step.MapStepReport | None = None
+    six_k_document_map_diagnostic: str | None = None
 
 
 def _build_edgar_filing_candidate_shadow_report(
@@ -422,6 +428,7 @@ def run_pipeline(
     # auto_publish_enabled=True alone is never sufficient.
     publication_control_enabled: bool = False,
     filing_candidate_shadow_enabled: bool = False,
+    six_k_document_map_enabled: bool = False,
 ) -> ScanReport:
     """One bounded, idempotent pipeline run. Re-running with the same
     scope never creates duplicate FilingEvents/CandidateSignals
@@ -454,7 +461,16 @@ def run_pipeline(
     `filing_candidate_shadow_diagnostics` fields. This is a read-only
     observation only: it never touches `detected_now`, `store`, the
     candidate_repository, process_candidate, or translation in any way,
-    and never creates or persists a CandidateSignal or NewsStory."""
+    and never creates or persists a CandidateSignal or NewsStory.
+
+    `six_k_document_map_enabled` (FPI F1) defaults to False, and with it
+    False this function makes exactly the requests and writes exactly the
+    files it made before the parameter existed. When True, after the
+    scan and candidate processing, six_k_document_map_step.run_step() maps this scan's new 6-K
+    filings (plus any still pending) and writes its own store file. It
+    reads scan_result only; it never touches candidates, the candidate
+    store, processing, publication or translation, and a failure of the
+    step is reported by class name and never fails the scan."""
     scan_id = f"edgar-scan-{uuid.uuid4().hex[:12]}"
     started_at = datetime.now(timezone.utc).isoformat()
     max_candidates_to_process = clamp_max_candidates(max_candidates_to_process)
@@ -508,6 +524,19 @@ def run_pipeline(
         else:
             candidate_repository.update_candidate(deferred)
 
+    six_k_document_map: six_k_document_map_step.MapStepReport | None = None
+    six_k_document_map_diagnostic: str | None = None
+    # Last, after every request the Radar scan and candidate processing
+    # make, so the map's reads can never use up SEC's rate allowance
+    # ahead of them.
+    if six_k_document_map_enabled:
+        try:
+            six_k_document_map = six_k_document_map_step.run_step(
+                client, scan_result.new_filing_events, cache_dir,
+            )
+        except Exception as exc:  # noqa: BLE001 — the map step must never fail the scan
+            six_k_document_map_diagnostic = type(exc).__name__
+
     warnings: list[str] = []
     for message in scan_result.errors:
         error_counts["scan_error"] = error_counts.get("scan_error", 0) + 1
@@ -538,4 +567,6 @@ def run_pipeline(
         warnings=tuple(warnings),
         filing_candidate_shadow_matches=filing_candidate_shadow_matches,
         filing_candidate_shadow_diagnostics=filing_candidate_shadow_diagnostics,
+        six_k_document_map=six_k_document_map,
+        six_k_document_map_diagnostic=six_k_document_map_diagnostic,
     )

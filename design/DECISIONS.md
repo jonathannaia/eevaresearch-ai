@@ -8090,3 +8090,129 @@ about 21:24 UTC, TPEx about 15:30 UTC).
 **Company basics: identity and dates only.** The payloads also carry
 chairmen, spokespeople and contact details. The client never reads them,
 and the fixture leaves them out.
+
+## 2027-01-02: FPI F1: the Form 6-K document map, dormant; one tier per announcement
+
+PR F1 of `design/research/fpi-coverage.md` §8 adds the 6-K document map:
+- a pure parser, `src/data_access/edgar/six_k_document_map.py`;
+- a fetch step, `six_k_document_map_step.py`, behind
+  `EDGE_EDGAR_6K_DOCUMENT_MAP_ENABLED` (off).
+
+The map stores content blocks only. Nothing classifies them yet: no
+tier, no headline, no candidate. F2 is the first reader.
+
+**Decision from the §3.2 review, answer 3: one tier per announcement, not
+per 6-K.** The announcement is the unit from here on. A 6-K that holds
+several announcements gets one block per announcement, and F2/F3/F4
+classify, key and tier each block on its own. An example is UMC's
+`0001193125-26-487665`: a plant construction, two facility acquisitions,
+a record-date notice, and two more. Answers 1 (chairman changes), 2
+(TSMC monthly revenue) and 4 (NT$ headline rounding) are recorded in the
+F-PRs that first use them (F4 for tiers, F3 for headlines). Nothing in
+F1 uses them.
+
+**Which documents are content.** The map reads `{accession}-index.htm`
+and lists the documents by Seq and Type.
+- If the filing has any `EX-99*` exhibit, the content is every `EX-*`
+  exhibit, in Seq order, and the 6-K wrapper page is not read. In the
+  sample the wrapper pages of such filings hold only exhibit lists,
+  incorporation-by-reference notes and the cover. Measured after the
+  cover and signature are removed, that is 122 to 794 letters.
+- Otherwise the content is the 6-K document itself, less its cover page
+  and its signature block. This covers TSMC's monthly revenue, board
+  resolutions and other body-only 6-Ks. Text before the signature is
+  kept as well as text after it: STMicro's "Enclosure: (i) …" line comes
+  before it, and Tower's, Nova's and TSMC's releases come after it.
+- **Rejected:** the research's "after the signature" alone. That drops
+  pre-signature content and keeps ChipMOS's and Sony's post-signature
+  lists only by luck.
+
+**Cover and signature are found, not assumed.** The cover ends at the
+last "Indicate by check mark" / "If 'Yes' is marked" question and its
+answers, on the joined text, because the question wraps and fragments
+across lines differently at each filer. The signature block starts at a
+"SIGNATURE(S)" heading followed by "Pursuant to the requirements …" and
+a Date/By/Name/Title or "/s/" field. It ends at the last line that
+belongs to it. A line that is neither is tolerated only when a field
+follows within three lines. No body block in the 133 sampled 6-Ks keeps
+cover or signature text, and a test pins this.
+
+**Splitting, only on markers seen in real filings, and only when they
+agree with the document's own list.**
+- UMC: "Exhibit 99.N" heading lines, at least two, numbered up and
+  unique. They must equal the exhibit table at the top when there is
+  one. The 14 UMC 6-Ks give 35 announcements, plus one 6.9 MB quarterly
+  report.
+- Nokia: "Stock exchange release 1 (N)" page-one headers, at least two.
+  Their count must equal the "Enclosures:" bullet list. Nokia's
+  `0001104659-26-126794` splits into its 7 managers' transactions. Its
+  interim report's "N STOCK EXCHANGE RELEASE" page headers are not
+  page-one headers, so it stays one block.
+- If the markers and the list disagree, the map doesn't split. It keeps
+  one block and records a note, so a miscount never makes half an
+  announcement.
+- **Correction to the research (§1.3, step 4 of the proposed way to
+  find the content):** the research expected STMicro's "(i) … and (ii)"
+  enclosure list to hold several releases. None of the 10 sampled
+  STMicro 6-Ks does. The one with "(i) … (ii)" (`0000947871-26-001106`)
+  lists a press release and its EX-4.1 warrant exhibit, a separate
+  document that the map already reads as its own block. So there is no
+  STMicro splitter. A test pins that each sampled STMicro 6-K is one
+  announcement.
+
+**Oversized documents are marked, not read.** A document over 1 MB,
+whether from its index size or its actual length, becomes an "oversized"
+block with no text. Its index Description still says what it is. In the
+sample there are 7: TSMC's and UMC's Taiwan-IFRS statements, ASML's
+annual report, Nebius's EX-99.2, ASE's and Arm's two statement 6-Ks.
+
+**Fail closed.** The map fails as `read_failed` with a named problem
+when any of these happens:
+- the index page is unavailable or has no document table;
+- an index link points outside the accession's folder;
+- the primary document is not in the index;
+- there are more than 10 content documents;
+- any planned document failed to read.
+No partial map is ever kept. A map that read everything but found fewer
+than 40 letters of content is `no_content`: "we looked and found
+nothing", kept apart from "the read failed".
+
+**Result on the sample.** All 133 sampled 6-Ks of the 16 filers map:
+198 blocks, 191 with text and 7 oversized, none `no_content`. Reading
+takes 296 requests for 133 filings (the index plus 1.2 documents on
+average). The tests use the index pages and read documents of those 133
+filings. They were stored verbatim and gzipped from the research's own
+2027-01-02 cache in `tests/fixtures/edgar_6k/` (2.7 MB). No test makes
+a live call.
+
+**The step, when the flag is on.**
+- It runs last in `edgar_pipeline.run_pipeline`, after the scan and
+  candidate processing have made all their requests. The map's reads
+  can therefore never use up SEC's rate allowance ahead of the Radar's.
+- It maps the scan's new 6-K and 6-K/A filings, at most 10 a run, oldest
+  first, through the production `EdgarClient` and its throttle.
+- A read that fails is retried on later runs, up to 3 attempts. A 429
+  or 403 stops the step for this run and leaves the rest pending.
+- Failures are recorded as the exception class name only.
+- If the step itself fails, the scan report carries the class name and
+  the scan is unaffected.
+
+**Storage: a JSON file in the scan's cache directory**
+(`edgar_6k_document_maps.json`), keyed by accession, next to the scan's
+own `edgar_filing_events.json`. Entries older than 120 days are dropped.
+The scan looks back 90 days, so such a filing can never come back.
+- **Rejected for now:** a database table. It would need a migration in
+  both backends, for data that nothing reads until F2. On a worker
+  without a disk the file goes with the container, like the scan's own
+  dedupe cache. F2 decides whether maps need to be durable.
+
+**With the flag off, nothing changes in the Radar scan.** A test runs
+the real scan over the stored fixtures with the flag omitted and with it
+off. It checks that the runs make identical EDGAR requests, with no
+index page among them, write the same files, with no map store, and
+produce the same candidates, filing events and report fields. With the
+flag on, candidates, filing events and every other report field are
+still unchanged. The only additions are the store file and, after all
+of the scan's own requests, each 6-K's index and content documents. The
+Radar worker prints one count line for the step, and only when the flag
+is on.
